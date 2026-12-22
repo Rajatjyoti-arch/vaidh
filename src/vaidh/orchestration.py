@@ -25,6 +25,8 @@ from .runtime import BudgetExceeded, Outcome, Session
 APPROACHES = ("single", "sequential", "parallel", "proposed")
 OUTCOMES = ("success", "abstained", "needs_approval", "failed")
 WRITE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_action", "check_action")
+# An answer sent together with only these calls does not depend on what they return.
+SAVE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_action")
 MAX_TURNS = 6
 MAX_TOKENS = 3000
 
@@ -48,9 +50,9 @@ Memory and artifacts:
 """)
 
 ACT = prompts.register("orchestration.act", """
-Return either tool calls, or the final answer, or both when the answer does not depend on the results:
-{"tool_calls":[{"tool":"name","args":{}}], "final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short","evidence_ids":[],"rejected_evidence_ids":[],"questions":[]}}
-Ask for several tools at once when they are independent. Do not repeat a call whose result you already have.
+To look something up or act, return only {"tool_calls":[{"tool":"name","args":{}}]}. You then see the results and continue.
+When you have what you need, return {"final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short","evidence_ids":[],"rejected_evidence_ids":[],"questions":[]}}
+Never send a placeholder final with a look-up. A final may accompany tool_calls only when every call saves or applies something. Ask for several tools at once when they are independent. Do not repeat a call whose result you already have.
 """)
 
 PLAN = prompts.register("orchestration.plan", """
@@ -211,13 +213,13 @@ def _act(run: _Run, allowed: tuple[str, ...] | None = None, first: dict | None =
     """The tool-using loop shared by every approach. Returns the final answer."""
     for turn in range(1, MAX_TURNS + 1):
         data, first = first, None
+        last = turn == MAX_TURNS or run.session.max_model_calls - run.session.usage()["model_calls"] <= 1
         if data is None:
             user = _context(run)
             if run.observations:
                 user += "\nRESULTS SO FAR " + _data(run.observations)
             if allowed:
                 user += f"\nOnly these tools may be called now: {', '.join(allowed)}. All reading is finished."
-            last = turn == MAX_TURNS or run.session.max_model_calls - run.session.usage()["model_calls"] <= 1
             if last:
                 user += "\nThis is your last turn: return final now."
             data = _ask(run, "orchestration.act", user, label,
@@ -233,7 +235,8 @@ def _act(run: _Run, allowed: tuple[str, ...] | None = None, first: dict | None =
                 batch.append({"step": step, "tool": str(call.get("tool")), "ok": False, "error": "not allowed now"})
                 continue
             with run.session.task(step, agent="main"):
-                observation = _call(run, call.get("tool"), call.get("args"), step)
+                args = call.get("args") or {k: v for k, v in call.items() if k not in ("tool", "args")}
+                observation = _call(run, call.get("tool"), args, step)
             batch.append(observation)
             arrived += _done(run, step, json.dumps(observation, default=str))
         run.observations += batch
@@ -246,8 +249,11 @@ def _act(run: _Run, allowed: tuple[str, ...] | None = None, first: dict | None =
         if notice and not run.adaptive:
             _announce(run, arrived)
         final = data.get("final")
-        if isinstance(final, dict) and all(o["ok"] for o in batch) and not notice:
+        informed = all(o["ok"] and o["tool"] in SAVE_TOOLS for o in batch)
+        if isinstance(final, dict) and ((informed and not notice) or last):
             return final
+        if isinstance(final, dict) and not informed:
+            run.session.event("defer", reason="answer sent before its tool results were seen")
     return None
 
 

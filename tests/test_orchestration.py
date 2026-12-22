@@ -248,3 +248,12 @@ def test_restarted_worker_recalls_without_the_session_text(monkeypatch, tmp_path
     assert result["facts"] == {"responsible": "Noor"}
     last = [e for e in result["trace"] if e["type"] == "model_call"][-1]
     assert "said in passing" not in json.dumps(last["messages"])
+
+
+@pytest.mark.parametrize("approach", ["single", "proposed"])
+def test_placeholder_answer_sent_with_a_lookup_is_not_final(tmp_path, approach):
+    premature = {"route": "direct", "tool_calls": [{"tool": "read_document", "document_id": "o1"}],
+                 **final("abstained", hearing=None)}
+    s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03.")], [premature, final(evidence=["o1"], hearing="2031-02-03")])
+    out = run_goal(s, "Report the hearing date.", approach, fact_keys={"hearing": "ISO date"})
+    assert (out.outcome, out.facts["hearing"], out.evidence_ids) == ("success", "2031-02-03", ["o1"])
