@@ -1,63 +1,133 @@
-# VAIDH Agentic Legal Assistant
+# VAIDH: a legal-matter assistant that shows its evidence
 
-Individual project for the IIT Kanpur Exploration Lab Agentic AI assignment (deadline 28 Dec 2026, 11:00 IST).
-A legal-team assistant that plans a matter, maintains evolving matter intelligence, investigates court
-authorities, proactively handles workflow changes, and evaluates/improves its own prompts.
+Individual project for the Exploration Lab, IIT Kanpur, Agentic AI Developer Assignment.
 
-## Layout
+One application helps a law firm understand a matter, remember it as records change, investigate court judgments,
+notice what a change affects, and act only on exact, current approvals. Every task is a configuration of the same code.
 
+**Measured results:** [results/SUMMARY.md](results/SUMMARY.md) · **Ideas studied and credited:**
+[docs/INSPIRATION.md](docs/INSPIRATION.md) · **Independent code reviews:** [docs/reviews](docs/reviews)
+
+## How it is built
+
+```mermaid
+flowchart TB
+    UI["Streamlit app"] --> S
+    CLI["Benchmark adapter: agent.py, baseline.py"] --> S
+    REPLAY["Story replay: vaidh.story"] --> S
+    S["Session: one person, one request<br/>call budgets, tools, faults, trace"]
+    S --> O["Orchestration (Task 1)"]
+    S --> M["Memory and context (Task 2)"]
+    S --> R["Research (Task 3)"]
+    S --> W["Workflow (Task 4)"]
+    O & M & R & W --> L["Model client<br/>pacing, retries, token counts"]
+    O & M & W --> P["Workspace: checks matter AND visibility"]
+    P --> DB[("SQLite: documents with versions, facts,<br/>proposals, approvals, ledger, trace, usage")]
+    S --> X["execute_action: the only way to save a task,<br/>reminder or message. Rechecks approval and sources,<br/>then commits effect and receipt together"]
+    X --> DB
+    R --> LIB["230 public judgments, 8 saved NLP outputs,<br/>2 sets of vectors"]
+    E["Evaluation (Task 5): scorers, evaluators,<br/>prompt optimiser"] -. "reads finished runs only" .-> DB
 ```
-src/vaidh/        application code (config, LLM client, ...)
-tests/            setup and regression tests
-scripts/          setup helpers
-../VAIDH_Agentic_AI_Data_230/   supplied data pack (NOT in git)
-```
 
-## Setup (from a fresh clone)
+| Module | Role |
+|---|---|
+| `store.py`, `policy.py` | Durable state, permissions, approvals, action ledger |
+| `runtime.py`, `llm.py`, `prompts.py` | Sessions, budgets, tools, faults, model client, named prompts |
+| `orchestration.py` | `single`, `sequential`, `parallel`, `proposed` |
+| `common_adapter.py` | The 12 common cases, with a real worker process that is killed and relaunched |
+| `memory.py` | Four context strategies, repair, deletion, lessons |
+| `retrieval.py`, `research.py` | Search over both vector sets, exact quotes, three investigation strategies |
+| `workflow.py`, `story.py` | Reactive, proactive and adaptive workflows; staged story replay |
+| `evaluation/`, `optimiser.py` | Scoring, four evaluators, failure attribution, prompt optimisation |
 
-Requires Python 3.10+, and a local LLM via Ollama.
+**Rules enforced by code, not by prompts:** who may read what, whether an approval matches the exact action and its
+sources are still current, call limits, no duplicate effects, and that a quoted passage exists.
+
+## Setup
+
+Linux, Python 3.10+ (developed on 3.14), no GPU. The data pack stays outside the repository, beside it.
 
 ```sh
-bash scripts/setup_env.sh          # venv, deps, data check, Ollama check
-ollama pull qwen2.5:7b             # if not already present
-.venv/bin/python -m pytest -q      # setup tests
+git clone https://github.com/Rajatjyoti-arch/vaidh-agentic-legal.git && cd vaidh-agentic-legal
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -r requirements-encoder.txt      # optional: search by meaning for new questions (large download)
+.venv/bin/python -c "from sentence_transformers import SentenceTransformer as S; S('BAAI/bge-m3', revision='5617a9f61b028005a4858fdac845db406aefb181')"
+cp .env.example .env                                   # then add your free API keys
+.venv/bin/python -m pytest -q                          # offline, no keys needed
 ```
 
-Configuration (environment variables, all optional):
+Without the encoder, search falls back to words only and says so in the output.
+Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 
-| Variable | Default |
+| Profile | Model | Used for |
+|---|---|---|
+| `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | All measured runs |
+| `dev` | `deepseek-v4-flash:free` (Token Harbor) | Development only |
+| `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison |
+| `alt`, `local` | DeepSeek V4.1 Flash, Ollama | Spare; not used in measured runs |
+
+## Run it
+
+```sh
+.venv/bin/streamlit run app.py                                             # the app, on this machine only
+.venv/bin/python -m vaidh.story --strategy adaptive --profile main --out state/demo   # connected story (PYTHONPATH=src)
+```
+
+Common benchmark, from the data pack's `common/` folder:
+
+```sh
+VAIDH_PROFILE=main python check.py --output proposed.json --agent <repo>/.venv/bin/python <repo>/agent.py
+```
+
+## Reproduce the experiments
+
+`scripts/run_measured.py STAGE...` runs each cell once, skips finished cells and stops when a daily quota ends.
+
+| Requirement | Stage or command |
 |---|---|
-| `VAIDH_DATA_DIR` | `../VAIDH_Agentic_AI_Data_230` |
-| `VAIDH_OLLAMA_URL` | `http://localhost:11434` |
-| `VAIDH_LLM_MODEL` | `qwen2.5:7b` |
-| `VAIDH_STATE_DIR` | `./state` (disposable runtime state, gitignored) |
+| 12 common cases and C10/C12 repeats, both systems (36 runs) | `common` |
+| Task 1: four orchestration approaches | `orchestration` |
+| Task 2: four memory strategies, two configurations, lesson transfer | `memory` |
+| Task 3: three investigation strategies, both retrieval profiles | `investigate score` |
+| Task 4: three workflow strategies with failure and restart | `workflow` |
+| Task 5: optimise, then compare three prompt conditions on frozen cases | `optimise prompts` |
+| Task 5: four evaluators on frozen traces | `evaluators` |
+| Component ablation, reduced budget | `ablation budget` |
+| Tables | `.venv/bin/python experiments/summary.py` |
 
-## Model choice
+Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
 
-`qwen2.5:7b` runs locally through Ollama: free, no API key, no GPU required (CPU inference on this machine).
-Other installed Ollama models were not selected: the abliterated/coder/security-tuned variants are not
-suited to a legal-advice workflow.
+**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen (git tag `freeze-1`).
+`post_fix` runs repeat a comparison after a fault was found in its final run; both are kept and never pooled.
+Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
-## Status
+## State and reset
 
-- [x] Repo initialised, data pack verified (230 records, 12 regression cases, 3 research questions)
-- [x] Local LLM client
-- [ ] Task 1: orchestration and resource selection
-- [ ] Task 2: memory and context engineering
-- [ ] Task 3: investigation
-- [ ] Task 4: proactive workflows
-- [ ] Task 5: evaluation and prompt optimisation
+| What | Where | Reset |
+|---|---|---|
+| App workspace | `state/app/` | "Reset workspace" in the app |
+| Benchmark case | temporary folder, new for every run | automatic |
+| Story or experiment run | its own folder under `state/` | a new run starts clean |
+| Everything disposable | `state/` | delete the folder |
 
-## Reuse and contribution (to be completed)
+Resetting for a new case is different from restarting a worker: a restart keeps saved effects, receipts and call counts.
 
-Libraries: numpy (vector search), Ollama (local LLM runtime). Everything else in `src/vaidh/` is original work.
+## Known limitations
 
-## Skills and tools
+- The fact checker accepts only values written in a source, so it rejects a correctly calculated date.
+- Deleting a fact removes it and its quote everywhere the assistant reads, but the same information in other words can
+  remain in the original document.
+- The research scorer matches passages and keywords. It cannot see negation, and it misses good passages that the
+  reference does not list.
+- Prompts were developed while looking at the public cases, so those scores do not show how it does on unseen ones.
+- Free models are sometimes overloaded. Retries count against each case's call limit.
+- There is no login. The person is chosen in a selector, as the assignment allows.
 
-`bash scripts/link_skills.sh` links research skills from the local Antigravity (Feynman) and Codex
-libraries into `.claude/skills/`. Links are machine-specific and not committed.
+## My contribution, reused work and AI assistance
 
-Deliberately not connected: the Codex MCP servers are CTF and security tools (CyberChef, Ghidra, Kali over SSH,
-Wireshark), and the Antigravity MCP servers are design and Supabase services. None serves this assignment, and the
-Kali and Supabase connections would add access this project does not need. Most of the 947 Antigravity skill entries
-are dead links to another machine's path (`/home/cyanide/...`), and the bio, chemistry and UI packs are off-topic.
+**Reused:** NumPy, Streamlit, Sentence Transformers with the supplied `bge-m3` encoder, pytest, and the supplied data
+pack. Published ideas and my own earlier projects are credited in [docs/INSPIRATION.md](docs/INSPIRATION.md); no source
+code was copied from them.
+
+**AI assistance:** most of the code was written by AI coding agents (Claude Code) working under my direction, and it
+was reviewed by OpenAI Codex and Gemini in Antigravity. Their review reports are in [docs/reviews](docs/reviews).
