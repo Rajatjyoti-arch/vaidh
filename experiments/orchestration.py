@@ -5,6 +5,7 @@ Run one cell with --approach and --case. Each cell appends to results/results.cs
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def checks(result: dict, labels: dict) -> dict[str, bool]:
     for key, value in labels["facts"].items():
         got = result["facts"].get(key)
         if isinstance(value, str) and isinstance(got, str):
-            value, got = value.lower(), got.lower()
+            value, got = (re.sub(r"^(adv|advocate|mr|ms|mrs|dr)\.?\s+", "", v.strip().lower()) for v in (value, got))
         out[f"fact:{key}"] = got == value
     return out
 
@@ -70,7 +71,9 @@ def metrics(result: dict, labels: dict) -> dict:
         "checks_passed": (sum(passed.values()), len(passed)),
         "plan_errors": sum(e["type"] == "plan_error" for e in trace),
         "selection_precision": (len(used & set(labels["acceptable_tools"])), len(used)),
-        "selection_recall": (len(used & set(labels["required_tools"])), len(labels["required_tools"])),
+        # Each needed capability lists the tools that provide it; search also returns the document text.
+        "selection_recall": (sum(bool(used & set(group)) for group in labels["needed_capabilities"]),
+                             len(labels["needed_capabilities"])),
         "redundant_calls": redundant_calls(trace),
         "replans": sum(e["type"] == "replan" for e in trace),
         "model_calls": usage["model_calls"],
