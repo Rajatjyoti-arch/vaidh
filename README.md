@@ -51,3 +51,13 @@ suited to a legal-advice workflow.
 ## Reuse and contribution (to be completed)
 
 Libraries: numpy (vector search), Ollama (local LLM runtime). Everything else in `src/vaidh/` is original work.
+
+## Skills and tools
+
+`bash scripts/link_skills.sh` links research skills from the local Antigravity (Feynman) and Codex
+libraries into `.claude/skills/`. Links are machine-specific and not committed.
+
+Deliberately not connected: the Codex MCP servers are CTF and security tools (CyberChef, Ghidra, Kali over SSH,
+Wireshark), and the Antigravity MCP servers are design and Supabase services. None serves this assignment, and the
+Kali and Supabase connections would add access this project does not need. Most of the 947 Antigravity skill entries
+are dead links to another machine's path (`/home/cyanide/...`), and the bio, chemistry and UI packs are off-topic.
