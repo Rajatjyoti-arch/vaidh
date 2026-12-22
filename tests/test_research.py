@@ -1,0 +1,206 @@
+import json
+import re
+
+import pytest
+
+from vaidh import config, data, research, retrieval
+from vaidh.llm import FakeLLM, LLMError
+from vaidh.policy import Actor
+from vaidh.runtime import Session
+from vaidh.store import Store
+
+SAVED = "Whether a disputed no-dues certificate prevents a further payment claim."
+ACTOR = Actor("tester", "O1", ("A",), ("matter_shared",))
+KEYS = {"question", "strategy", "profile", "answer", "issues", "findings", "competing_interpretations",
+        "offered_passage_verdict", "citation_links", "missing_evidence", "next_steps", "revisions", "stop_reason",
+        "resources_used"}
+
+
+@pytest.fixture(autouse=True)
+def offline(tmp_path, monkeypatch):
+    def missing():
+        raise ImportError("no encoder in tests")
+
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(retrieval, "_load_encoder", missing)
+
+
+def make_session(llm=None, **kw):
+    store = Store(":memory:")
+    store.add_document("client-note", "We say payment was short. The certificate was signed in a hurry.", org="O1",
+                       matter="A", kind="client_message")
+    store.add_document("other-matter", "SECRET ceiling figure.", org="O1", matter="B")
+    return Session(store, ACTOR, llm or FakeLLM(scripted), **kw)
+
+
+def scripted(messages):
+    """Answers each step by citing tags that really appear in the prompt."""
+    prompt = messages[-1]["content"]
+    tags = re.findall(r"^(S\d+) ", prompt, re.M)
+    finding = {"statement": "A certificate does not always bar a claim.", "stance": "opposes",
+               "evidence": tags[-1:], "reason": "r"}
+    bogus = {"statement": "Every claim is barred.", "stance": "supports", "evidence": ["S9999"], "reason": "r"}
+    reply = {"issues": ["bar"], "findings": [finding, bogus], "missing_evidence": ["the certificate itself"],
+             "next_steps": ["get it"], "competing_interpretations": [
+                 {"interpretation": "it bars", "evidence": tags[:1], "what_would_make_it_convincing": "proof"}]}
+    if "Break the question into" in prompt:
+        return {"issues": [{"question": "Is it an absolute bar?", "search_query": "no claim certificate absolute bar"}]}
+    if "write up to 3 search queries" in prompt:
+        return {"queries": ["discharge voucher accord and satisfaction bars further claim"]}
+    if "part way through" in prompt:
+        return {**reply, "issues": [], "expected_gain": "low", "why": "settled"}
+    if "Two researchers" in prompt:
+        return {"revise": [{"id": "P1", "statement": "A certificate is not always a bar.", "because": "challenge"}],
+                "drop": [], "open": [{"question": "coercion?", "search_query": "certificate signed under coercion"}]}
+    if "Check each item" in prompt:
+        ids = re.findall(r"^ITEM (\w+):", prompt, re.M)
+        return {"verdicts": [{"id": i, "verdict": "accepted", "reason": "ok"} for i in ids], "answer": "Not always.",
+                "offered": {"supports": False, "reason": "no"}}
+    if "Judge each claim" in prompt:
+        ids = re.findall(r"^CLAIM (Q\d+)", prompt, re.M)
+        return {"verdicts": [{"id": i, "verdict": "accepted", "evidence": tags[:1], "reason": "ok"} for i in ids]}
+    return reply
+
+
+def assert_exact(evidence, session):
+    for item in evidence:
+        if item["source_version"] == "clean_v1":
+            text = data.source_text(item["document_id"])
+        else:
+            text = session.store.document(item["document_id"], item["source_version"])["text"]
+        assert text[item["start"]:item["end"]] == item["text"] and item["text"]
+
+
+def test_saved_query_vector_gives_hybrid_without_encoder():
+    for profile in ("plain", "metadata"):
+        hits = retrieval.search(SAVED, profile, 5)
+        assert {h.mode for h in hits} == {"hybrid"} and len(hits) == 5
+        families = [data.judgments()[h.document_id]["case_family_id"] for h in hits]
+        assert len(set(families)) == 5
+        assert all(data.source_text(h.document_id, h.source_version)[h.start:h.end] == h.text for h in hits)
+
+
+def test_unknown_query_falls_back_to_lexical_and_says_so():
+    hits = retrieval.search("limitation period for filing an arbitration application", mode="dense")
+    assert hits and {h.mode for h in hits} == {"lexical"}
+    assert retrieval.encoder_status()["available"] is False
+    assert retrieval.search("qzxv wqpl") == [] and retrieval.search(SAVED, document_ids=[]) == []
+    one = retrieval.search(SAVED, k=3, document_ids=[hits[0].document_id])
+    assert {h.document_id for h in one} == {hits[0].document_id}
+
+
+def test_locate_tolerates_spacing_and_ligatures_but_not_changed_words():
+    document_id = retrieval.search(SAVED)[0].document_id
+    text = data.source_text(document_id)
+    start = text.index("certificate", 2000)
+    original = text[start:start + 120].strip()
+    for quote in (original, original.replace(" ", "\n  "), original.replace("fi", "ﬁ")):
+        found = retrieval.locate(document_id, quote)
+        assert text[found["start"]:found["end"]] == found["text"] == original
+    assert retrieval.locate(document_id, original.replace("certificate", "receipt")) is None
+    assert retrieval.locate(document_id, "the") is None and retrieval.locate("nope", original) is None
+
+
+def test_units_disabling_and_citations():
+    session = make_session()
+    research.register_research_tools(session, disabled=frozenset({"ner"}))
+    document_id = retrieval.search(SAVED)[0].document_id
+    for unit_id in data.UNITS:
+        out = session.tool("court_unit", unit_id=unit_id, document_id=document_id).data
+        assert out["available"] is (unit_id != "ner") and len(json.dumps(out)) < 5000
+    cited = session.tool("follow_citations", document_id=document_id).data["authorities"]
+    assert any(a["resolved"] and a["to_document_id"] in data.judgments() for a in cited)
+    assert any(not a["resolved"] and a["note"] == "the authority is not in the library" for a in cited)
+    part = session.tool("read_judgment", document_id=document_id, offset=5000, max_chars=900).data
+    assert part["start"] <= 5000 < part["end"] and part["end"] - part["start"] <= 900
+    assert data.source_text(document_id)[part["start"]:part["end"]] == part["text"]
+    research.register_research_tools(session, disabled=frozenset({"read_judgment"}))
+    assert session.tool("read_judgment", document_id=document_id).error == "unavailable"
+
+
+@pytest.mark.parametrize("strategy", research.STRATEGIES)
+def test_each_strategy_returns_checked_findings(strategy):
+    session = make_session()
+    text = data.source_text(retrieval.search(SAVED)[0].document_id)
+    offered = {"document_id": retrieval.search(SAVED)[0].document_id, "source_version": "clean_v1",
+               "start": 2000, "end": 2000 + len(text[2000:2200])}
+    out = research.investigate(session, SAVED, strategy, offered_passage=offered)
+    assert set(out) == KEYS
+    accepted = [f for f in out["findings"] if f["status"] == "accepted"]
+    rejected = [f for f in out["findings"] if f["status"] == "rejected"]
+    assert accepted and rejected and all(f["evidence"] for f in accepted)
+    for finding in out["findings"]:
+        assert_exact(finding["evidence"], session)
+    assert out["offered_passage_verdict"]["supports"] is False
+    assert out["citation_links"] and out["revisions"] and out["stop_reason"]
+    assert out["resources_used"]["search_courts"] and out["answer"].startswith("Not always.")
+    prompts_sent = json.dumps(session.llm.calls)
+    assert "SECRET" not in prompts_sent and "signed in a hurry" in prompts_sent
+    if strategy == "adversarial":
+        challenger = next(c for c in session.llm.calls if "write up to 3 search queries" in c[-1]["content"])
+        assert "does not always bar" not in challenger[-1]["content"]
+    assert len(session.llm.calls) <= 8
+
+
+def test_outcome_line_is_not_support():
+    document_id, record = next((d, r) for d, r in data.judgments().items() if "appeal is allowed" in r["text"].lower())
+    start = record["text"].lower().index("appeal is allowed") - 4
+    out = research.investigate(make_session(), SAVED, "retrieve_verify", offered_passage={
+        "document_id": document_id, "source_version": "clean_v1", "start": start, "end": start + 21})
+    assert out["offered_passage_verdict"]["supports"] is False
+    assert "outcome" in out["offered_passage_verdict"]["reason"]
+
+
+def test_zero_hits_and_failures_are_reported_honestly():
+    session = make_session(FakeLLM([]))
+    session.tools.clear()
+    research.register_research_tools(session, disabled=frozenset({"search_courts"}))
+    out = research.investigate(session, "anything", "retrieve_verify")
+    assert not session.llm.calls and out["findings"] == [] and out["stop_reason"].startswith("no_sources")
+    assert any("unavailable" in m for m in out["missing_evidence"])
+
+    broken = make_session(FakeLLM(lambda _: LLMError("down")))
+    out = research.investigate(broken, SAVED, "iterative")
+    assert out["findings"] == [] and "no conclusion" in out["answer"]
+
+    garbage = make_session(FakeLLM(lambda _: "not json"))
+    assert research.investigate(garbage, SAVED, "adversarial")["findings"] == []
+
+
+def test_budget_end_leaves_findings_unverified():
+    out = research.investigate(make_session(max_model_calls=1), SAVED, "retrieve_verify")
+    assert out["findings"] and not any(f["status"] == "accepted" for f in out["findings"])
+    out = research.investigate(make_session(max_tool_calls=6), SAVED, "iterative")
+    assert out["stop_reason"].startswith("budget_exhausted") and set(out) == KEYS
+
+
+@pytest.mark.parametrize("strategy", research.STRATEGIES)
+def test_judge_claims_cites_evidence_and_keeps_order(strategy):
+    session = make_session()
+    claims = [SAVED, "A certificate always ends a claim.", "A third claim about payment certificates.",
+              "Fourth claim on coercion.", "Fifth claim on arbitration."]
+    out = research.judge_claims(session, claims, strategy)
+    assert [o["claim"] for o in out] == claims and all(o["verdict"] == "accepted" for o in out)
+    for row in out:
+        assert_exact(row["evidence"], session)
+    silent = make_session(FakeLLM(lambda _: {"verdicts": [{"id": "Q1", "verdict": "accepted", "evidence": ["S999"]}]}))
+    assert research.judge_claims(silent, ["certificate claim"], strategy)[0]["verdict"] == "uncertain"
+
+
+def test_runner_loads_only_listed_context_and_records_metrics(tmp_path, monkeypatch, capsys):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("investigation", config.REPO_ROOT / "experiments/investigation.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    monkeypatch.setattr(runner, "LLM", lambda *a, **k: FakeLLM(scripted))
+    item = runner.question("R02")
+    session = runner.make_session(item, FakeLLM([]), "x")
+    loaded = sorted(f"{d['doc_id']}:{d['version']}" for d in session.workspace.documents())
+    assert loaded == sorted(item["context_versions"])
+    runner.main(["run", "--case", "R02", "--approach", "retrieve_verify", "--retrieval", "plain"])
+    runner.main(["score", "--case", "R02", "--approach", "retrieve_verify", "--retrieval", "plain"])
+    table = (tmp_path / "results/results.csv").read_text()
+    assert "offsets_exact" in table and "false_acceptance" in table
+    capsys.readouterr()
