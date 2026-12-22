@@ -1,21 +1,36 @@
 import json
+import os
+import subprocess
+import sys
 
-from vaidh import config
-from vaidh.llm import chat
+import pytest
 
-
-def test_data_pack_present():
-    assert (config.DATA_DIR / "dataset_manifest.json").exists(), config.DATA_DIR
+from vaidh import config, data
+from vaidh.llm import LLM
 
 
 def test_data_pack_verifies():
-    import subprocess, sys
-    out = subprocess.run(
-        [sys.executable, str(config.DATA_DIR / "verify_data.py")],
-        capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([sys.executable, str(config.DATA_DIR / "verify_data.py")], capture_output=True, text=True,
+                         check=True).stdout
     assert json.loads(out)["passed"] is True
 
 
-def test_local_llm_responds():
-    r = chat([{"role": "user", "content": "Reply with exactly: OK"}])
-    assert "OK" in r.text
+@pytest.mark.parametrize("name", ["common/expected.json", "research/reference_evidence.json"])
+def test_scoring_files_are_unreachable(name):
+    with pytest.raises(PermissionError):
+        data.read_json(name)
+
+
+def test_chunk_offsets_match_their_own_source():
+    chunk = data.chunks("plain")[100]
+    text = data.source_text(chunk["document_id"], chunk["source_version"])
+    assert text[chunk["source_start"]:chunk["source_end"]] == chunk["text"]
+    assert data.vectors("plain").shape == (3262, 1024)
+
+
+@pytest.mark.skipif(not os.environ.get("VAIDH_LIVE"), reason="set VAIDH_LIVE=1 to call real models")
+@pytest.mark.parametrize("profile", ["main", "dev", "alt", "judge"])
+def test_live_model(profile):
+    reply = LLM(profile, max_attempts=1).complete([{"role": "user", "content": 'Reply with only {"status":"ok"} as JSON'}])
+    print(profile, reply)
+    assert reply.data == {"status": "ok"} and reply.input_tokens > 0
