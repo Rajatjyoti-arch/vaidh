@@ -9,6 +9,8 @@ from typing import Any
 
 from . import config
 
+OUTAGE = "failed after"  # LLMError text once every retry of a call has been refused
+
 FIELDS = ["experiment", "task", "question", "approach", "changed_component", "case_id", "trial", "phase", "model",
           "budget", "metric", "value", "numerator", "denominator", "input_tokens", "output_tokens", "model_calls",
           "tool_calls", "elapsed_seconds", "waited_seconds", "cost", "raw_trace"]
@@ -45,3 +47,25 @@ def save_run(experiment: str, approach: str, case_id: str, trial: int, raw: dict
                 row.update(value=round(top / bottom, 4) if bottom else "n/a", numerator=top, denominator=bottom)
             writer.writerow(row)
     return target
+
+
+def mark_outages(paths: list[Path]) -> list[Path]:
+    """Flag runs in which the provider refused a call through every retry, whatever the approach.
+
+    They stay on disk and in the table with metric `run_error`, which keeps them out of every average.
+    """
+    table, hit = config.RESULTS_DIR / "results.csv", []
+    if not table.exists():
+        return hit
+    with open(table, "r+", newline="") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        rows = list(csv.DictReader(handle))
+        flagged = {r["raw_trace"] for r in rows if r["metric"] == "run_error"}
+        writer = csv.DictWriter(handle, FIELDS)
+        for path in paths:
+            name = str(path.relative_to(config.RESULTS_DIR.parent))
+            mine = [r for r in rows if r["raw_trace"] == name]
+            if mine and name not in flagged and OUTAGE in path.read_text():
+                writer.writerow({**mine[0], "metric": "run_error", "value": 1, "numerator": "", "denominator": ""})
+                hit.append(path)
+    return hit

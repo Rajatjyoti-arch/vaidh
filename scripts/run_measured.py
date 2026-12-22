@@ -4,9 +4,11 @@
 
 Finished cells are listed in results/progress.jsonl and skipped, so the same command resumes. A cell during which the
 provider refused calls for quota is marked "quota": its saved files are outages, not results, and must be rerun.
+A cell with an overloaded provider is marked "outage", kept, excluded from averages and tried again, up to three times.
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -14,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from vaidh import config  # noqa: E402
+from vaidh import config, results  # noqa: E402
 
 PY = sys.executable
 PROGRESS = config.RESULTS_DIR / "progress.jsonl"
@@ -53,6 +55,10 @@ def quota_errors() -> int:
     return sum("HTTP 429" in line for line in log.open()) if log.exists() else 0
 
 
+def saved_runs() -> set[Path]:
+    return set((config.RESULTS_DIR / "raw").rglob("*.json"))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", nargs="+")
@@ -70,10 +76,16 @@ def main() -> None:
             print("==", " ".join(name), flush=True)
             if args.dry_run:
                 continue
-            before, started = quota_errors(), time.time()
-            run = subprocess.run(cell, cwd=ROOT, env={**__import__("os").environ, "PYTHONPATH": "src", "VAIDH_PROFILE": "main"})
-            refused = quota_errors() - before
-            status = "quota" if refused else "done" if run.returncode == 0 else "failed"
+            for attempt in range(3):
+                before, started, known = quota_errors(), time.time(), saved_runs()
+                run = subprocess.run(cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": "main"})
+                refused = quota_errors() - before
+                outages = results.mark_outages(sorted(saved_runs() - known))
+                status = "quota" if refused else "outage" if outages else "done" if run.returncode == 0 else "failed"
+                if status != "outage":
+                    break
+                print(f"-- outage in {[p.name for p in outages]}", flush=True)
+                time.sleep(60)
             PROGRESS.parent.mkdir(exist_ok=True)
             with PROGRESS.open("a") as handle:
                 handle.write(json.dumps({"cell": name, "status": status, "exit": run.returncode, "commit": commit,

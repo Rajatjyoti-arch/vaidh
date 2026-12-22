@@ -269,3 +269,13 @@ def test_no_composition_when_the_edits_changed_nothing():
     out = optimiser.optimise(lambda c, p: {"answer": "", "trace": []}, lambda c, r: {"checks": {"x": False}},
                              [{"id": "X-1", "goal": "g"}], "p", "Base.", llm)
     assert out["best_text"] == "Base." and len(llm.calls) == 2
+
+
+def test_outages_are_kept_but_excluded_from_averages(folders):
+    from vaidh import results
+    good = results.save_run("workflow", "proactive", "c", 1, {"trace": "fine"}, {"recall": (1, 2)}, task="4")
+    bad = results.save_run("workflow", "proactive", "c", 1, {"trace": "main failed after 4 attempts: HTTP 503"},
+                           {"recall": (0, 2)}, task="4")
+    assert results.mark_outages([good, bad]) == [bad] and results.mark_outages([good, bad]) == []
+    text = experiment("summary").build()
+    assert "1/2 (50%)" in text and "proactive 1" in text and bad.exists()
