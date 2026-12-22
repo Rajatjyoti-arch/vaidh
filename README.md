@@ -123,11 +123,24 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 - Free models are sometimes overloaded. Retries count against each case's call limit.
 - There is no login. The person is chosen in a selector, as the assignment allows.
 
-## My contribution, reused work and AI assistance
+## My contribution
 
-**Reused:** NumPy, Streamlit, Sentence Transformers with the supplied `bge-m3` encoder, pytest, and the supplied data
-pack. Published ideas and my own earlier projects are credited in [docs/INSPIRATION.md](docs/INSPIRATION.md); no source
-code was copied from them.
+I led this project: its direction, its scope and the engineering decisions behind it.
 
-**AI assistance:** most of the code was written by AI coding agents (Claude Code) working under my direction, and it
-was reviewed by OpenAI Codex and Gemini in Antigravity. Their review reports are in [docs/reviews](docs/reviews).
+- **Foundations from my own earlier work.** The core ideas come from projects I built before: exact-quote checking and
+  conflict handling from *verity*, policy-gated actions from *agentic-harness* (Rust), and approvals bound to an exact
+  payload from *Aquanex* (a team project).
+- **Direction.** I set the focus on orchestration, retrieval, memory and guardrails for legal work, and chose free hosted
+  models over local ones so that the experiments were practical on a laptop.
+- **Research into other systems.** I steered the project to learn from successful open-source agents and harnesses beyond
+  the legal field, and brought in Harness², whose propose-probe-compose idea shapes the prompt optimiser.
+- **Process.** I planned parallel development with independent review by different AI models, which found real defects
+  before the measured runs.
+
+## Reused work and AI assistance
+
+**Libraries and data:** NumPy, Streamlit, Sentence Transformers with the supplied `bge-m3` encoder, pytest and the supplied
+data pack. Published ideas are credited in [docs/INSPIRATION.md](docs/INSPIRATION.md); no source code was copied from them.
+
+**AI assistance:** I used Claude Code for AI-assisted coding, and OpenAI Codex and Gemini (Antigravity) for code review.
+The review reports are in [docs/reviews](docs/reviews).
