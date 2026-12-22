@@ -586,7 +586,8 @@ class _Draft:
 
 # -- verification --------------------------------------------------------------------------------
 def _outcome_only(statement: str, evidence: list[dict]) -> bool:
-    return (not re.search(r"\b(appeal|petition|suit|allowed|dismissed|costs)", statement, re.I)
+    reports_result = re.search(r"\b(allowed|dismissed|disposed|succeed\w*|failed|set aside|costs)\b", statement, re.I)
+    return (not reports_result
             and all(len(e["text"]) < 300 and _OUTCOME.search(e["text"]) for e in evidence))
 
 
@@ -601,14 +602,15 @@ def _verify(work: _Work, draft: _Draft, offered: dict | None) -> tuple[str, dict
     """Code checks, then entailment in batches. Returns the answer and the offered-passage verdict."""
     blocks: list[tuple[dict, str]] = []
     for finding in draft.findings[:14]:
-        finding["evidence"] = work.evidence(finding.pop("refs"))
+        # Only passages the verifier is shown may stay attached to the finding.
+        finding["evidence"] = work.evidence(finding.pop("refs"))[:3]
         finding["status"] = "uncertain"
         if not finding["evidence"]:
             finding.update(status="rejected", reason="no cited source passage exists")
         elif _outcome_only(finding["statement"], finding["evidence"]):
             finding.update(status="rejected", reason="an operative outcome line does not support a legal rule")
         else:
-            shown = [work.context(e) for e in finding["evidence"][:2]]
+            shown = [work.context(e) for e in finding["evidence"]]
             if not all(shown):
                 finding["reason"] = "surrounding text could not be read, so the passage was not checked"
                 continue
@@ -881,7 +883,8 @@ def _entail(work: _Work, pending: dict[int, tuple[str, list[dict]]], results: di
     numbers = list(pending)
     for at in range(0, len(numbers), 4):
         batch = numbers[at:at + 4]
-        body = "\n\n".join(_claim_block(work, n, *pending[n]) for n in batch)
+        blocks = {n: _claim_block(work, n, *pending[n]) for n in batch}
+        body = "\n\n".join(blocks.values())
         if work.matter_context:
             body += f"\n\n<matter_context>\n{work.matter_context[:1500]}\n</matter_context>"
         reply = work.ask("claims", ["research_claims"], body, "verdicts")
@@ -889,7 +892,8 @@ def _entail(work: _Work, pending: dict[int, tuple[str, list[dict]]], results: di
         for n in batch:
             row = rows.get(f"Q{n}")
             verdict, reason = _verdict_of(row)
-            evidence = work.evidence(row.get("evidence")) if row else []
+            own = set(re.findall(r"^(S\d+) ", blocks[n], re.M))  # a claim may rest only on passages listed under it
+            evidence = work.evidence([t for t in map(str, _list(row.get("evidence"))) if t in own]) if row else []
             if verdict == "accepted" and not evidence:
                 verdict, reason = "uncertain", "accepted without citing an existing passage"
             elif verdict == "accepted" and _outcome_only(pending[n][0], evidence):
@@ -920,14 +924,14 @@ def judge_claims(session: Session, claims: list[str], strategy: str, *, matter_c
             for n, (claim, evidence) in pending.items():
                 best = max(queries, key=lambda q: _overlap(claim, q))
                 against = _spans(work.search(best, 2))
-                pending[n] = (claim, evidence[:2] + [e for e in against if e not in evidence])
+                pending[n] = (claim, evidence + [e for e in against if e not in evidence])
         follow_up = _entail(work, pending, results)
         if strategy == "iterative" and follow_up:
             again = {}
             for n, query in follow_up.items():
                 new = [e for e in _spans(work.search(query, 3)) if e not in pending[n][1]]
                 if new:
-                    again[n] = (pending[n][0], results[n]["evidence"] + new)
+                    again[n] = (pending[n][0], pending[n][1] + new)
             session.event("replan", reason="uncertain claims get one targeted search", claims=list(again))
             _entail(work, again, results)
     except BudgetExceeded as error:

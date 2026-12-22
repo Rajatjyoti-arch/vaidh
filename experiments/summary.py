@@ -18,8 +18,6 @@ EXPECTED = {
     "evaluators": ["outcome_only", "state_checks", "llm_judge", "hybrid"],
     "ablation": ["full", "no_verification"],
     "budget": ["normal", "reduced"],
-    "research_claims": ["retrieve_verify", "iterative", "adversarial"],
-    "research_scores": _CELLS,
     "investigation": _CELLS,
     "investigation_quality": _CELLS,
 }
@@ -59,6 +57,13 @@ def _experiment(name: str, rows: list[dict]) -> list[str]:
         here = [r for r in rows if r["phase"] == phase]
         approaches = EXPECTED.get(name, []) + sorted({r["approach"] for r in here} - set(EXPECTED.get(name, [])))
         metrics = list(dict.fromkeys(r["metric"] for r in here if r["metric"] not in COUNTS))
+        # Runs that broke or got no verdict are counted separately and never averaged with measured ones.
+        broken = {r["raw_trace"] for r in here if r["metric"] in ("no_verdict", "run_error")}
+        lost = defaultdict(set)
+        for r in here:
+            if r["raw_trace"] in broken:
+                lost[r["approach"]].add(r["raw_trace"])
+        here = [r for r in here if r["raw_trace"] not in broken]
         by_run = defaultdict(list)  # one saved raw file is one trial
         for r in here:
             by_run[r["raw_trace"]].append(r)
@@ -84,6 +89,9 @@ def _experiment(name: str, rows: list[dict]) -> list[str]:
         header += [f"mean {k}" for k in USAGE] + ["cost"]
         table = [row + ["not run"] * (len(header) - len(row)) for row in table]
         lines += [f"### Phase: {phase}", ""] + _table(header, table)
+        if lost:
+            lines += ["Attempts without a result, not included above: "
+                      + ", ".join(f"{k} {len(v)}" for k, v in sorted(lost.items())) + ".", ""]
 
         cases = sorted({r["case_id"] for r in here})
         trial_rows = []

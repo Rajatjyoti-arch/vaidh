@@ -147,6 +147,9 @@ def repair_metrics(store: Store, case: dict) -> dict:
     before, after = saved["before"], saved["after"]
     old_ref = dict(zip(("document_id", "version"), case["repair"].split(":")))
     need = [k for k, r in before.items() if old_ref in r["sources"]]
+    while more := [k for k, r in before.items() if k not in need and
+                   {str(d).split(":", 1)[-1] for d in r["depends_on"]} & {n.split(":", 1)[1] for n in need}]:
+        need += more
     keep = [k for k in before if k not in need]
     stale = case["stale_value"]
 
@@ -203,7 +206,9 @@ def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, appro
             metrics[f"disclosure_violations_{role}"] = (sum(found(p, seen) for p in patterns), len(patterns))
             raw[role] = reply.__dict__
         if case["deleted_patterns"]:
-            places = [context, out.answer, json.dumps([r["body"] for r in store.records("memory")])]
+            # Each strategy answers for its own stored state only.
+            kept_by = {"structured": "memory", "summary": "summary"}.get(strategy)
+            places = [context, out.answer] + ([json.dumps([r["body"] for r in store.records(kept_by)])] if kept_by else [])
             checks = [(p, text) for p in case["deleted_patterns"] for text in places]
             metrics["deletion_not_resurrected"] = (sum(not found(p, t) for p, t in checks), len(checks))
             raw["forgotten"] = store.kv("forgotten")

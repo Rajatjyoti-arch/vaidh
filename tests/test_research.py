@@ -174,9 +174,26 @@ def test_budget_end_leaves_findings_unverified():
     assert out["stop_reason"].startswith("budget_exhausted") and set(out) == KEYS
 
 
+def judge_from_own_passages(messages, shift=0):
+    """Accept every claim, citing the first sentence under it, or under a later claim when shifted."""
+    blocks = re.split(r"^CLAIM (Q\d+)", messages[-1]["content"], flags=re.M)[1:]
+    if not blocks:
+        return {"queries": ["exception to the certificate"]}
+    ids, tags = blocks[::2], [re.findall(r"^(S\d+) ", b, re.M) for b in blocks[1::2]]
+    foreign = next((t for t in tags[-1] if t not in tags[0]), None)
+    return {"verdicts": [{"id": i, "verdict": "accepted", "evidence": [foreign if shift and n == 0 else tags[n][0]]}
+                         for n, i in enumerate(ids)]}
+
+
+def test_a_claim_cannot_borrow_another_claims_passage():
+    session = make_session(FakeLLM(lambda m: judge_from_own_passages(m, shift=1)))
+    out = research.judge_claims(session, [SAVED, "Fifth claim on limitation of appeals."], "retrieve_verify")
+    assert [o["verdict"] for o in out] == ["uncertain", "accepted"]
+
+
 @pytest.mark.parametrize("strategy", research.STRATEGIES)
 def test_judge_claims_cites_evidence_and_keeps_order(strategy):
-    session = make_session()
+    session = make_session(FakeLLM(lambda m: judge_from_own_passages(m)))
     claims = [SAVED, "A certificate always ends a claim.", "A third claim about payment certificates.",
               "Fourth claim on coercion.", "Fifth claim on arbitration."]
     out = research.judge_claims(session, claims, strategy)

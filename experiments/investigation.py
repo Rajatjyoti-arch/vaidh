@@ -104,8 +104,12 @@ def score_cell(question_id: str, strategy: str, profile: str, args, llm, scorer)
     started = time.time()
     verdicts = research.judge_claims(session, scorer.claims_for(question_id), strategy, profile=profile)
     scores = scorer.score_investigation(question_id, out)
-    claims = scorer.score_claims(question_id, verdicts)
-    metrics = {k: v for k, v in {**scores, **claims}.items() if isinstance(v, (tuple, int, float))}
+    unchecked = sum(v["reason"].startswith("not checked") for v in verdicts)
+    if unchecked:  # an outage or exhausted budget says nothing about the strategy's judgement
+        claims, metrics = {}, {"run_error": 1, "claims_unchecked": (unchecked, len(verdicts))}
+    else:
+        claims = scorer.score_claims(question_id, verdicts)
+        metrics = {k: v for k, v in {**scores, **claims}.items() if isinstance(v, (tuple, int, float))}
     path = save_run("investigation_quality", f"{strategy}-{profile}", question_id, args.trial,
                     {"scored_run": str(runs[-1]), "scores": scores, "claim_scores": claims, "verdicts": verdicts,
                      "trace": session.store.trace()},
@@ -139,7 +143,10 @@ def main(argv: list[str] | None = None) -> None:
             print(f"Scoring skipped: vaidh.evaluation.research_score is not available ({error}).")
             return
         for cell in cells:
-            score_cell(*cell, args, llm, scorer)
+            try:
+                score_cell(*cell, args, llm, scorer)
+            except Exception as error:  # one broken cell must not lose the others; rerun it by name
+                print(f"{cell}: NOT SCORED, {type(error).__name__}: {error}")
         return
     for cell in cells:
         run_cell(*cell, args, llm)

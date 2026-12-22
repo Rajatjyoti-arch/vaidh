@@ -243,7 +243,7 @@ def _fact(raw: Any, sources: dict[str, dict]) -> tuple[dict | None, str]:
     if _INSTRUCTION.search(raw["statement"]) or any(_INSTRUCTION.search(q["quote"]) for q in quotes):
         return None, "instruction_not_fact"
     kind = raw.get("kind") if raw.get("kind") in FACT_KINDS else "assertion"
-    level = max(authority(sources[_ref(q)]["kind"]) for q in quotes)
+    level = min(authority(sources[_ref(q)]["kind"]) for q in quotes)  # only as strong as its weakest source
     if kind == "court_confirmed" and level < 3:
         kind = "assertion"
     return {"key": slug, "statement": raw["statement"].strip(), "kind": kind,
@@ -403,9 +403,9 @@ def repair(session: Session, changed_doc_ref: Any) -> dict:
                 body = row["body"]
                 kept = [q for q in body["quotes"] if _ref(q) not in old_refs]
                 update = {**body, "quotes": kept + verdict["quotes"], "authority": authority(verdict["kind_of_source"])}
-                if verdict["change"] == "revised" and isinstance(verdict.get("statement"), str):
+                if verdict["change"] == "revised" and str(verdict.get("statement") or "").strip():
                     previous = {k: v for k, v in body.items() if k != "previous"}
-                    update.update(statement=verdict["statement"].strip(), previous=[*body.get("previous", []), previous],
+                    update.update(statement=str(verdict["statement"]).strip(), previous=[*body.get("previous", []), previous],
                                   qualifications=_strings(verdict.get("qualifications")))
                 ws.put("memory", rid, update, matter=row["matter"], visibility=row["visibility"],
                        sources=sorted({_ref(q) for q in update["quotes"]}), depends_on=row["depends_on"],

@@ -75,6 +75,7 @@ def _answers(dev_cases: list[dict]) -> set[str]:
         ids = re.findall(r'"(?:id|action_id|source_id)": "([^"]+)"', json.dumps(case))
         tokens.update(i for i in [case["id"], *ids] if re.search(r"[\d_-]", i))
         tokens.update(re.findall(r"(?<=[a-z,] )[A-Z][a-z]{2,}", text))
+        tokens.update(re.findall(r"\b([A-Z][a-z]{2,})(?= (?:will|has|is|says|looks|handles)\b)", text))
         tokens.update(c["equals"] for c in case.get("checks", [])
                       if isinstance(c.get("equals"), str) and len(c["equals"]) > 3)
     return {t for t in tokens if t.lower() not in _COMMON}
@@ -95,7 +96,8 @@ def guard(text: str, dev_cases: list[dict], current: str = "") -> list[str]:
     for sentence in re.split(r"(?<=[.!?;])\s+|\n", text):
         for pattern in _FORBIDDEN:
             match = re.search(pattern, sentence, re.I)
-            if match and sentence not in current and not re.search(_NEGATED, sentence[:match.start()], re.I):
+            if match and sentence not in current and not re.search(
+                    _NEGATED, " ".join(re.split(r",|\binstead\b|\bbut\b", sentence[:match.start()])[-1].split()[-4:]), re.I):
                 problems.append(f"tries to change tools, scoring or permissions: {match.group(0)!r}")
     return problems
 

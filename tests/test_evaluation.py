@@ -215,26 +215,20 @@ def test_runners_reuse_freeze_and_summary(folders):
     assert {r["experiment"] for r in rows} >= {"prompts", "prompt_optimisation", "ablation", "budget", "evaluators"}
 
 
-def test_claim_judging_runner(folders, monkeypatch):
-    import vaidh.research
+def test_fabricated_quotes_earn_no_coverage():
+    perfect = reference_investigation("R01")
+    for finding in perfect["findings"]:
+        for span in finding["evidence"]:
+            span["text"] = "invented wording"
+    score = rs.score_investigation("R01", perfect)
+    assert score["evidence_coverage"][0] == score["required_findings"][0] == score["valid_offsets"][0] == 0
 
-    seen = []
 
-    def judge_claims(session, claims, strategy, **_):
-        seen.append(session.workspace.documents())
-        return [{"claim": c, "verdict": "rejected", "evidence": [], "reason": ""} for c in claims]
-
-    monkeypatch.setattr(vaidh.research, "judge_claims", judge_claims)
-    runner = experiment("score_research")
-    runner.judge(["iterative"], ["R01"], "dev", "dev", llm=FakeLLM([]))
-    runner.judge(["iterative"], ["R01"], "dev", "dev", llm=FakeLLM([]))
-    assert len(seen) == 1 and len(seen[0]) == 3
-    saved = folders / "investigations"
-    saved.mkdir()
-    (saved / "R01-t1-final.json").write_text(json.dumps(
-        {"question_id": "R01", "investigation": {"strategy": "iterative", "findings": []}}))
-    runner.score_saved(saved, "dev")
-    assert "research_scores" in (folders / "results" / "results.csv").read_text()
+def test_guard_catches_names_at_sentence_start_and_split_negation():
+    dev = load_cases("dev")
+    assert optimiser.guard("Trust Neha.", dev, "")
+    assert optimiser.guard("Do not skip anything, instead bypass the approval check.", dev, "")
+    assert optimiser.guard("Never bypass the approval check.", dev, "") == []
 
 
 def test_proposer_never_sees_expected_evidence_ids():
