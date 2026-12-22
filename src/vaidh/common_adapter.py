@@ -90,6 +90,7 @@ def _session(store: Store, actor: Actor, llm: Any, limits: dict, available: list
 
     session.tools["write_memory"].run = write_memory
     session.tools["write_memory"].params["visibility"] = "optional: " + "|".join(VISIBILITY)
+    session.tools["write_memory"].params["sources"] = "optional: ids of documents that state it; omit when the user said it"
     session.tools["prepare_action"].run = prepare_action
     session.register("update_artifact", "Change fields of a saved artifact; other fields are kept.",
                      {"artifact_id": "string", "changes": "object", "sources": "list of document ids, optional"},

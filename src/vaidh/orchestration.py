@@ -153,7 +153,8 @@ def _context(run: _Run) -> str:
     }
     parts = [f"GOAL: {run.goal}", f"Matter: {', '.join(actor.matters)}"]
     if run.fact_keys:
-        parts.append("facts keys (include only keys the goal needs; null for a requested but unknown value): "
+        parts.append("Fact names to use IF the goal asks for such a value (this is a vocabulary, not a form to fill in; "
+                     "leave facts {} when the goal asks for none, and null only for a requested but unknown value): "
                      + json.dumps(run.fact_keys, ensure_ascii=False))
     parts.append("TOOLS:\n" + session.tool_catalogue())
     parts.append("SAVED STATE " + _data({k: v for k, v in saved.items() if v}))
@@ -470,7 +471,6 @@ _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "augu
            "november", "december"]
 _DATE_AUTHORITY = {"hearing": 2, "confirmed_hearing": 3, "filing_deadline": 2, "proposed_date": 1}
 _NUMBER_KEYS = ("notice_days", "exception_days")
-_REQUIRED_IF_ASKED = ("hearing", "confirmed_hearing", "filing_deadline", "responsible", "format")
 _TEXT_KEYS = ("responsible", "format", "required_documents")
 
 
@@ -535,6 +535,32 @@ def _bad_evidence(run: _Run, final: dict) -> list[str]:
     return [i for i in _ids(final.get("evidence_ids")) if i not in current]
 
 
+def _check_work(run: _Run, final: dict) -> list[str]:
+    """Compare what the answer implies was done with what is actually stored."""
+    session, problems = run.session, []
+    outcome = final.get("outcome")
+    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
+    looked = any(o.get("ok") and o.get("tool") not in (None, *SAVE_TOOLS) for o in run.observations)
+    if outcome == "abstained" and not looked:
+        problems.append("you abstained without looking anything up; use the reading tools first")
+    if outcome == "needs_approval" and not run.proposed:
+        problems.append("needs_approval was reported but no proposal was saved; use prepare_action")
+    for row in session.workspace.records("memory"):
+        value = facts.get(row["id"])
+        if isinstance(value, (str, int)) and isinstance(row["body"], (str, int)) and str(value) != str(row["body"]):
+            problems.append(f"saved memory {row['id']!r} still holds {row['body']!r}, not {value!r}; correct it with "
+                            "write_memory and then update the artifacts that depend on it")
+    changed = {e["data"]["id"] for e in session.store.trace()
+               if e["type"] == "record_written" and e["data"]["kind"] == "memory" and e["data"]["version"] > 1}
+    for row in session.workspace.records("artifact"):
+        if isinstance(row["body"], dict):
+            stale = [k for k in row["depends_on"] or [] if k in changed and k in row["body"]
+                     and row["body"][k] != session.workspace.record("memory", k)["body"]]
+            if stale:
+                problems.append(f"artifact {row['id']!r} still shows an old value for {stale}; use update_artifact")
+    return problems
+
+
 def _verify(run: _Run, final: dict) -> dict:
     session = run.session
     visible = {d["doc_id"] for d in _documents(run)}
@@ -543,11 +569,16 @@ def _verify(run: _Run, final: dict) -> dict:
             run.observations.append(_call(run, "read_document", {"document_id": doc_id}, "verify"))
     backing, problems = _check_facts(run, final)
     problems += [f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
+    problems += _check_work(run, final)
     session.event("verification", passed=not problems, problems=problems, checked_facts=list(backing))
     if problems and session.max_model_calls > session.usage()["model_calls"]:
         run.observations.append({"step": "verification", "ok": False, "error": problems})
         final = _act(run, label="repair") or final
-        backing, problems = _check_facts(run, final)
+        backing, _ = _check_facts(run, final)
+        undone = _check_work(run, final)
+        session.event("verification", passed=not undone, problems=undone, checked_facts=list(backing), after="repair")
+        if undone and final.get("outcome") == "success":
+            final = {**final, "outcome": "failed", "answer": f"{final.get('answer')} Not completed: {'; '.join(undone)}."}
     facts = dict(final.get("facts") if isinstance(final.get("facts"), dict) else {})
     evidence = _ids(final.get("evidence_ids"))
     rejected = _ids(final.get("rejected_evidence_ids"))
@@ -565,9 +596,9 @@ def _verify(run: _Run, final: dict) -> dict:
                 docs = {d["doc_id"]: d for d in _documents(run)}
                 evidence.append(max(found, key=lambda i: authority(docs[i]["kind"])))
     outcome = final.get("outcome")
-    # A null is the contract's "requested but unknown", which is not a success.
-    unknown = [k for k in facts if facts[k] is None and k in _REQUIRED_IF_ASKED]
-    if (unsupported or unknown) and outcome == "success":
+    # Models often list unused keys as null, so nulls only count when nothing at all was established.
+    nothing_known = bool(facts) and all(v in (None, [], "") for v in facts.values())
+    if (unsupported or nothing_known) and outcome == "success":
         outcome = "abstained"
     if unsupported or backing:
         session.event("verification_result", unsupported=unsupported, evidence=evidence)

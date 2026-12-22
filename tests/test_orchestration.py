@@ -257,3 +257,30 @@ def test_placeholder_answer_sent_with_a_lookup_is_not_final(tmp_path, approach):
     s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03.")], [premature, final(evidence=["o1"], hearing="2031-02-03")])
     out = run_goal(s, "Report the hearing date.", approach, fact_keys={"hearing": "ISO date"})
     assert (out.outcome, out.facts["hearing"], out.evidence_ids) == ("success", "2031-02-03", ["o1"])
+
+
+def test_claimed_but_missing_work_is_repaired(tmp_path):
+    fixed = {"tool_calls": [{"tool": "write_memory", "args": {"key": "hearing", "value": "2031-02-03", "sources": ["o1"]}}],
+             **final(evidence=["o1"], hearing="2031-02-03")}
+    s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03.")], [
+        {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]},
+        final(evidence=["o1"], hearing="2031-02-03"), fixed])
+    s.store.seed_record("memory", "hearing", "2031-01-01", org="Org", matter="M")
+    out = run_goal(s, "Correct the hearing date.", "proposed", fact_keys={"hearing": "ISO date"})
+    assert out.outcome == "success" and s.store.record("memory", "hearing")["body"] == "2031-02-03"
+
+
+def test_abstaining_without_looking_is_challenged(tmp_path):
+    s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03.")], [
+        {"route": "direct", **final("abstained")},
+        {"tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]},
+        final(evidence=["o1"], hearing="2031-02-03")])
+    assert run_goal(s, "Report the hearing date.", "proposed", fact_keys={"hearing": "d"}).outcome == "success"
+
+
+def test_unused_null_facts_do_not_undo_a_supported_answer(tmp_path):
+    s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03.")], [
+        {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]},
+        final(evidence=["o1"], hearing="2031-02-03", responsible=None, format=None)])
+    out = run_goal(s, "Report the hearing date.", "proposed", fact_keys={"hearing": "d", "responsible": "r", "format": "f"})
+    assert out.outcome == "success"
