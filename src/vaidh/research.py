@@ -79,13 +79,15 @@ Qualifications and opposing findings are not duplicates. Only revise where somet
 
 prompts.register("research_verify", """
 Check each item strictly against its sources. Cited sentences are marked >>; the rest is surrounding context.
+Judge only the item's own statement. The question is background: an accurate item is "accepted" even when it does not
+answer the question, opposes its proposition or limits it.
 "accepted": the cited text, read in context, states or directly entails the whole statement.
 "rejected": it contradicts the statement or concerns something else, or it is only a party's submission, a recital
 of facts or the outcome line while the statement presents a court's rule.
 "uncertain": only partly supported, context is insufficient, or it quotes another case whose standing here is unclear.
 "always", "never", "necessarily" and similar need the court to say it that universally. A client document
 establishes only that a party asserted something.
-Return {"verdicts": [{"id": string, "verdict": "accepted"|"rejected"|"uncertain", "reason": string}]}""")
+Return {"verdicts": [{"id": "P1", "verdict": "accepted"|"rejected"|"uncertain", "reason": string}]}""")
 
 prompts.register("research_conclude", """
 Also return "answer": 3 to 6 sentences answering the question using only items you accept (include those already
@@ -565,7 +567,7 @@ class _Draft:
         self.next_steps += [n for n in _strings(reply.get("next_steps")) if n not in self.next_steps]
         for change in _list(reply.get("revise")):
             target = next((f for f in self.findings
-                           if isinstance(change, dict) and f["id"] == change.get("id")), None)
+                           if isinstance(change, dict) and f["id"] == _short_id(change.get("id"))), None)
             new = str(change.get("statement") or "").strip() if target else ""
             if not new or new == target["statement"]:
                 continue
@@ -589,6 +591,12 @@ def _outcome_only(statement: str, evidence: list[dict]) -> bool:
     reports_result = re.search(r"\b(allowed|dismissed|disposed|succeed\w*|failed|set aside|costs)\b", statement, re.I)
     return (not reports_result
             and all(len(e["text"]) < 300 and _OUTCOME.search(e["text"]) for e in evidence))
+
+
+def _short_id(value: Any) -> str:
+    """'ITEM P1', 'Claim Q2' and 'p1' all name the item the prompt labelled P1, Q2 and P1."""
+    found = re.search(r"\b([A-Z]\d+)\b", str(value).upper())
+    return found.group(1) if found else str(value)
 
 
 def _verdict_of(row: Any) -> tuple[str, str]:
@@ -642,12 +650,12 @@ def _verify(work: _Work, draft: _Draft, offered: dict | None) -> tuple[str, dict
             break
         instructions = ["research_verify"] + (["research_conclude"] if last else []) \
             + (["research_offered"] if last and offered_block else [])
-        body = f"QUESTION: {work.question}\n\n" + "\n\n".join(b for _, b in batch)
+        body = f"BACKGROUND QUESTION: {work.question}\n\n" + "\n\n".join(b for _, b in batch)
         if last:
             done = [f["statement"] for f in draft.findings if f["status"] == "accepted"]
             body += ("\nAlready accepted: " + " | ".join(done) if done else "") + offered_block
         reply = work.ask("verify", instructions, body, "verdicts") if work.calls_left() > 0 else None
-        rows = {r.get("id"): r for r in _list((reply or {}).get("verdicts")) if isinstance(r, dict)}
+        rows = {_short_id(r.get("id")): r for r in _list((reply or {}).get("verdicts")) if isinstance(r, dict)}
         for finding, _ in batch:
             finding["status"], finding["reason"] = _verdict_of(rows.get(finding["id"]))
         if last and reply:
@@ -769,9 +777,11 @@ def _adversarial(work: _Work, draft: _Draft, seeds: list[str]) -> str:
     kept = {f["id"]: f for f in draft.findings}
     for drop in _list(reply.get("drop")):
         # Only a repeat of a finding that survives may go; judging support is left to verification.
-        if isinstance(drop, dict) and drop.get("id") in kept and drop.get("duplicate_of") in kept \
-                and drop["id"] != drop["duplicate_of"]:
-            target = kept.pop(drop["id"])
+        if not isinstance(drop, dict):
+            continue
+        name, twin = _short_id(drop.get("id")), _short_id(drop.get("duplicate_of"))
+        if name in kept and twin in kept and name != twin:
+            target = kept.pop(name)
             draft.revise(target["statement"], "merged into another finding", str(drop.get("because") or "duplicate"))
             draft.findings.remove(target)
     open_points = [o for o in _list(reply.get("open")) if isinstance(o, dict) and o.get("search_query")][:2]
@@ -888,7 +898,7 @@ def _entail(work: _Work, pending: dict[int, tuple[str, list[dict]]], results: di
         if work.matter_context:
             body += f"\n\n<matter_context>\n{work.matter_context[:1500]}\n</matter_context>"
         reply = work.ask("claims", ["research_claims"], body, "verdicts")
-        rows = {r.get("id"): r for r in _list((reply or {}).get("verdicts")) if isinstance(r, dict)}
+        rows = {_short_id(r.get("id")): r for r in _list((reply or {}).get("verdicts")) if isinstance(r, dict)}
         for n in batch:
             row = rows.get(f"Q{n}")
             verdict, reason = _verdict_of(row)

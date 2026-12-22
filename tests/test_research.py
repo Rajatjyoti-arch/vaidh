@@ -221,3 +221,8 @@ def test_runner_loads_only_listed_context_and_records_metrics(tmp_path, monkeypa
     table = (tmp_path / "results/results.csv").read_text()
     assert "offsets_exact" in table and "false_acceptance" in table
     capsys.readouterr()
+
+
+def test_decorated_item_ids_still_reach_their_finding():
+    assert [research._short_id(v) for v in ("P1", "ITEM P1", "item c12", "CLAIM Q3:", None)] == \
+        ["P1", "P1", "C12", "Q3", "None"]
