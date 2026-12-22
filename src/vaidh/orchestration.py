@@ -541,7 +541,9 @@ def _check_work(run: _Run, final: dict) -> list[str]:
     outcome = final.get("outcome")
     facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
     unread = [d["doc_id"] for d in _documents(run) if d["doc_id"] not in run.read]
-    worked = any(o.get("ok") and o.get("tool") for o in run.observations)
+    # A saved fact or receipt is a sufficient basis for an answer, for example after a restart.
+    worked = (any(o.get("ok") and o.get("tool") for o in run.observations) or session.workspace.records("memory")
+              or any(session.store.receipt(a["action_id"]) for a in session.store.actions()))
     if unread and not run.read and (outcome == "abstained" or (outcome == "success" and not worked)):
         problems.append(f"you concluded without reading any document although these are available: {unread[:10]}; "
                         "read the relevant ones first")
