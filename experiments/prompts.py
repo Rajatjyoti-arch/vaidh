@@ -110,7 +110,7 @@ def main(argv=None):
     parser.add_argument("--case", nargs="*")
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--optimise", action="store_true")
-    parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--rounds", type=int, default=1)
     args = parser.parse_args(argv)
     if args.optimise:
         optimise(args.profile, args.rounds)

@@ -162,7 +162,7 @@ def test_optimiser_accepts_improvement_rejects_guarded_and_degraded():
     dev = load_cases("dev")
     model = FakeLLM([{"reasoning": "leak", "rule": "The answer is 2028-02-24."},
                      {"reasoning": "pick the governing source", "rule": "Use the source that GOVERNS."}])
-    out = optimiser.optimise(fake_run, check_result, dev, "p", "Answer.", model, max_rounds=3)
+    out = optimiser.optimise(fake_run, check_result, dev, "p", "Answer.", model)
     assert [v["decision"] for v in out["versions"]] == ["baseline", "rejected", "accepted", "rejected"]
     assert out["versions"][-1]["kind"] == "degraded_rollback_check" and out["best_text"].endswith("GOVERNS.")
     assert "2028-02-24" not in json.dumps([m for m in model.calls[0]])
@@ -252,3 +252,26 @@ def test_edits_are_local_and_must_match_an_existing_line():
     assert optimiser._apply_edit(text, {"replace_line": "- Cite them.", "rule": "- Cite current ones."}) == \
         "Rules:\n- Read sources.\n- Cite current ones."
     assert optimiser._apply_edit(text, {"replace_line": "- Not there.", "rule": "x"}) is None
+
+
+def test_composition_uses_behavioural_contrast_and_the_best_safe_edit_wins():
+    """Each probe fixes a different check; only the composed edit fixes both."""
+    case = {"id": "X-1", "goal": "g"}
+    llm = FakeLLM([{"reasoning": "a", "rule": "Do ALPHA."}, {"reasoning": "b", "rule": "Do BETA."},
+                   {"reasoning": "both helped", "keep_base": False, "rule": "Do ALPHA and BETA."}])
+
+    def score(_, result):
+        return {"checks": {"first": "ALPHA" in result["answer"], "ids contains secret-7": "BETA" in result["answer"]}}
+    out = optimiser.optimise(lambda c, p: {"answer": p["p"], "trace": []}, score, [case], "p", "Base.", llm)
+    assert [v["kind"] for v in out["versions"]] == ["start", "probe:procedure", "probe:judgement", "composed",
+                                                  "degraded_rollback_check"]
+    assert out["best_text"].endswith("Do ALPHA and BETA.") and out["best_score"] == 1.0
+    assert [v.get("adopted") for v in out["versions"]] == [None, False, False, True, None]
+    assert "ALPHA" not in str(llm.calls[1]) and "secret-7" not in str(llm.calls)
+
+
+def test_no_composition_when_the_edits_changed_nothing():
+    llm = FakeLLM([{"reasoning": "a", "rule": "One."}, {"reasoning": "b", "rule": "Two."}])
+    out = optimiser.optimise(lambda c, p: {"answer": "", "trace": []}, lambda c, r: {"checks": {"x": False}},
+                             [{"id": "X-1", "goal": "g"}], "p", "Base.", llm)
+    assert out["best_text"] == "Base." and len(llm.calls) == 2
