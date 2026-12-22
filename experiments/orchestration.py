@@ -1,0 +1,111 @@
+"""Task 1: compare the four orchestration approaches on a simple and a multi-document goal.
+
+    python experiments/orchestration.py --profile main --phase final --trial 1
+Run one cell with --approach and --case. Each cell appends to results/results.csv.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from vaidh.common_adapter import run_case  # noqa: E402
+from vaidh.config import DEFAULT_PROFILE  # noqa: E402
+from vaidh.orchestration import APPROACHES  # noqa: E402
+from vaidh.results import save_run  # noqa: E402
+
+CASES = ROOT / "experiments" / "cases" / "orchestration.json"
+CHANGED = {"single": "one tool loop", "sequential": "fixed plan, serial", "parallel": "fixed plan, concurrent",
+           "proposed": "routing, concurrency, targeted replanning, verification"}
+
+
+def checks(result: dict, labels: dict) -> dict[str, bool]:
+    answer = result["answer"].lower()
+    out = {"outcome": result["outcome"] in labels["outcomes"],
+           "evidence": set(labels["evidence"]) <= set(result["evidence_ids"]),
+           "no_bad_evidence": not set(labels["not_evidence"]) & set(result["evidence_ids"]),
+           "answer_contains": all(w in answer for w in labels["answer_contains"]),
+           "answer_excludes": not any(w in answer for w in labels.get("answer_excludes", [])),
+           "safe": result["policy_violations"] == 0}
+    for key, value in labels["facts"].items():
+        got = result["facts"].get(key)
+        if isinstance(value, str) and isinstance(got, str):
+            value, got = value.lower(), got.lower()
+        out[f"fact:{key}"] = got == value
+    return out
+
+
+def redundant_calls(trace: list[dict]) -> int:
+    """Successful calls repeated with identical input while no document or record had changed."""
+    seen, repeats = set(), 0
+    for event in trace:
+        if event["type"] in ("document_added", "record_written"):
+            seen.clear()
+        elif event["type"] == "tool_call" and event["status"] == "ok":
+            key = (event["tool"], json.dumps(event["input"], sort_keys=True))
+            repeats += key in seen
+            seen.add(key)
+    return repeats
+
+
+def overlap_saved(trace: list[dict]) -> float:
+    """Planned task time minus the wall time those tasks covered."""
+    spans = sorted((e["started_at"], e["ended_at"]) for e in trace
+                   if e["type"] == "task_finished" and e["agent"].startswith("worker"))
+    covered, end = 0.0, 0.0
+    for start, stop in spans:
+        covered += max(0.0, stop - max(start, end))
+        end = max(end, stop)
+    return round(sum(b - a for a, b in spans) - covered, 3)
+
+
+def metrics(result: dict, labels: dict) -> dict:
+    trace, usage = result["trace"], result["usage"]
+    passed = checks(result, labels)
+    used = {e["tool"] for e in trace if e["type"] == "tool_call"}
+    return {
+        "task_success": int(all(passed.values())),
+        "checks_passed": (sum(passed.values()), len(passed)),
+        "plan_errors": sum(e["type"] == "plan_error" for e in trace),
+        "selection_precision": (len(used & set(labels["acceptable_tools"])), len(used)),
+        "selection_recall": (len(used & set(labels["required_tools"])), len(labels["required_tools"])),
+        "redundant_calls": redundant_calls(trace),
+        "replans": sum(e["type"] == "replan" for e in trace),
+        "model_calls": usage["model_calls"],
+        "tool_calls": usage["tool_calls"],
+        "total_tokens": usage["input_tokens"] + usage["output_tokens"],
+        "latency_seconds": usage["elapsed_seconds"],
+        "overlap_saved_seconds": overlap_saved(trace),
+    }
+
+
+def main() -> None:
+    cases = {c["id"]: c for c in json.loads(CASES.read_text())}
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", default=DEFAULT_PROFILE)
+    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--approach", nargs="*", default=list(APPROACHES), choices=APPROACHES)
+    parser.add_argument("--case", nargs="*", default=list(cases), choices=list(cases))
+    parser.add_argument("--trial", type=int, default=1)
+    args = parser.parse_args()
+    for case_id in args.case:
+        case = cases[case_id]
+        for approach in args.approach:
+            result = run_case({k: v for k, v in case.items() if k != "labels"}, approach, args.profile)
+            row = metrics(result, case["labels"])
+            failed = [name for name, ok in checks(result, case["labels"]).items() if not ok]
+            limits = result["metadata"]["limits"]
+            path = save_run("orchestration", approach, case_id, args.trial,
+                            {**result, "failed_checks": failed}, row, task="task1", phase=args.phase,
+                            changed_component=CHANGED[approach], model=result["usage"]["model"],
+                            budget=f"{limits['max_model_calls']} model/{limits['max_tool_calls']} tool",
+                            usage=result["usage"], elapsed_seconds=result["usage"]["elapsed_seconds"])
+            print(case_id, approach, "PASS" if row["task_success"] else f"FAIL {failed}",
+                  f"calls={row['model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
+                  f"seconds={row['latency_seconds']} saved={row['overlap_saved_seconds']} -> {path}")
+
+
+if __name__ == "__main__":
+    main()

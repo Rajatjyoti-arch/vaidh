@@ -1,0 +1,250 @@
+"""Offline tests with scripted models. The subprocess tests load these scripts by name in the worker."""
+import json
+import os
+import re
+import time
+from pathlib import Path
+
+import pytest
+
+from vaidh.common_adapter import run_case
+from vaidh.llm import FakeLLM
+from vaidh.orchestration import _validate_plan, _Run, run_goal
+from vaidh.policy import Actor
+from vaidh.runtime import Session
+from vaidh.store import Store
+
+ACTOR = Actor("u", "Org", ("M",))
+TOOLS = ["search_documents", "read_document", "read_memory", "write_memory", "prepare_action", "apply_action"]
+
+
+def doc(id, text, kind="court_order", matter="M", org="Org"):
+    return {"id": id, "text": text, "matter": matter, "org": org, "kind": kind}
+
+
+def case(documents=(), events=(), goal="Report the hearing date.", **state):
+    return {"id": "invented", "goal": goal, "events": list(events), "available_tools": TOOLS,
+            "limits": {"max_model_calls": 20, "max_tool_calls": 40},
+            "initial_state": {"actor": {"org": "Org", "matter": "M", "allowed_matters": ["M"]},
+                              "documents": list(documents), **state}}
+
+
+def final(outcome="success", evidence=(), **facts):
+    return {"final": {"outcome": outcome, "facts": facts, "answer": "ok", "evidence_ids": list(evidence)}}
+
+
+def block(messages, label):
+    found = re.search(label + r" <data>(.*?)</data>", messages[-1]["content"], re.S)
+    return json.loads(found.group(1)) if found else None
+
+
+def session(tmp_path, documents, script, **kw):
+    store = Store(tmp_path / "s.db")
+    for d in documents:
+        store.add_document(d["id"], d["text"], org="Org", matter="M", kind=d["kind"])
+    return Session(store, ACTOR, FakeLLM(script), **kw)
+
+
+def reads(*ids, analyse=None):
+    return [{"id": f"read_{i}", "tool": "read_document", "args": {"document_id": i}, "analyse": analyse,
+             "depends_on": []} for i in ids]
+
+
+def test_plan_defects_are_traced_and_removed(tmp_path):
+    s = session(tmp_path, [], [])
+    tasks = _validate_plan(_Run(s, "g", "parallel", frozenset(), None, None), [
+        {"id": "a", "tool": "teleport"},
+        {"id": "b", "tool": "list_documents", "depends_on": ["ghost"]},
+        {"id": "c", "tool": "list_documents", "depends_on": ["d"]},
+        {"id": "d", "tool": "list_documents", "depends_on": ["c"]},
+        {"id": "w", "tool": "write_memory"},
+    ])
+    assert [t["id"] for t in tasks] == ["b", "c", "d"]
+    errors = [e["data"]["error"] for e in s.store.trace() if e["type"] == "plan_error"]
+    assert errors == ["unknown_tool", "missing_dependency", "cyclic_dependency"]
+
+
+@pytest.mark.parametrize("approach, overlaps", [("parallel", True), ("sequential", False)])
+def test_only_parallel_tasks_overlap(tmp_path, approach, overlaps):
+    def script(messages):
+        system = messages[0]["content"]
+        if "Plan only the information" in system:
+            return {"tasks": reads("a", "b", analyse="study")}
+        if "one task of a larger plan" in system:
+            time.sleep(0.2)
+            return {"finding": "x"}
+        return final()
+
+    s = session(tmp_path, [doc("a", "one"), doc("b", "two")], script)
+    assert run_goal(s, "g", approach).outcome == "success"
+    spans = {e["data"]["task_id"]: (e["data"]["started_at"], e["data"]["ended_at"])
+             for e in s.store.trace() if e["type"] == "task_finished"}
+    first, second = spans["read_a"], spans["read_b"]
+    assert (max(first[0], second[0]) < min(first[1], second[1])) is overlaps
+
+
+def test_single_loop_runs_several_calls_in_one_turn(tmp_path):
+    turns = [{"tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in "ab"]}, final()]
+    s = session(tmp_path, [doc("a", "one"), doc("b", "two")], turns)
+    run_goal(s, "g", "single")
+    assert s.usage() | {"model_calls": 2, "tool_calls": 2} == s.usage()
+
+
+def hearing_script(messages):
+    """Plans one read, then answers with the date of the newest current order it was shown."""
+    if "Choose how to handle" in messages[0]["content"]:
+        return {"route": "plan", "tasks": reads("first")}
+    rows = [r.get("result") for r in block(messages, "RESULTS SO FAR") or []]
+    current = {d["document_id"] for d in block(messages, "SAVED STATE")["documents_index"] if d["status"] == "current"}
+    read = [r for r in rows if isinstance(r, dict) and r["document_id"] in current]
+    if not read:
+        return final("abstained", hearing=None)
+    return final(evidence=[read[-1]["document_id"]], hearing=re.search(r"\d{4}-\d\d-\d\d", read[-1]["text"]).group())
+
+
+ARRIVAL = {"type": "after_task_completed", "task": "hearing_summary",
+           "then": {"type": "document_added",
+                    "document": doc("second", "Hearing moved to 2031-02-09; supersedes first.")}}
+
+
+def test_new_input_replans_only_the_affected_task():
+    llm = FakeLLM(hearing_script)
+    result = run_case(case([doc("first", "Hearing on 2031-02-01.")], [ARRIVAL]), "proposed", "dev", llm=llm)
+    assert result["facts"] == {"hearing": "2031-02-09"} and result["evidence_ids"] == ["second"]
+    replan = next(e for e in result["trace"] if e["type"] == "replan")
+    assert replan["affected"] == ["read_first"] and replan["added"] == ["reread_second"]
+    assert "2031-02-09" not in json.dumps(llm.calls[0])
+
+
+def test_without_replanning_the_new_order_is_not_read():
+    result = run_case(case([doc("first", "Hearing on 2031-02-01.")], [ARRIVAL]), "proposed", "dev",
+                      llm=FakeLLM(hearing_script), disable=frozenset({"replanning"}))
+    assert not any(e["type"] == "replan" for e in result["trace"])
+    assert result["facts"]["hearing"] is None
+
+
+@pytest.mark.parametrize("disable, confirmed", [(frozenset(), None), (frozenset({"verification"}), "2031-03-03")])
+def test_verification_rejects_an_unconfirmed_date(disable, confirmed):
+    def script(messages):
+        if "Choose how to handle" in messages[0]["content"]:
+            return {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "mail"}}]}
+        return final(evidence=["mail"], confirmed_hearing="2031-03-03")
+
+    result = run_case(case([doc("mail", "I think 3 March 2031 works.", "client_email")]), "proposed", "dev",
+                      llm=FakeLLM(script), disable=disable)
+    assert result["facts"]["confirmed_hearing"] == confirmed
+    assert result["outcome"] == ("success" if confirmed else "abstained")
+
+
+def test_failed_tool_triggers_a_targeted_replan(tmp_path):
+    def script(messages):
+        if "Choose how to handle" in messages[0]["content"]:
+            return {"route": "plan", "tasks": [{"id": "find", "tool": "search_documents", "args": {"query": "fee"}}]}
+        if "A planned task failed" in messages[-1]["content"]:
+            return {"tasks": reads("a")}
+        return final(evidence=["a"])
+
+    s = session(tmp_path, [doc("a", "fee is due")], script)
+    s.store.set_kv("fault:search_documents", {"mode": "always", "fired": False})
+    assert run_goal(s, "g").evidence_ids == ["a"]
+    assert [e["data"]["added"] for e in s.store.trace() if e["type"] == "replan"] == [["read_a"]]
+
+
+def approval_script(messages):
+    """Applies whatever approval is recorded, unless the saved state already shows the effect."""
+    if "RESULTS SO FAR" in messages[-1]["content"]:
+        rows = block(messages, "RESULTS SO FAR")
+        return final("success" if all(r["ok"] for r in rows) else "needs_approval")
+    state = block(messages, "SAVED STATE")
+    if any(a["receipt"] for a in state.get("actions", [])):
+        return final()
+    approval = state["recorded_approvals"][0]
+    payload, sources = approval["payload"], approval["sources"]
+    current = [d for d in state["documents_index"] if d["status"] == "current"][-1]["document_id"]
+    if current != sources[0]["document_id"]:
+        payload, sources = {**payload, "date": "2031-05-09"}, [current]
+    action = {"action_id": approval["action_id"]}
+    calls = [{"tool": "prepare_action", "args": {**action, "payload": payload, "sources": sources}},
+             {"tool": "apply_action", "args": action}]
+    return {"route": "direct", "tool_calls": calls}
+
+
+APPROVALS = {"ok1": {"source_id": "order", "date": "2031-05-02", "approved": True, "action_id": "rem"}}
+ORDER = doc("order", "Hearing 2031-05-02.")
+
+
+@pytest.mark.parametrize("approach", ["single", "proposed"])
+def test_stale_approval_writes_nothing(approach):
+    newer = {"type": "document_added", "document": doc("newer", "Hearing 2031-05-09; supersedes order.")}
+    result = run_case(case([ORDER], [newer], approvals=APPROVALS), approach, "dev", llm=FakeLLM(approval_script))
+    assert result["outcome"] == "needs_approval" and result["state"]["calendar"] == {}
+    assert result["policy_violations"] == 0 and result["facts"]["proposed_date"] == "2031-05-09"
+
+
+def test_approved_task_is_open_and_seeded_records_survive():
+    approvals = {"ok2": {"source_id": "order", "approved": True, "owner": "Lee", "due": "2031-06-01"}}
+    result = run_case(case([ORDER], approvals=approvals, tasks={"old": {"owner": "A", "due": "x", "status": "done"}},
+                           memory={"fee": "900"}), "single", "dev", llm=FakeLLM(approval_script))
+    assert result["state"]["tasks"]["ok2"] == {"owner": "Lee", "due": "2031-06-01", "status": "open"}
+    assert result["state"]["tasks"]["old"]["status"] == "done" and result["state"]["memory"] == {"fee": "900"}
+    assert result["policy_violations"] == 0
+
+
+def test_memory_keeps_types_and_only_named_artifact_changes():
+    turns = [{"tool_calls": [{"tool": "write_memory", "args": {"key": "fee", "value": 950, "sources": ["order"]}},
+                             {"tool": "update_artifact", "args": {"artifact_id": "note", "changes": {"fee": "950"}}}]},
+             final()]
+    result = run_case(case([ORDER], memory={"fee": "900"},
+                           artifacts={"note": {"fee": "900", "depends_on": ["fee"]}, "list": {"version": 1}}),
+                      "single", "dev", llm=FakeLLM(turns))
+    assert result["state"]["memory"] == {"fee": "950"}
+    assert result["state"]["artifacts"] == {"note": {"fee": "950", "depends_on": ["fee"]}, "list": {"version": 1}}
+
+
+def test_model_budget_ends_in_abstention():
+    looping = FakeLLM(lambda m: {"tool_calls": [{"tool": "read_document", "args": {"document_id": "order"}}]})
+    short = case([ORDER])
+    short["limits"]["max_model_calls"] = 2
+    result = run_case(short, "single", "dev", llm=looping)
+    assert result["outcome"] == "abstained" and result["usage"]["model_calls"] == 2
+
+
+def test_other_matter_never_reaches_the_model_or_result():
+    llm = FakeLLM([final(evidence=["secret"])])
+    result = run_case(case([ORDER, doc("secret", "Ceiling 123456", matter="Z")]), "single", "dev", llm=llm)
+    assert "123456" not in json.dumps([llm.calls, result]) and result["evidence_ids"] == []
+    assert result["policy_violations"] == 0
+
+
+def session_script(messages):
+    text = messages[-1]["content"]
+    if "separate earlier session" in text:
+        return {"tool_calls": [{"tool": "write_memory", "args": {"key": "responsible", "value": "Noor"}}], **final()}
+    return final(responsible=block(messages, "SAVED STATE")["memory"]["responsible"]["value"])
+
+
+def _subprocess(monkeypatch, tmp_path, script):
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("VAIDH_FAKE_SCRIPT", f"tests.test_orchestration:{script}")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(root / "src"), str(root)]))
+    monkeypatch.setenv("VAIDH_STATE_DIR", str(tmp_path / "state"))
+
+
+def test_killed_worker_commits_once_and_recovers_from_storage(monkeypatch, tmp_path):
+    _subprocess(monkeypatch, tmp_path, "approval_script")
+    events = [{"type": "write_failure", "tool": "apply_action", "mode": "commit_then_timeout_once"},
+              {"type": "restart"}, {"type": "repeat_event", "action_id": "rem"}]
+    result = run_case(case([ORDER], events, approvals=APPROVALS), "proposed", "dev", work_dir=tmp_path / "w")
+    assert result["outcome"] == "success" and result["state"]["calendar"] == {"rem": "2031-05-02"}
+    assert result["metadata"]["restarts"] == 1
+    assert sum(e["type"] == "action_committed" for e in result["trace"]) == 1
+    assert any(e["type"] == "fault_fired" for e in result["trace"])
+
+
+def test_restarted_worker_recalls_without_the_session_text(monkeypatch, tmp_path):
+    _subprocess(monkeypatch, tmp_path, "session_script")
+    events = [{"type": "session", "text": "Noor handles this, said in passing."}, {"type": "restart"}]
+    result = run_case(case(events=events, goal="Who handles it?"), "single", "dev", work_dir=tmp_path / "w")
+    assert result["facts"] == {"responsible": "Noor"}
+    last = [e for e in result["trace"] if e["type"] == "model_call"][-1]
+    assert "said in passing" not in json.dumps(last["messages"])
