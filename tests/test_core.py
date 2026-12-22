@@ -117,7 +117,7 @@ def test_killed_worker_leaves_one_effect_and_keeps_usage(tmp_path):
     assert run.returncode == 75 and "unreachable" not in run.stdout, run.stderr
     again = Store(db)
     x = session(again)
-    assert x.usage()["model_calls"] == 1
+    assert x.usage()["model_calls"] == 1 and x.usage()["tool_calls"] == 2  # the fatal call counts too
     assert x.tool("apply_action", action_id="r1").data["status"] == "already_committed"
     assert len(again.ledger()) == 1
 
@@ -159,3 +159,44 @@ def test_parse_json_variants():
     assert parse_json('```json\n{"a": 1}\n```') == {"a": 1}
     assert parse_json('<think>{"no": 1}</think> sure: {"a": [1]} done') == {"a": [1]}
     assert parse_json("none") is None
+
+
+def test_overwriting_never_lowers_visibility(store):
+    store.seed_record("memory", "plan", "private strategy", org="O1", matter="A", visibility="lawyer_private")
+    session(store, NISHA).tool("write_memory", key="plan", value="private strategy, shorter")
+    assert store.record("memory", "plan")["visibility"] == "lawyer_private"
+    assert Workspace(store, MEERA).records("memory") == []
+
+
+def test_cancelling_revokes_the_approval(store):
+    s = session(store)
+    s.tool("prepare_action", action_id="r1", payload=REMINDER, sources=SOURCE)
+    approve(store)
+    store.cancel_action("r1", "no longer needed")
+    s.tool("prepare_action", action_id="r1", payload=REMINDER, sources=SOURCE)
+    assert "approval" in s.tool("apply_action", action_id="r1").error and store.ledger() == []
+    approve(store, id="AP-fresh")
+    assert s.tool("apply_action", action_id="r1").ok
+
+
+def test_parallel_model_calls_cannot_share_the_last_call(store):
+    gate = threading.Barrier(2, timeout=2)
+
+    def slow(_):
+        try:
+            gate.wait()  # only passes if both calls got through the budget check
+        except threading.BrokenBarrierError:
+            pass
+        return "ok"
+    s = session(store, llm=FakeLLM(slow), max_model_calls=1)
+    refused = []
+
+    def ask():
+        try:
+            s.ask("x")
+        except BudgetExceeded:
+            refused.append(1)
+    threads = [threading.Thread(target=ask) for _ in range(2)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(refused) == 1 and s.usage()["model_calls"] == 1

@@ -208,8 +208,14 @@ class Store:
         return [a for a in self._rows("SELECT * FROM actions ORDER BY rowid") if status is None or a["status"] == status]
 
     def cancel_action(self, action_id: str, reason: str) -> None:
+        """Cancel a pending action and revoke its approvals, so proposing it again needs a fresh one."""
         with self.transaction():
-            self.db.execute("UPDATE actions SET status='cancelled' WHERE action_id=? AND status='pending'", (action_id,))
+            action = self.action(action_id)
+            if not action or action["status"] != "pending":
+                return
+            self.db.execute("UPDATE actions SET status='cancelled' WHERE action_id=?", (action_id,))
+            self.db.execute("UPDATE approvals SET status='revoked' WHERE action_id=? OR (action_id IS NULL AND intent_id=? "
+                            "AND payload_hash=?)", (action_id, action["intent_id"], action["payload_hash"]))
             self.event("action_cancelled", action_id=action_id, reason=reason)
 
     def record_approval(self, approval_id: str, approver: Actor, payload: dict, sources: list, *, matter: str,
@@ -297,13 +303,28 @@ class Store:
     def trace(self) -> list[dict]:
         return self._rows("SELECT * FROM trace ORDER BY seq")
 
-    def add_usage(self, scope: str, kind: str, name: str, *, calls: int = 1, input_tokens: int = 0,
-                  output_tokens: int = 0, seconds: float = 0.0, waited: float = 0.0, cached: bool = False,
-                  ok: bool = True) -> None:
+    def reserve_call(self, scope: str, kind: str, name: str, limit: int) -> int | None:
+        """Count a call before making it, so parallel calls cannot share the last one and a crash cannot hide it."""
         with self.transaction():
-            self.db.execute("INSERT INTO usage(scope,kind,name,calls,input_tokens,output_tokens,seconds,waited,cached,ok)"
-                            " VALUES(?,?,?,?,?,?,?,?,?,?)",
-                            (scope, kind, name, calls, input_tokens, output_tokens, seconds, waited, cached, ok))
+            if self.usage(scope)[f"{kind}_calls"] >= limit:
+                return None
+            return self.db.execute(
+                "INSERT INTO usage(scope,kind,name,calls,input_tokens,output_tokens,seconds,waited,cached,ok)"
+                " VALUES(?,?,?,1,0,0,0,0,0,0)", (scope, kind, name)).lastrowid
+
+    def extend_call(self, row: int, scope: str, kind: str, limit: int) -> bool:
+        """Count one retry of a reserved call, if the budget allows it."""
+        with self.transaction():
+            if self.usage(scope)[f"{kind}_calls"] >= limit:
+                return False
+            self.db.execute("UPDATE usage SET calls=calls+1 WHERE seq=?", (row,))
+            return True
+
+    def finish_call(self, row: int, *, ok: bool, calls: int = 1, input_tokens: int = 0, output_tokens: int = 0,
+                    seconds: float = 0.0, waited: float = 0.0, cached: bool = False) -> None:
+        with self.transaction():
+            self.db.execute("UPDATE usage SET ok=?,calls=?,input_tokens=?,output_tokens=?,seconds=?,waited=?,cached=? "
+                            "WHERE seq=?", (ok, calls, input_tokens, output_tokens, seconds, waited, cached, row))
 
     def usage(self, scope: str | None = None) -> dict:
         rows = [r for r in self._rows("SELECT * FROM usage") if scope is None or r["scope"] == scope]
@@ -356,8 +377,10 @@ class Workspace:
             raise PolicyError(f"{kind} changes require an approved action")
         matter = matter or self.actor.matters[0]
         existing = self.store.record(kind, id)
-        if existing and not self._may(existing):
-            raise self._deny(f"{kind} {id}")
+        if existing:
+            if not self._may(existing):
+                raise self._deny(f"{kind} {id}")
+            visibility = most_restricted(visibility, existing["visibility"])  # an update never widens access
         for ref in map(source_ref, sources or []):
             doc = self.store.document(ref["document_id"], ref["version"])
             if doc:

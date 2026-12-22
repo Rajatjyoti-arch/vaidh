@@ -78,21 +78,22 @@ class Session:
         messages = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
         if system:
             messages.insert(0, {"role": "system", "content": system})
-        remaining = self.max_model_calls - self.usage()["model_calls"]
-        if remaining <= 0:
+        row = self.store.reserve_call(self.scope, "model", purpose, self.max_model_calls)
+        if row is None:
             self.event("budget_exhausted", kind="model", limit=self.max_model_calls)
             raise BudgetExceeded("model call budget exhausted")
         started = time.time()
         try:
-            reply = self.llm.complete(messages, json_mode=json_mode, max_tokens=max_tokens,
-                                      max_attempts=min(4, remaining))
+            reply = self.llm.complete(
+                messages, json_mode=json_mode, max_tokens=max_tokens,
+                may_retry=lambda: self.store.extend_call(row, self.scope, "model", self.max_model_calls))
         except LLMError as error:
-            self.store.add_usage(self.scope, "model", purpose, calls=error.attempts, seconds=time.time() - started, ok=False)
+            self.store.finish_call(row, ok=False, calls=error.attempts, seconds=time.time() - started)
             self.event("model_call", purpose=purpose, status="error", error=str(error), attempts=error.attempts)
             raise
-        self.store.add_usage(self.scope, "model", purpose, calls=reply.attempts, input_tokens=reply.input_tokens,
-                             output_tokens=reply.output_tokens, seconds=reply.latency, waited=reply.waited,
-                             cached=reply.cached)
+        self.store.finish_call(row, ok=True, calls=reply.attempts, input_tokens=reply.input_tokens,
+                               output_tokens=reply.output_tokens, seconds=reply.latency, waited=reply.waited,
+                               cached=reply.cached)
         self.event("model_call", purpose=purpose, status="ok", model=reply.model, attempts=reply.attempts,
                    cached=reply.cached, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
                    seconds=round(reply.latency, 3), finish_reason=reply.finish_reason, messages=messages, output=reply.text)
@@ -111,7 +112,8 @@ class Session:
 
     def tool(self, name: str, **args: Any) -> ToolResult:
         """Run a tool. Failures come back as results so an agent can recover; budget overruns raise."""
-        if self.usage()["tool_calls"] >= self.max_tool_calls:
+        row = self.store.reserve_call(self.scope, "tool", name, self.max_tool_calls)
+        if row is None:
             self.event("budget_exhausted", kind="tool", limit=self.max_tool_calls)
             raise BudgetExceeded("tool call budget exhausted")
         started = time.time()
@@ -130,7 +132,7 @@ class Session:
             except (TypeError, ValueError, KeyError) as error:
                 result = ToolResult(False, error=f"invalid: {error}")
         seconds = time.time() - started
-        self.store.add_usage(self.scope, "tool", name, seconds=seconds, ok=result.ok)
+        self.store.finish_call(row, ok=result.ok, seconds=seconds)
         self.event("tool_call", tool=name, input=args, status="ok" if result.ok else "error", error=result.error,
                    output=result.data, started_at=started, seconds=round(seconds, 4))
         return result

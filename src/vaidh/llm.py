@@ -92,7 +92,8 @@ class LLM:
                 "max_tokens": self.max_tokens, "cache": self.cache}
 
     def complete(self, messages: list[dict], *, json_mode: bool = True, max_tokens: int | None = None,
-                 max_attempts: int | None = None) -> Reply:
+                 may_retry: Callable[[], bool] = lambda: True) -> Reply:
+        """`may_retry` is asked before each retry, so a caller's call budget also covers retries."""
         body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature,
                                 "max_tokens": max_tokens or self.max_tokens}
         if json_mode:
@@ -101,8 +102,7 @@ class LLM:
         if self.cache and (hit := self._cache_get(key)):
             return hit
         started, waited, last = time.time(), 0.0, ""
-        limit = max(1, max_attempts or self.max_attempts)
-        for attempt in range(1, limit + 1):
+        for attempt in range(1, self.max_attempts + 1):
             waited += _pace(self.profile)
             try:
                 payload = self._post(body)
@@ -129,10 +129,11 @@ class LLM:
                 last = self._scrub(f"{type(error).__name__}: {error}")
                 self._log(None, last)
                 delay = 2.0 * attempt
-            if attempt < limit:
-                time.sleep(delay)
-                waited += delay
-        raise LLMError(f"{self.profile.name} failed after {limit} attempts: {last}", limit)
+            if attempt == self.max_attempts or not may_retry():
+                break
+            time.sleep(delay)
+            waited += delay
+        raise LLMError(f"{self.profile.name} failed after {attempt} attempts: {last}", attempt)
 
     def _post(self, body: dict) -> dict:
         headers = {"Content-Type": "application/json", "User-Agent": "vaidh/0.1"}
