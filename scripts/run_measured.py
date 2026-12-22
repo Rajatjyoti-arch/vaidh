@@ -52,7 +52,8 @@ def cells(stage: str, phase: str) -> list[list[str]]:
 
 def quota_errors() -> int:
     log = config.STATE_DIR / "api_usage.jsonl"
-    return sum("HTTP 429" in line for line in log.open()) if log.exists() else 0
+    # A per-minute limit clears by itself; only a daily one ends the session.
+    return sum("HTTP 429" in line and "PerDay" in line for line in log.open()) if log.exists() else 0
 
 
 def saved_runs() -> set[Path]:

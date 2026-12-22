@@ -118,7 +118,7 @@ class LLM:
                     self._cache_put(key, reply)
                 return reply
             except urllib.error.HTTPError as error:
-                last = f"HTTP {error.code}: {self._scrub(error.read().decode(errors='replace')[:300])}"
+                last = f"HTTP {error.code}: {self._scrub(error.read().decode(errors='replace')[:1500])}"
                 self._log(None, last)
                 if error.code not in (400, 408, 409, 429) and error.code < 500:
                     raise LLMError(last, attempt) from None
