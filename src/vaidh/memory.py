@@ -656,6 +656,8 @@ def recall_lessons(session: Session, request: str, limit: int = 2) -> list[dict]
     scored = []
     for row in session.workspace.records("experience"):
         body = row["body"]
+        if body.get("harmful", 0) > body.get("helpful", 0):
+            continue  # retired: it has hurt more often than it has helped
         hits = len(wanted & _terms(" ".join([body["lesson"], *body["trigger"]])))
         if hits:
             scored.append((hits, {"id": row["id"], **body}))
@@ -663,6 +665,20 @@ def recall_lessons(session: Session, request: str, limit: int = 2) -> list[dict]
     found = [lesson for _, lesson in scored[:limit]]
     session.event("lessons_recalled", ids=[f["id"] for f in found])
     return found
+
+
+def rate_lesson(session: Session, lesson_id: str, helped: bool | None) -> dict:
+    """Record whether using a lesson helped, hurt or (None) made no difference on a checked run."""
+    row = session.workspace.record("experience", lesson_id)
+    body = dict(row["body"])
+    if helped is not None:
+        key = "helpful" if helped else "harmful"
+        body[key] = body.get(key, 0) + 1
+        session.workspace.put("experience", lesson_id, body, matter=row["matter"], visibility=row["visibility"],
+                              reason=key)
+    session.event("lesson_rated", id=lesson_id, helped=helped, helpful=body.get("helpful", 0),
+                  harmful=body.get("harmful", 0))
+    return body
 
 
 # -- answering ---------------------------------------------------------------------------------

@@ -238,11 +238,13 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
                          "kept the old version so that earlier citations could still be opened"]}
     lesson = memory.learn(learner, summary) or next(iter(memory.recall_lessons(learner, spec["request"], 1)), None)
     learning = learner.usage()
+    score = {}
     for name, use in (("transfer-with-lesson", True), ("transfer-without-lesson", False)):
         started = time.time()
         run = session(store, actor(case["actors"]["lead"]), args, f"{stamp}-{name}")
         out = memory.answer(run, spec["request"], "structured", SPEC["small_budget"], use_lessons=use)
         covered = [i["id"] for i in spec["rubric"] if present(i, out.answer, window=10_000)]
+        score[use] = len(covered)
         usage = run.usage()
         if use:
             usage = {k: usage[k] + learning[k] for k in usage}
@@ -255,6 +257,10 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
                  budget=f"context_tokens={SPEC['small_budget']}", usage=usage,
                  elapsed_seconds=round(time.time() - started, 2))
         print(case_id, name, json.dumps(metrics), f"calls={usage['model_calls']}")
+    if lesson:
+        helped = None if score[True] == score[False] else score[True] > score[False]
+        print("lesson rating", {k: v for k, v in memory.rate_lesson(learner, lesson["id"], helped).items()
+                                if k in ("helpful", "harmful")})
 
 
 def main() -> None:

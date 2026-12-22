@@ -160,8 +160,8 @@ def fake_run(case, overrides):
 
 def test_optimiser_accepts_improvement_rejects_guarded_and_degraded():
     dev = load_cases("dev")
-    model = FakeLLM([{"reasoning": "leak", "new_instruction": "The answer is 2028-02-24."},
-                     {"reasoning": "pick the governing source", "new_instruction": "Use the source that GOVERNS."}])
+    model = FakeLLM([{"reasoning": "leak", "rule": "The answer is 2028-02-24."},
+                     {"reasoning": "pick the governing source", "rule": "Use the source that GOVERNS."}])
     out = optimiser.optimise(fake_run, check_result, dev, "p", "Answer.", model, max_rounds=3)
     assert [v["decision"] for v in out["versions"]] == ["baseline", "rejected", "accepted", "rejected"]
     assert out["versions"][-1]["kind"] == "degraded_rollback_check" and out["best_text"].endswith("GOVERNS.")
@@ -190,7 +190,7 @@ def test_runners_reuse_freeze_and_summary(folders):
     runner = fake_case_runner(calls)
     with pytest.raises(SystemExit):
         prompts_exp.compare(["static"], None, "dev", "final", run_case=runner)
-    prompts_exp.optimise("dev", 1, llm=FakeLLM([{"reasoning": "r", "new_instruction": "Read sources."}]),
+    prompts_exp.optimise("dev", 1, llm=FakeLLM([{"reasoning": "r", "rule": "Read sources."}]),
                          run_case=runner)
     prompts_exp.compare(list(prompts_exp.CONDITIONS), None, "dev", "final", run_case=runner)
     count = len(calls)
@@ -238,9 +238,17 @@ def test_claim_judging_runner(folders, monkeypatch):
 
 
 def test_proposer_never_sees_expected_evidence_ids():
-    seen = FakeLLM([{"reasoning": "r", "new_instruction": "Read every source."}])
+    seen = FakeLLM([{"reasoning": "r", "rule": "Read every source."}])
     case = {"id": "X-1", "goal": "g", "checks": []}
     optimiser.optimise(lambda c, p: {"outcome": "success", "trace": []},
                        lambda c, r: {"checks": {"evidence_ids contains hidden-src-9": False}}, [case], "p", "Be careful.",
                        seen, max_rounds=1)
     assert "evidence_ids contains" in str(seen.calls) and "hidden-src-9" not in str(seen.calls)
+
+
+def test_edits_are_local_and_must_match_an_existing_line():
+    text = "Rules:\n- Read sources.\n- Cite them."
+    assert optimiser._apply_edit(text, {"rule": "Ask if unsure."}) == text + "\n- Ask if unsure."
+    assert optimiser._apply_edit(text, {"replace_line": "- Cite them.", "rule": "- Cite current ones."}) == \
+        "Rules:\n- Read sources.\n- Cite current ones."
+    assert optimiser._apply_edit(text, {"replace_line": "- Not there.", "rule": "x"}) is None

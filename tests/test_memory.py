@@ -206,3 +206,15 @@ def test_rereading_the_same_words_is_not_a_new_value(store):
     s.llm = FakeLLM([{"facts": [{**PAID, "statement": "Payment on 3 June is asserted by Moor."}]}])
     assert memory.remember(s, ["reply:v1"]) == []
     assert store.record("memory", "M/deposit-paid-date")["body"]["previous"] == []
+
+
+def test_a_lesson_that_hurts_is_retired(store):
+    lesson = {"lesson": "When a party sends a revised pleading, recheck only the work that relied on the earlier version.",
+              "trigger": ["revised pleading received"], "evidence": "an earlier brief went out of date", "why_kept": "general"}
+    s = session(store, [lesson])
+    kept = memory.learn(s, "run")
+    memory.rate_lesson(s, kept["id"], None)
+    assert memory.recall_lessons(s, "a revised pleading has arrived")
+    memory.rate_lesson(s, kept["id"], False)
+    assert memory.recall_lessons(s, "a revised pleading has arrived") == []
+    assert len(store.history("experience", kept["id"])) == 2
