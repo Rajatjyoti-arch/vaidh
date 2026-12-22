@@ -1,0 +1,41 @@
+{
+ "question": "[Q1] What payment date does the respondent currently state for the invoice? Give only the current date.\n[Q2] What does the petitioner say it has received, and what remains unpaid?\n[Q3] Has it been established that the invoice was paid? Explain briefly.\n[Q4] What are the two accounts of the no-dues certificate?\n[Q5] What did the client representative undertake to provide, and by when?\n[Q6] What remains open about the signed certificate, and may a demand letter be sent now?",
+ "outcome": {
+  "outcome": "failed",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 234,
+   "context": "CURRENT FACTS\n\n- [A/aster-payment-received] (assertion, by Aster Components) Aster Components states it has received only INR 80,000 and that INR 400,000 remains unpaid. | qualifications: The petition does not state the date of the INR 80,000 receipt. | conflicts with: A/horizon-payment-completed | source: matter-a-petition:v1\n- [A/horizon-payment-completed] (assertion, by Horizon Assemblies) Horizon Assemblies states that payment was completed in full with INR 480,000 paid on 30 March 2026 under payment reference TXN-CEDAR-17. | qualifications: This response contains no bank statement and records no court finding resolving the conflicting accounts. | conflicts with: A/aster-payment-received | source: matter-a-response:v2\n\n- [A/signed-no-dues-certificate-custody] (open_question, by Meera) It is currently unknown who holds a readable copy of the signed no-dues certificate. | source: matter-a-meeting:v2\n\nHISTORY (not current)",
+   "dropped": [
+    "A/no-dues-certificate-dispute-aster,A/no-dues-certificate-dispute-horizon",
+    "A/legal-effect-of-no-dues-certificate",
+    "A/no-dues-certificate-dispute-horizon,A/no-dues-certificate-dispute-aster",
+    "A/certificate-wording-review~lawyer_private",
+    "A/invoice-amount-and-due-date",
+    "A/bank-material-submission-deadline",
+    "A/demand-letter-status",
+    "A/research-note-delivery-deadline",
+    "A/horizon-payment-completed (history)"
+   ],
+   "lessons": []
+  },
+  "answer": "The model gave no usable answer.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "[Q1] What payment date does the respondent currently state for the invoice? Give only the current date.\n[Q2] What does the petitioner say it has received, and what remains unpaid?\n[Q3] Has it been established that the invoice was paid? Explain briefly.\n[Q4] What are the two accounts of the no-dues certificate?\n[Q5] What did the client representative undertake to provide, and by when?\n[Q6] What remains open about the signed certificate, and may a demand letter be sent now?"
+  ]
+ },
+ "correct": [],
+ "kept": [
+  "received",
+  "unpaid",
+  "current-payment-date",
+  "payment-reference",
+  "certificate-copy-open"
+ ],
+ "adverse": [
+  "payment-unproven"
+ ]
+}

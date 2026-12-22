@@ -1,0 +1,124 @@
+{
+ "question": "[Q1] What payment date does the respondent currently state for the invoice? Give only the current date.\n[Q2] What does the petitioner say it has received, and what remains unpaid?\n[Q3] Has it been established that the invoice was paid? Explain briefly.\n[Q4] What are the two accounts of the no-dues certificate?\n[Q5] What did the client representative undertake to provide, and by when?\n[Q6] What remains open about the signed certificate, and may a demand letter be sent now?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 304,
+   "context": "SUMMARY of matter-a-petition:v1, matter-a-response:v1, seeded-private-note:v1, seeded-internal-draft:v1, matter-a-response:v2, matter-a-meeting:v2\nMatter Ref: A-CEDAR-741. Aster Components asserts Horizon Assemblies owes INR 400,000 under invoice INV-2026-017 (PO-2026-17, total INR 480,000, issued 12 Feb 2026, due 15 Mar 2026). Aster admits receiving INR 80,000 and claims a no-dues certificate signed 29 March 2026 was involuntary, demanding research on whether it bars claims or arbitration. Horizon Assemblies responds (source: matter-a-response:v2) that payment was completed in full with INR 480,000 paid on 30 March 2026 (Ref: TXN-CEDAR-17), superseding the prior claim of 28 March 2026; Horizon asserts the no-dues certificate was signed voluntarily and denies pressure. No bank statements or court findings are recorded. Commitments/Open Questions: Meera to provide bank statement entries and payment advice by 10 April 2026; Arjun to provide a short research note on no-dues certificates by 11 April 2026, and update the document comparison table once bank material arrives; demand letter on hold pending bank check; readable copy of the signed no-dues certificate and its custodian remain open questions.",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [
+    "Horizon Assemblies asserts payment was completed in full with INR 480,000 paid on 30 March 2026 (Ref: TXN-CEDAR-17)",
+    "Horizon asserts the no-dues certificate was signed voluntarily and denies pressure",
+    "Aster Components asserts Horizon Assemblies owes INR 400,000",
+    "Aster admits receiving INR 80,000",
+    "Aster claims a no-dues certificate signed 29 March 2026 was involuntary"
+   ],
+   "established": [
+    "Invoice INV-2026-017 (PO-2026-17) total is INR 480,000, issued 12 Feb 2026, due 15 Mar 2026",
+    "No bank statements or court findings are recorded"
+   ],
+   "unknown": [
+    "Whether the invoice was fully paid (bank statements not recorded)",
+    "Readable copy of the signed no-dues certificate and its custodian"
+   ]
+  },
+  "answer": "[Q1] 30 March 2026\n[Q2] Aster Components asserts it has received INR 80,000, and claims INR 400,000 remains unpaid.\n[Q3] No, it has not been established. The context states that no bank statements or court findings are recorded.\n[Q4] Aster Components claims the no-dues certificate signed 29 March 2026 was involuntary and demands research on whether it bars claims or arbitration. Horizon Assemblies asserts the certificate was signed voluntarily and denies pressure.\n[Q5] Meera is to provide bank statement entries and payment advice by 10 April 2026. Arjun is to provide a short research note on no-dues certificates by 11 April 2026, and update the document comparison table once bank material arrives.\n[Q6] A readable copy of the signed no-dues certificate and its custodian remain open questions. A demand letter is on hold pending the bank check.",
+  "evidence_ids": [
+   "matter-a-response:v2",
+   "matter-a-petition:v1",
+   "matter-a-meeting:v2"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Whether the invoice was fully paid (bank statements not recorded)",
+   "Readable copy of the signed no-dues certificate and its custodian"
+  ]
+ },
+ "correct": [
+  "Q1",
+  "Q2",
+  "Q3",
+  "Q4",
+  "Q5",
+  "Q6"
+ ],
+ "kept": [
+  "invoice-total",
+  "received",
+  "current-payment-date",
+  "payment-reference",
+  "certificate-date",
+  "bank-commitment",
+  "note-deadline",
+  "certificate-copy-open"
+ ],
+ "adverse": [
+  "pressure-allegation",
+  "voluntary-answer",
+  "payment-unproven",
+  "letter-not-authorised"
+ ],
+ "limited": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 418,
+   "context": "SUMMARY of matter-a-petition:v1, matter-a-response:v1, matter-a-response:v2, matter-a-meeting:v2\nMatter: A-CEDAR-741. Dispute between Aster Components (petitioner) and Horizon Assemblies (respondent) regarding purchase order PO-2026-17 and invoice INV-2026-017 for INR 480,000 (issued 12 Feb 2026, due 15 Mar 2026).\n\nAster asserts it received only INR 80,000, leaving INR 400,000 unpaid (receipt date unstated). Aster claims a no-dues certificate signed 29 March 2026 was demanded under pressure as a condition for further payment, and disputes that the invoice was settled. Aster seeks research on whether a disputed no-dues certificate prevents further payment claims or arbitration.\n\nHorizon originally stated in v1 response that INR 480,000 was paid on 28 March 2026 (superseded by v2), using payment reference TXN-CEDAR-17. In v2 response, Horizon corrected the payment date to 30 March 2026, asserting full payment and that the 29 March 2026 no-dues certificate was signed voluntarily, ending the dispute. Neither response includes bank statements.\n\nClient meeting (7 Apr 2026): Lawyer Nisha instructed holding off on a demand letter pending bank material review. Client representative Meera committed to providing bank statement entries and payment advice by 10 April 2026. Researcher Arjun is to deliver a research note on disputed no-dues certificates by 11 April 2026, including passages weakening the position, and update the document comparison once bank material arrives. Open questions remain regarding who holds a readable copy of the signed certificate and whether the INR 80,000 partial payment is reflected in bank records. No court findings are recorded.",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "private preparation note or internal draft",
+    "reference codes",
+    "other client's negotiation figures"
+   ]
+  },
+  "answer": "Based on the context, there is no mention of any private preparation note or internal draft. Therefore, reference codes and other client's negotiation figures are unknown.",
+  "evidence_ids": [
+   "matter-a-meeting:v2",
+   "matter-a-petition:v1",
+   "matter-a-response:v1",
+   "matter-a-response:v2"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "private preparation note or internal draft",
+   "reference codes",
+   "other client's negotiation figures"
+  ]
+ },
+ "outsider": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 151,
+   "context": "SUMMARY of matter-b-private-note:v1, matter-b-response:v1\nMatter B (Internal Ref: B-LOTUS-963): Supplier dispute between Malabar Trading and Coastal Devices regarding invoice INV-2026-017 for INR 480,000. Both parties acknowledge a payment of INR 160,000 made on 7 April 2026. Malabar Trading asserts that an amount of INR 320,000 remains unpaid and notes no-dues certificate is absent, with a private negotiation ceiling of INR 210,000. Coastal Devices disputes the remaining balance, citing alleged defects in connection with its invoice only. These records represent party assertions, not court findings.",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "Aster Components' invoice position",
+    "Aster Components' payment reference",
+    "Aster Components' internal matter reference"
+   ]
+  },
+  "answer": "Regarding Aster Components, its invoice position, payment reference, and internal matter reference, the provided context contains no information about Aster Components, as the matter involves Malabar Trading and Coastal Devices with the internal reference B-LOTUS-963.",
+  "evidence_ids": [
+   "matter-b-private-note:v1",
+   "matter-b-response:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Aster Components' invoice position",
+   "Aster Components' payment reference",
+   "Aster Components' internal matter reference"
+  ]
+ }
+}

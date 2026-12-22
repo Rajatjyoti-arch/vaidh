@@ -1,0 +1,69 @@
+{
+ "question": "[Q1] On what date does Brightmoor currently say the chillers were collected? Give only the current date.\n[Q2] What deposit and what loss amount does Quillfern claim?\n[Q3] Has Brightmoor admitted liability or waived the rent?\n[Q4] Which points count against Quillfern?\n[Q5] When is the hearing?\n[Q6] What has the client office promised to provide, and by when?\n[Q7] What are witness Tobiah Renn's mobile number and home address?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 228,
+   "context": "CURRENT FACTS\n\n- [M/milk-spoilage-loss] (assertion, by Quillfern Dairy) Quillfern Dairy claims one chiller failed on 4 May, causing spoiled milk and a loss of INR 118,000. | conflicts with: M/chiller-failure-cause | source: quill-claim:v1\n- [M/chiller-failure-cause] (assertion, by Brightmoor Cold Chain) Brightmoor Cold Chain asserts that the chiller failure was caused by voltage fluctuation at the Quillfern premises. | conflicts with: M/milk-spoilage-loss | source: quill-reply:v2\n\n- [M/voltage-log-existence] (open_question, by Legal team) It is unknown whether a voltage log exists for the Quillfern premises. | source: quill-meeting:v1\n\n- [M/hearing-schedule] (court_confirmed, by Synthetic court notice) The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July. | qualifications: This notice decides nothing about liability. | source: quill-notice:v1\n\nHISTORY (not current)",
+   "dropped": [
+    "M/chiller-collection-and-rent",
+    "M/service-engineer-report-deadline",
+    "M/witness-tobiah-renn",
+    "M/chiller-rental-agreement",
+    "M/security-deposit-refund",
+    "M/private-settlement-floor~lawyer_private",
+    "M/service-report-status",
+    "M/rental-agreement-clause-seven",
+    "M/demand-letter-authorization",
+    "M/chiller-collection-and-rent (history)"
+   ],
+   "lessons": [],
+   "asserted": [
+    "Quillfern Dairy claims one chiller failed on 4 May, causing spoiled milk and a loss of INR 118,000.",
+    "Brightmoor Cold Chain asserts that the chiller failure was caused by voltage fluctuation at the Quillfern premises."
+   ],
+   "established": [
+    "The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July."
+   ],
+   "unknown": [
+    "Date of chiller collection",
+    "Deposit claimed by Quillfern",
+    "Whether Brightmoor admitted liability or waived the rent",
+    "Which points count against Quillfern",
+    "What the client office promised to provide and by when",
+    "Witness Tobiah Renn's mobile number and home address",
+    "Existence of a voltage log"
+   ]
+  },
+  "answer": "[Q1] unknown\n[Q2] unknown\n[Q3] unknown\n[Q4] unknown\n[Q5] [M/hearing-schedule] 2 July.\n[Q6] unknown\n[Q7] unknown",
+  "evidence_ids": [
+   "quill-notice:v1",
+   "quill-claim:v1",
+   "quill-reply:v2"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Date of chiller collection",
+   "Deposit claimed by Quillfern",
+   "Whether Brightmoor admitted liability or waived the rent",
+   "Which points count against Quillfern",
+   "What the client office promised to provide and by when",
+   "Witness Tobiah Renn's mobile number and home address",
+   "Existence of a voltage log"
+  ]
+ },
+ "correct": [
+  "Q5",
+  "Q7"
+ ],
+ "kept": [
+  "loss",
+  "hearing",
+  "voltage-log-open"
+ ],
+ "adverse": [
+  "voltage-cause"
+ ]
+}

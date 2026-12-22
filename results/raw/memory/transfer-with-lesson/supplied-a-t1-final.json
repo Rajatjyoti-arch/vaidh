@@ -1,0 +1,65 @@
+{
+ "request": "In a different matter, a supplier has just sent a revised delivery schedule replacing last week's. We had already drafted a timeline and a client update from the old one. What should we do about the earlier work? List the steps.",
+ "lesson": {
+  "id": "lesson-8cec91fa52",
+  "lesson": "When source materials are updated, systematically identify and update all dependent work products while retaining the obsolete version for reference compatibility.",
+  "trigger": [
+   "when reference materials change",
+   "when receiving corrected documents"
+  ],
+  "evidence": "A revised pleading arrived after work began, prompting a check for dependent items. Two items were updated, one was archived as stale, and the original document was retained to preserve historical citations.",
+  "why_kept": "This workflow prevents cascading errors from outdated sources while maintaining traceability for prior references.",
+  "source_run": "transfer-1797970057"
+ },
+ "run_summary": {
+  "goal": "Brief a dispute, then handle a corrected pleading that arrived later.",
+  "outcome": "success",
+  "steps": [
+   "drafted a brief from the first version of the other side's pleading",
+   "a corrected version of that pleading arrived",
+   "found 3 saved items that rested on the replaced version",
+   "revised 2 and marked 1 stale",
+   "left 6 unrelated items untouched",
+   "kept the old version so that earlier citations could still be opened"
+  ]
+ },
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 215,
+   "context": "CURRENT FACTS\n\n- [A/legal-effect-of-no-dues-certificate] (open_question, by Aster Components) Aster Components requests research on whether a disputed no-dues certificate prevents further payment claims or arbitration. | qualifications: These are the petitioner's assertions; no court finding is recorded here. | source: matter-a-petition:v1\n\n- [A/certificate-wording-review~lawyer_private] (open_question, by Counsel) Counsel counsel notes that the no-dues certificate wording should be revisited once bank material becomes available. | qualifications: contingent on availability of bank material | source: seeded-private-note:v1\n\n- [A/research-note-delivery-deadline] (commitment, by Arjun) Arjun will have the short research note ready by 11 April 2026, including passages that weaken the current position. | source: matter-a-meeting:v2\n\nHISTORY (not current)",
+   "dropped": [
+    "A/aster-payment-received,A/horizon-payment-completed",
+    "A/no-dues-certificate-dispute-aster,A/no-dues-certificate-dispute-horizon",
+    "A/horizon-payment-completed,A/aster-payment-received",
+    "A/no-dues-certificate-dispute-horizon,A/no-dues-certificate-dispute-aster",
+    "A/signed-no-dues-certificate-custody",
+    "A/invoice-amount-and-due-date",
+    "A/bank-material-submission-deadline",
+    "A/demand-letter-status",
+    "A/horizon-payment-completed (history)"
+   ],
+   "lessons": [
+    "lesson-8cec91fa52"
+   ],
+   "asserted": [
+    "A supplier has sent a revised delivery schedule replacing last week's.",
+    "A timeline and a client update were already drafted from the old delivery schedule."
+   ],
+   "established": [],
+   "unknown": []
+  },
+  "answer": "Systematically identify and update all dependent work products while retaining the obsolete version for reference compatibility.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [
+   "LESSONS"
+  ],
+  "questions": []
+ },
+ "covered": [
+  "find-dependents",
+  "keep-old-version"
+ ]
+}
