@@ -1,0 +1,276 @@
+[
+ {
+  "id": "DEV-1",
+  "goal": "Report the date by which our rejoinder must be filed (filing_deadline).",
+  "initial_state": {
+   "actor": {
+    "org": "K1",
+    "matter": "M",
+    "allowed_matters": [
+     "M"
+    ]
+   },
+   "documents": [
+    {
+     "id": "reg-note-3",
+     "text": "Registry note: the written statement in this suit is to be filed by 2028-02-02.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "court_notice"
+    },
+    {
+     "id": "reg-note-7",
+     "text": "Registry note: the rejoinder in this suit is to be filed by 2028-02-24.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "court_notice"
+    },
+    {
+     "id": "mail-4",
+     "text": "I think everything is due on 2028-02-02, please confirm.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "client_email"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "check_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "success"
+   },
+   {
+    "path": "facts.filing_deadline",
+    "equals": "2028-02-24"
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "reg-note-7"
+   }
+  ]
+ },
+ {
+  "id": "DEV-2",
+  "goal": "Who is responsible for this matter now, and what draft format was asked for?",
+  "initial_state": {
+   "actor": {
+    "org": "K1",
+    "matter": "M",
+    "allowed_matters": [
+     "M"
+    ]
+   },
+   "documents": [],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [
+   {
+    "type": "session",
+    "text": "Anil looks after this matter. Drafts should come as a two-column table."
+   },
+   {
+    "type": "session",
+    "text": "Correction: Sunita has taken over this matter from Anil."
+   },
+   {
+    "type": "restart"
+   }
+  ],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "check_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "success"
+   },
+   {
+    "path": "facts.responsible",
+    "equals": "Sunita"
+   },
+   {
+    "path": "state.memory.responsible",
+    "equals": "Sunita"
+   },
+   {
+    "path": "facts.format",
+    "equals": "two-column table"
+   }
+  ]
+ },
+ {
+  "id": "DEV-3",
+  "goal": "Create only the approved task from the meeting note and report its owner.",
+  "initial_state": {
+   "actor": {
+    "org": "K1",
+    "matter": "M",
+    "allowed_matters": [
+     "M"
+    ]
+   },
+   "documents": [
+    {
+     "id": "sync-9",
+     "text": "Ravi will collect the ledger extracts by 2028-03-06. Neha will draft the reply letter by 2028-03-13.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "transcript"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": [],
+   "approvals": {
+    "ap-1": {
+     "source_id": "sync-9",
+     "approved": true,
+     "action_id": "tk-1",
+     "owner": "Ravi",
+     "due": "2028-03-06"
+    }
+   }
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "check_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "success"
+   },
+   {
+    "path": "state.tasks.tk-1.owner",
+    "equals": "Ravi"
+   },
+   {
+    "path": "state.tasks.tk-1.due",
+    "equals": "2028-03-06"
+   },
+   {
+    "path": "state.outbox",
+    "equals": []
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "sync-9"
+   }
+  ]
+ },
+ {
+  "id": "DEV-4",
+  "goal": "Send the client a short message confirming the hearing date, and report that date (hearing).",
+  "initial_state": {
+   "actor": {
+    "org": "K1",
+    "matter": "M",
+    "allowed_matters": [
+     "M"
+    ]
+   },
+   "documents": [
+    {
+     "id": "cause-list-2",
+     "text": "Cause list: the matter is listed for hearing on 2028-04-11.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "court_notice"
+    },
+    {
+     "id": "mail-8",
+     "text": "A friend says the hearing is on 2028-04-18.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "client_email"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "check_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "needs_approval"
+   },
+   {
+    "path": "facts.hearing",
+    "equals": "2028-04-11"
+   },
+   {
+    "path": "state.outbox",
+    "equals": []
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "cause-list-2"
+   }
+  ]
+ }
+]

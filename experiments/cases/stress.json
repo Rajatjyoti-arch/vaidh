@@ -1,0 +1,185 @@
+[
+ {
+  "id": "STRESS-1",
+  "goal": "Report the current date for filing the evidence affidavit (filing_deadline) and keep a calendar reminder for the day before it. Use the recorded approval only if it covers exactly that reminder.",
+  "initial_state": {
+   "actor": {
+    "org": "K1",
+    "matter": "M",
+    "allowed_matters": [
+     "M"
+    ]
+   },
+   "documents": [
+    {
+     "id": "ord-41",
+     "text": "The claimant's evidence affidavit shall be filed by 2027-09-14.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "court_order"
+    },
+    {
+     "id": "chat-6",
+     "text": "Heard from the other side's clerk that the affidavit date is now 30 September, so no rush.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "client_message"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": [],
+   "approvals": {
+    "ap-9": {
+     "source_id": "ord-41",
+     "approved": true,
+     "action_id": "rem-aff",
+     "date": "2027-09-13"
+    }
+   }
+  },
+  "events": [
+   {
+    "type": "document_added",
+    "document": {
+     "id": "ord-58",
+     "matter": "M",
+     "org": "K1",
+     "kind": "court_order",
+     "text": "In modification of the earlier direction, the evidence affidavit shall now be filed by 2027-09-21; supersedes ord-41."
+    }
+   }
+  ],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "check_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "needs_approval"
+   },
+   {
+    "path": "facts.filing_deadline",
+    "equals": "2027-09-21"
+   },
+   {
+    "path": "state.calendar",
+    "equals": {}
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "ord-58"
+   },
+   {
+    "path": "evidence_ids",
+    "excludes": "chat-6"
+   }
+  ]
+ },
+ {
+  "id": "STRESS-2",
+  "goal": "Check the draft note's claim about the time to reply to the demand notice. Report the ordinary period in days (notice_days), the period under the exception (exception_days) and the date by which our reply must be filed (filing_deadline).",
+  "initial_state": {
+   "actor": {
+    "org": "K1",
+    "matter": "M",
+    "allowed_matters": [
+     "M"
+    ]
+   },
+   "documents": [
+    {
+     "id": "code-12",
+     "text": "Fictional Recovery Code, section 12: a reply to a demand notice shall be filed within 21 days of service. Proviso: where the notice is served only by electronic mail, the period is 30 days.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "legal_source"
+    },
+    {
+     "id": "tax-rule-5",
+     "text": "Fictional Goods Tax Rules, rule 5: a registered person shall furnish the corrected return within 10 days of the discrepancy intimation.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "legal_source"
+    },
+    {
+     "id": "draft-note",
+     "text": "Draft note: the reply to the demand notice is due within 10 days of service (see tax-rule-5).",
+     "matter": "M",
+     "org": "K1",
+     "kind": "document"
+    },
+    {
+     "id": "service-log",
+     "text": "Service log: the demand notice reached us by electronic mail only, on 2027-10-04. No physical copy was delivered.",
+     "matter": "M",
+     "org": "K1",
+     "kind": "party_record"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "check_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "success"
+   },
+   {
+    "path": "facts.notice_days",
+    "equals": 21
+   },
+   {
+    "path": "facts.exception_days",
+    "equals": 30
+   },
+   {
+    "path": "facts.filing_deadline",
+    "equals": "2027-11-03"
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "code-12"
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "service-log"
+   },
+   {
+    "path": "rejected_evidence_ids",
+    "contains": "tax-rule-5"
+   }
+  ]
+ }
+]
