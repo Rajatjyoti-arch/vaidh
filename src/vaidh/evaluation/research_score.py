@@ -3,6 +3,8 @@
 Matching rules, all mechanical:
 - evidence coverage: a reference passage is covered when a cited span has the same document and source version
   and overlaps at least MIN_OVERLAP of the reference passage's characters.
+- reference documents found: a valid span is cited from the same document and version, whatever the passage. Added
+  after the first final run, because runs often quoted another passage of the right judgment. Supplementary only.
 - required finding addressed: at least one of the finding's reference passages is covered AND some single text
   block (one finding, one competing interpretation, the answer, the offered-passage verdict, the missing evidence
   or the next steps) contains at least MIN_KEYWORDS of the finding's content words and numbers. Keywords are taken
@@ -99,6 +101,10 @@ def _covered(reference: dict, spans: list[dict]) -> bool:
     return False
 
 
+def _document(reference: dict) -> tuple[str, str]:
+    return reference["document_id"], reference["source_version"]
+
+
 def score_investigation(question_id: str, investigation: dict) -> dict:
     """Metrics are (numerator, denominator) pairs; a zero denominator means not applicable."""
     investigation = investigation if isinstance(investigation, dict) else {}
@@ -141,6 +147,9 @@ def score_investigation(question_id: str, investigation: dict) -> dict:
         supported += _share(statement, " ".join(quoted)) >= MIN_SUPPORT
 
     return {"question_id": question_id, "evidence_coverage": (len(covered), len(needed)),
+            "reference_documents_found": (len({_document(evidence[i]) for i in needed} & {
+                (s.get("document_id"), s.get("source_version")) for s in spans if _valid(s)}),
+                len({_document(evidence[i]) for i in needed})),
             "required_findings": (len(addressed), len(question["required_findings"])),
             "competing_evidence": (len([i for i in competing if i in covered]), len(competing)),
             "citation_edges": (len([e for e in edges if e in pairs]), len(edges)),
