@@ -540,9 +540,11 @@ def _check_work(run: _Run, final: dict) -> list[str]:
     session, problems = run.session, []
     outcome = final.get("outcome")
     facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
-    looked = any(o.get("ok") and o.get("tool") not in (None, *SAVE_TOOLS) for o in run.observations)
-    if outcome == "abstained" and not looked:
-        problems.append("you abstained without looking anything up; use the reading tools first")
+    unread = [d["doc_id"] for d in _documents(run) if d["doc_id"] not in run.read]
+    worked = any(o.get("ok") and o.get("tool") for o in run.observations)
+    if unread and not run.read and (outcome == "abstained" or (outcome == "success" and not worked)):
+        problems.append(f"you concluded without reading any document although these are available: {unread[:10]}; "
+                        "read the relevant ones first")
     if outcome == "needs_approval" and not run.proposed:
         problems.append("needs_approval was reported but no proposal was saved; use prepare_action")
     for row in session.workspace.records("memory"):
