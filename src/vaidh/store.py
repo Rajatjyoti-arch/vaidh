@@ -282,7 +282,9 @@ class Store:
             decision = self.check_action(action_id, actor)
             if decision.allowed:
                 kind = EFFECT_KINDS[action["payload"]["operation"]]
+                # Tasks and reminders are operational state; only a sent message is meant for the client.
                 self._put(kind, action_id, action["payload"], org=action["org"], matter=action["matter"],
+                          visibility="matter_shared" if kind == "outbox" else "team_internal",
                           sources=action["sources"], reason=f"approved by {decision.approval_id}")
                 self.db.execute("INSERT INTO ledger(action_id,intent_id,payload_hash,approval_id,actor_id,effect_kind,"
                                 "effect_id,at) VALUES(?,?,?,?,?,?,?,?)",

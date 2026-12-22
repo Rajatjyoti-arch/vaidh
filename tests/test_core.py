@@ -200,3 +200,12 @@ def test_parallel_model_calls_cannot_share_the_last_call(store):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert len(refused) == 1 and s.usage()["model_calls"] == 1
+
+
+def test_client_cannot_see_saved_reminders(store):
+    s = session(store)
+    s.tool("prepare_action", action_id="r1", payload=REMINDER, sources=SOURCE)
+    approve(store)
+    s.tool("apply_action", action_id="r1")
+    assert Workspace(store, DEV).records("calendar") and Workspace(store, MEERA).records("calendar") == []
+    assert session(store, MEERA).tool("check_action", action_id="r1").error == "denied: unknown_action"

@@ -218,3 +218,13 @@ def test_a_lesson_that_hurts_is_retired(store):
     memory.rate_lesson(s, kept["id"], False)
     assert memory.recall_lessons(s, "a revised pleading has arrived") == []
     assert len(store.history("experience", kept["id"])) == 2
+
+
+def test_records_saved_by_other_modules_are_readable(store):
+    store.seed_record("memory", "old-1", {"memory_id": "old-1", "text": "Deposit wording to revisit."}, org="O9", matter="M",
+                      visibility="lawyer_private")
+    store.seed_record("memory", "old-2", "deposit is disputed", org="O9", matter="M")
+    context = memory.build_context(session(store, []), "deposit", "structured", 500)
+    assert "Deposit wording to revisit" in context.text and "deposit is disputed" in context.text
+    client = memory.build_context(session(store, [], CLIENT), "deposit", "structured", 500)
+    assert "revisit" not in client.text and "deposit is disputed" in client.text

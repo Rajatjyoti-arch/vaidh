@@ -111,6 +111,19 @@ def _ask_json(session: Session, system: str, user: str, purpose: str, key: str, 
     return None
 
 
+def _facts(session: Session, status: str | None = "active") -> list[dict]:
+    """Readable memory records in one shape. Records saved elsewhere become plain statements with no quotes."""
+    rows = []
+    for row in session.workspace.records("memory", status=status):
+        body = row["body"]
+        if not (isinstance(body, dict) and "key" in body and ("statement" in body or body.get("deleted"))):
+            text = body.get("text") if isinstance(body, dict) else None
+            body = {"key": row["id"], "statement": str(text or body), "kind": "assertion", "asserted_by": "saved record",
+                    "authority": 1, "qualifications": [], "conflicts_with": [], "quotes": []}
+        rows.append({**row, "body": body})
+    return rows
+
+
 # -- deletion ----------------------------------------------------------------------------------
 def _tombstones(session: Session) -> list[dict]:
     return [t for t in session.store.records("tombstone")
@@ -147,7 +160,7 @@ def _deleted(fact_key: str, quotes: list[dict], matter: str, tombstones: list[di
 def forget(session: Session, key: str, reason: str) -> dict:
     """Delete a fact by record id or topical key. A tombstone stops the same material bringing it back."""
     ws = session.workspace
-    facts = ws.records("memory", status=None)
+    facts = _facts(session, None)
     hit = [r for r in facts if r["status"] != "deleted" and key in (r["id"], r["body"].get("key"))]
     quoted = [q["quote"] for r in hit for q in r["body"].get("quotes", [])]
     hit += [r for r in facts if r not in hit and r["status"] != "deleted"
@@ -263,7 +276,7 @@ def _save(session: Session, fact: dict, matter: str, visibility: str, written: s
     ws = session.workspace
     base = f"{matter}/{fact['key']}" + ("" if visibility == "matter_shared" else f"~{visibility}")
     docs = {q["document_id"] for q in fact["quotes"]}
-    existing = {r["id"]: r for r in ws.records("memory", status=None)}
+    existing = {r["id"]: r for r in _facts(session, None)}
     claims = [base] + sorted(i for i in existing if i.startswith((base + "@", base + "#")))
     target = None
     for claim in claims:
@@ -308,7 +321,7 @@ def remember(session: Session, doc_refs: list | None = None, text: str | None = 
     # One call per matter and visibility, so restricted wording cannot leak into a shared fact.
     for (matter, visibility), docs in sorted(groups.items(), key=lambda g: VISIBILITY.index(g[0][1])):
         sources = {_ref(d): d for d in docs}
-        known = [f"{r['body']['key']}: {r['body']['statement']}" for r in session.workspace.records("memory")
+        known = [f"{r['body']['key']}: {r['body']['statement']}" for r in _facts(session)
                  if r["matter"] == matter and most_restricted(r["visibility"], visibility) == visibility]
         user = ("Existing facts:\n" + "\n".join(known) + "\n\n" if known else "") + "\n\n".join(map(_block, docs))
         with session.task(f"remember:{matter}:{visibility}", agent="memory"):
@@ -358,7 +371,7 @@ def repair(session: Session, changed_doc_ref: Any) -> dict:
         name = f"{doc['doc_id']}:{doc['version']}"
         olds = [d for d in ws.documents() if d["superseded_by"] == name]
     old_refs = {f"{d['doc_id']}:{d['version']}" for d in olds}
-    rows = [(kind, r) for kind in ("memory", "artifact") for r in ws.records(kind)]
+    rows = [("memory", r) for r in _facts(session)] + [("artifact", r) for r in ws.records("artifact")]
     affected: dict[tuple[str, str], dict] = {}
     touched = set(old_refs)
     while True:
@@ -533,7 +546,7 @@ def _line(row: dict, conflicts: set[str]) -> str:
 def _structured_context(session: Session, question: str, budget: int) -> Context:
     ws = session.workspace
     stones = _tombstones(session)
-    rows = [r for r in ws.records("memory", status=None)
+    rows = [r for r in _facts(session, None)
             if r["matter"] in session.actor.matters and r["status"] != "deleted"]
     current = [r for r in rows if r["status"] == "active" and not _superseded(session, r["sources"])]
     conflicts: dict[str, set[str]] = {r["id"]: set() for r in current}

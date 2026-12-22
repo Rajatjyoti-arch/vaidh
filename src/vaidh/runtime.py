@@ -238,7 +238,7 @@ def register_matter_tools(s: Session) -> None:
 
     def check_action(action_id: str) -> dict:
         action = store.action(action_id)
-        if not action or not s.actor.may_access(action["org"], action["matter"], "matter_shared"):
+        if not action or not s.actor.may_access(action["org"], action["matter"], "team_internal"):
             raise PolicyError("unknown_action")
         decision = store.check_action(action_id, s.actor)
         return {"action_id": action_id, "status": action["status"], "receipt": store.receipt(action_id),
