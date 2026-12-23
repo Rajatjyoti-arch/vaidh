@@ -521,7 +521,8 @@ class Guard:
         async def guarded(message: dict) -> None:
             if message["type"] == "http.response.start":
                 message["headers"] = [*message.get("headers", []),
-                                      (b"content-security-policy", b"default-src 'self'; frame-ancestors 'none'; base-uri 'none'"),
+                                      (b"content-security-policy", b"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; "
+                                       b"require-trusted-types-for 'script'; trusted-types 'none'"),
                                       (b"x-content-type-options", b"nosniff"),
                                       # Case data is never kept on disk by the browser. The app's own files are, and are checked.
                                       (b"cache-control", b"no-store" if scope["path"].startswith("/api/") else b"no-cache")]

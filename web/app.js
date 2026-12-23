@@ -76,12 +76,11 @@ function route() {
 function crumbs() {
   if (!state) return;
   const place = location.hash.split("/")[1], here = open && (open.title + (open.version ? `, version ${open.version}` : ""));
-  const trail = [[state.title, () => go("#/")]];
-  if (place === "tested") trail.push(["How it was tested"]);
-  if (place === "source") { trail.push(["Sources", () => go("#/")]); if (here) trail.push([here]); }
-  $("crumbs").replaceChildren(...trail.map(([label, act], i) => h("li", {}, i < trail.length - 1
-    ? h("button", { onclick: act, title: label }, label) : h("span", { "aria-current": "page", title: label }, label))));
-  document.title = `${trail.at(-1)[0]} | VAIDH`;
+  const trail = [state.title];
+  if (place === "tested") trail.push("How it was tested");
+  if (place === "source") trail.push("Sources", ...(here ? [here] : []));
+  $("crumbs").replaceChildren(...trail.map((name, i) => h("li", {}, h("a", i < trail.length - 1 ? { href: "#/", title: name } : { "aria-current": "page", title: name }, name))));
+  document.title = `${trail.at(-1)} | VAIDH`;
 }
 
 // -- sources ----------------------------------------------------------------------------------------------
@@ -225,10 +224,11 @@ function answer(entry) {
     groups.set(name ?? s.section, [...(groups.get(name ?? s.section) || []), s]);
   }
   for (const [name, all] of groups) {
-    const rows = all.filter(r => !r.follows), rest = r => { const at = all.indexOf(r), more = []; for (let i = at + 1; all[i]?.follows; i++) more.push(" ", line(all[i])); return [line(r), more]; };
-    const list = rows.some(r => r.number !== null) || name ? h("ol", {}, rows.map(r => h("li", { "data-n": r.number ? String(r.number) : "" }, h("div", {}, rest(r))))) : rows.map(r => h("p", {}, rest(r)));
-    if (!name) box.append(...[list].flat());
-    else if (FOLDED.has(name)) box.append(h("details", {}, h("summary", {}, `${name} (${rows.length})`), list));
+    const rows = all.filter(r => !r.follows), rest = r => { const out = [line(r)]; for (let i = all.indexOf(r) + 1; all[i]?.follows; i++) out.push(" ", line(all[i])); return out; };
+    const item = r => h("li", { "data-n": r.number ? String(r.number) : "" }, h("div", {}, rest(r)));
+    if (!name) { box.append(...rows.map(r => r.number ? h("ol", {}, item(r)) : h("p", {}, rest(r)))); continue; }
+    const list = h("ol", {}, rows.map(item));
+    if (FOLDED.has(name)) box.append(h("details", {}, h("summary", {}, `${name} (${rows.length})`), list));
     else box.append(h("h3", {}, name), list);
   }
   const used = entry.usage || {};
@@ -361,19 +361,25 @@ function drawWork() {
 }
 
 // -- menus and sheets --------------------------------------------------------------------------------------------
-let last = null;
-function close() { const had = $("layer").childElementCount; $("layer").replaceChildren(); if (had && last?.isConnected) last.focus({ preventScroll: true }); last = null; }
-function show(box, dim) {
-  close(); last = document.activeElement;
-  $("layer").append(h("div", { class: `veil${dim ? " dim" : ""}`, onclick: close }), box);
-  (box.querySelector("input,button,[tabindex]") || box).focus({ preventScroll: true });
-}
+// The browser's own popover and dialog bring focus handling, Escape, light dismissal and an inert page behind a sheet.
+const close = () => $("layer").replaceChildren();
 function menu(from, ...kids) {
-  const at = from.getBoundingClientRect(), box = h("div", { class: "pop glass", role: "menu" }, kids);
+  const at = from.getBoundingClientRect(), box = h("div", { class: "pop glass", popover: "auto", role: "menu" }, kids);
   box.style.top = `${at.bottom + 8}px`; box.style.right = `${Math.max(10, innerWidth - at.right)}px`;
-  show(box);
+  box.addEventListener("toggle", e => { if (e.newState === "closed") box.remove(); });
+  $("layer").replaceChildren(box);
+  box.showPopover({ source: from });
+  box.querySelector("button")?.focus({ focusVisible: false });
 }
-const sheet = (title, wide, ...kids) => show(h("div", { class: `pop sheet glass${wide ? " wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", {}, title), kids), true);
+function dialog(name, look, ...kids) {
+  const box = h("dialog", { class: `pop glass ${look}`, "aria-label": name, closedby: "any" }, kids);
+  box.addEventListener("close", () => box.remove());
+  // For browsers without closedby: a press on the backdrop lands on the dialog itself, outside its box.
+  box.addEventListener("click", e => { const r = box.getBoundingClientRect(); if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) box.close(); });
+  $("layer").replaceChildren(box);
+  box.showModal();
+}
+const sheet = (title, wide, ...kids) => dialog(title, `sheet${wide ? " wide" : ""}`, h("h2", {}, title), kids);
 const face = p => h("span", { class: "face" }, p.name[0]);
 
 // Nothing one person saw may stay on screen, or in memory, for the next.
@@ -432,7 +438,7 @@ async function traceSheet(entry) {
 }
 function finder() {
   const all = [
-    ...[...state.sources].reverse().sort((a, b) => b.current - a.current).map(s => [s.title, [s.current ? "Source" : "Replaced source", label(s)].filter(Boolean).join(", "), KIND[s.kind] || "doc", () => { forget(); go(sourceLink(s.ref)); }]),
+    ...state.sources.toReversed().sort((a, b) => b.current - a.current).map(s => [s.title, [s.current ? "Source" : "Replaced source", label(s)].filter(Boolean).join(", "), KIND[s.kind] || "doc", () => { forget(); go(sourceLink(s.ref)); }]),
     ["Add a document", "PDF, Word or text", "plus", () => addSheet()], ["How it was tested", "Measured results", "chart", () => go("#/tested")],
     ...state.asks.map(a => [a.text, "Job for the assistant", "next", () => ask(a.full, a.id)]),
     ...state.research.map(q => [q.text, "Search the judgments", "court", () => researchSheet(q)]),
@@ -451,11 +457,11 @@ function finder() {
   input.addEventListener("keydown", e => {
     if (e.key === "ArrowDown") { e.preventDefault(); move(at + 1); } else if (e.key === "ArrowUp") { e.preventDefault(); move(at - 1); } else if (e.key === "Enter") { e.preventDefault(); const r = rows[at]; close(); r?.[3](); }
   });
-  show(h("div", { class: "pop finder glass", role: "dialog", "aria-label": "Find or do" }, input, results), true);
+  dialog("Find or do", "finder", input, results);
   fill();
 }
 let fading;
-function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast glass", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 5200); }
+function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast glass", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 3500 + words.length * 60); }
 
 // -- how it was tested -----------------------------------------------------------------------------------------------
 async function drawTests() {
@@ -480,7 +486,7 @@ function draw() {
 }
 const question = $("question"), grow = () => { question.style.height = "auto"; question.style.height = `${question.scrollHeight}px`; };
 question.addEventListener("input", grow);
-question.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ask").requestSubmit(); } });
+question.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("ask").requestSubmit(); } });
 $("ask").addEventListener("submit", e => { e.preventDefault(); const words = question.value.trim(); if (!words || busy) return; question.value = ""; grow(); ask(words); });
 $("find").addEventListener("click", () => state && finder());
 $("lab").addEventListener("click", () => go(location.hash === "#/tested" ? "#/" : "#/tested"));
@@ -489,13 +495,8 @@ $("more").addEventListener("click", () => state && demoMenu());
 addEventListener("hashchange", route);
 addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (state) finder(); }
-  else if (e.key === "Escape") { if ($("layer").childElementCount) close(); else if (location.hash.length > 2) go("#/"); }
+  else if (e.key === "Escape" && !$("layer").childElementCount && location.hash.length > 2) go("#/");
   else if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); question.focus(); }
-  else if (e.key === "Tab" && $("layer").childElementCount) { // keep the keyboard inside the open sheet
-    const all = [...$("layer").querySelectorAll("button:not(:disabled),input:not([hidden]),select,[tabindex='0']")].filter(x => x.offsetParent);
-    const edge = e.shiftKey ? all[0] : all.at(-1);
-    if (all.length && document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0]).focus(); }
-  }
 });
 let deep = 0;
 addEventListener("dragenter", e => { if (e.dataTransfer?.types.includes("Files")) { deep++; document.body.classList.add("over"); } });
