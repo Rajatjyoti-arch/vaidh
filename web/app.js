@@ -17,6 +17,11 @@ const keep = (key, fallback) => { try { return localStorage.getItem(`vaidh:${key
 const save = (key, value) => { try { localStorage.setItem(`vaidh:${key}`, value); } catch { /* private window */ } };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
+// -- look ---------------------------------------------------------------------------------------------------
+const LOOKS = { sky: ["Sky", "#2f7df0", "#ff9a76"], night: ["Night", "#0d1c55", "#7a3aa8"], graphite: ["Graphite", "#767e8e", "#d5b48a"], sunset: ["Sunset", "#f0607a", "#ffd27f"] };
+const wear = look => { document.documentElement.dataset.look = look; save("look", look); };
+wear(Object.hasOwn(LOOKS, keep("look", "")) ? keep("look", "") : "night");
+
 // -- state and cache ----------------------------------------------------------------------------------
 let person = keep("person", "nisha"), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
 const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), lose: false };
@@ -220,6 +225,7 @@ function answer(entry) {
   };
   const plain = t => {
     let out = t; for (const ref of [...names.keys()].sort((a, b) => b.length - a.length)) out = out.replaceAll(ref, names.get(ref));
+    out = out.replace(/\s+[\u2014\u2013]\s+/g, ", "); // the model sometimes joins clauses with dashes
     return out.replace(/\b(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d)[\d:+.Z-]*)?(?!\w)/g, (all, y, m, d, time) => { const day = new Date(Date.UTC(y, m - 1, d)); return isNaN(day) ? all : day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + (time ? `, ${time}` : ""); });
   };
   // The last word and its links stay on one line, so a link never stands alone.
@@ -240,11 +246,13 @@ function answer(entry) {
     else box.append(h("h3", {}, name), list);
   }
   const used = entry.usage || {};
-  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI calls`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens`),
+  if (entry.again) box.append(h("div", { class: "foot" }, h("span", {}, "Same question and nothing has changed, so this is the earlier answer. No AI was used.")));
+  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-IN")} reused` : ""}`),
     h("span", {}, `${Math.round(entry.seconds || 0)} seconds`), entry.scope ? h("button", { onclick: () => traceSheet(entry) }, "See every step") : null));
   if (entry.errors?.length) box.append(h("div", { class: "trouble" }, h("b", {}, "Part of this did not work. "), "The AI service did not answer every step, so check this before relying on it."));
   return box;
 }
+const tidy = t => t.replace(/\s+[\u2014\u2013]\s+/g, ", ");
 const mine = t => { const long = t.length > 220, b = h("div", { class: `mine${long ? " long" : ""}` }, h("span", {}, t)); if (long) b.addEventListener("click", () => b.classList.toggle("long")); return b; };
 
 function drawTalk() {
@@ -350,22 +358,22 @@ function drawWork() {
   const { actions, saved, todo, changed, hearing, person: p } = state;
   const about = a => [a.when, a.who && `for ${a.who}`].filter(Boolean).join(", ");
   const cite = refs => refs.length ? h("button", { class: "link", onclick: () => { forget(); go(sourceLink(refs[0])); } }, "Source") : null;
-  const waiting = actions.map(a => h("div", { class: "card" }, h("b", {}, a.title), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
+  const waiting = actions.map(a => h("div", { class: "card" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
     a.blocked.map(b => h("p", { class: "bad" }, b)),
     a.approve && !a.blocked.length ? h("p", { class: "wait" }, "Waiting for your approval") : null,
     h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? "Approve and save" : "Approve")
       : a.save ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "save"); } }, "Save now") : null, cite(a.sources),
       h("button", { class: "link", onclick: () => exactSheet(a) }, "Details"))));
   const done = saved.map(a => lost.has(a.id)
-    ? h("div", { class: "card" }, h("b", {}, a.title), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
+    ? h("div", { class: "card" }, h("b", {}, tidy(a.title)), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
       h("div", { class: "row" }, h("button", { class: "go", onclick: () => act(a, "save") }, "Check safely")))
-    : h("div", { class: "card saved" }, h("span", { class: `stamp${stamped === a.id ? " new" : ""}` }, "Saved once"), h("b", {}, a.title), h("p", {}, about(a)), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
+    : h("div", { class: "card saved" }, h("span", { class: `stamp${stamped === a.id ? " new" : ""}` }, "Saved once"), h("b", {}, tidy(a.title)), h("p", {}, about(a)), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
   stamped = null;
   const group = (name, rows) => rows.length ? [h("p", { class: "group" }, name), rows] : null;
   $("work").replaceChildren(h("div", { class: "head" }, h("h2", {}, p.member ? "Needs you" : "For you")), h("div", { class: "scroll" },
     hearing ? h("button", { class: "next", onclick: () => { forget(); if (hearing.sources[0]) go(sourceLink(hearing.sources[0])); } }, h("span", {}, "Next hearing"), h("b", {}, hearing.when), h("span", {}, hearing.where)) : null,
     group(p.approves ? "To approve" : "Waiting for approval", waiting),
-    group("To do", todo.map(t => h("div", { class: "card" }, h("b", {}, t.title), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", ")),
+    group("To do", todo.map(t => h("div", { class: "card" }, h("b", {}, tidy(t.title)), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", ")),
       t.why ? h("p", { class: "why", title: t.why }, t.why) : null, t.sources.length ? h("div", { class: "row" }, cite(t.sources)) : null))),
     group("What changed", changed.map(c => h("div", { class: "card" }, h("b", {}, c.title), h("p", {}, `New version, ${c.date}`), c.after ? [h("p", { class: "was" }, c.before), h("p", { class: "now" }, c.after)] : null, h("div", { class: "row" }, cite([c.new]))))),
     group("Saved", done),
@@ -413,7 +421,12 @@ function demoMenu() {
   const lose = h("button", { class: "switch", role: "switch", "aria-checked": String(options.lose), onclick: () => { options.lose = !options.lose; lose.setAttribute("aria-checked", String(options.lose)); } },
     h("span", {}, h("b", {}, "Lose the next reply"), h("small", {}, "The save works but its answer never arrives. Shows that a retry never saves twice.")), h("i"));
   const { done, total } = state.updates;
-  menu($("more"), h("h2", {}, "Demo controls"),
+  const looks = h("div", { class: "looks", role: "group", "aria-label": "Look" }, Object.entries(LOOKS).map(([id, [name, one, two]]) => {
+    const dot = h("i"), b = h("button", { role: "menuitemradio", "aria-checked": String(document.documentElement.dataset.look === id), onclick: () => { wear(id); looks.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); } }, dot, name);
+    dot.style.background = `linear-gradient(135deg, ${one} 48%, ${two} 52%)`;
+    return b;
+  }));
+  menu($("more"), h("h2", {}, "Look"), looks, h("h2", {}, "Demo controls"),
     h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
     lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy), pick("profile", "AI model", state.profiles, options.profile || state.profile),
     h("button", { class: "item", role: "menuitem", disabled: !state.person.approves, onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),

@@ -189,7 +189,7 @@ def test_ask_shows_steps_then_the_answer_then_its_quotes(client, monkeypatch):
 
 def test_a_failing_model_ends_with_a_plain_message(client, monkeypatch):
     monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([]))
-    _, lines = job(client, "/api/ask", json={"text": "Hello?"})
+    _, lines = job(client, "/api/ask", json={"text": "What did Horizon say?"})
     assert lines[-1]["done"]["outcome"] == "failed" and lines[-1]["done"]["errors"]
     assert job(client, "/api/ask", json={"text": " "})[1][-1] == {"error": "Write a question first."}
 
@@ -314,3 +314,29 @@ def test_start_over_clears_added_papers(client):
     upload(client)
     assert client.post("/api/reset", params={"as": "nisha"}, headers=SAFE).json() == {"state": "reset"}
     assert not any(s["id"].startswith("added-") for s in case(client)["sources"])
+
+
+# -- not paying twice --------------------------------------------------------------------------------------------------
+def test_small_talk_and_repeated_questions_use_no_model(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda messages: calls.append(1) or {**QUIET, "summary": "It is on 23 April."}))
+    assert job(client, "/api/ask", json={"text": "who are u"})[1][-1]["done"]["usage"] is None and not calls
+    ask = lambda: job(client, "/api/ask", json={"text": "When is the hearing?"})[1][-1]["done"]
+    first = ask()
+    spent = len(calls)
+    again = ask()
+    assert spent and len(calls) == spent and again["again"] and again["answer"] == first["answer"]
+    upload(client)
+    spent = len(calls)
+    assert "again" not in ask() and len(calls) > spent  # a new paper means a new answer
+
+
+def test_requests_start_alike_so_the_provider_can_reuse_them(client, monkeypatch):
+    tell_story(3).store.close()
+    seen = []
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda messages: seen.append(messages) or QUIET))
+    for text in ("What about the bank statement?", "Who signed the certificate and when?"):
+        job(client, "/api/ask", json={"text": text})
+    one, two = ("".join(m["content"] for m in messages) for messages in (seen[0], seen[-1]))
+    alike = next(i for i, (a, b) in enumerate(zip(one, two)) if a != b)
+    assert alike > .85 * len(one) and "What about the bank statement?" in one[alike - 40:]

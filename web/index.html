@@ -11,6 +11,21 @@
 <script src="app.js" type="module"></script>
 </head>
 <body>
+<svg id="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--w2)"/><stop offset="1" stop-color="var(--w1)"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="var(--w1)"/><stop offset="1" stop-color="var(--w5)"/></linearGradient>
+    <linearGradient id="g3" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--w3)"/><stop offset="1" stop-color="var(--w4)"/></linearGradient>
+    <linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--w0)"/><stop offset="1" stop-color="var(--w2)"/></linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#g4)"/>
+  <path fill="url(#g1)" d="M-50 330C220 120 430 520 760 400S1250 60 1650 210V620C1330 470 1130 760 800 790S230 560-50 760Z"/>
+  <path fill="url(#g3)" d="M-50 640C190 520 380 830 690 780S1180 420 1650 520V760C1290 660 1090 960 720 960S180 760-50 900Z"/>
+  <path fill="url(#g2)" d="M-50 850C260 740 470 1000 800 940S1310 720 1650 800V1050H-50Z"/>
+  <path fill="url(#g2)" opacity=".85" d="M900-50C980 120 1170 170 1330 110S1560-10 1650 40V-50Z"/>
+  <circle cx="1290" cy="330" r="92" fill="url(#g3)"/>
+  <circle cx="330" cy="180" r="58" fill="url(#g2)"/>
+</svg>
 <svg width="0" height="0" aria-hidden="true" class="sprite">
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
@@ -39,8 +54,10 @@
   <section class="panel glass" id="assistant" aria-label="Assistant">
     <div class="scroll" id="talk" tabindex="-1"></div>
     <form id="ask" autocomplete="off">
-      <textarea id="question" rows="1" aria-label="Ask about this case, or give it a job" placeholder="Ask about this case, or give it a job"></textarea>
-      <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
+      <div class="write">
+        <textarea id="question" rows="1" aria-label="Ask about this case, or give it a job" placeholder="Ask about this case, or give it a job"></textarea>
+        <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
+      </div>
     </form>
   </section>
   <section class="panel glass" id="work" aria-label="Needs you"></section>

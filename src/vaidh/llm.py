@@ -39,6 +39,7 @@ class Reply:
     waited: float = 0.0  # pacing and retry waits only
     cached: bool = False
     finish_reason: str = "stop"
+    reused_tokens: int = 0  # input the provider served from its own prefix cache, when it says so
 
     @property
     def data(self) -> Any:
@@ -113,11 +114,12 @@ class LLM:
                 payload = self._post(body)
                 choice = payload["choices"][0]
                 usage = payload.get("usage") or {}
+                reused = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
                 reply = Reply(choice["message"].get("content") or "", usage.get("prompt_tokens") or 0,
                               max(usage.get("completion_tokens") or 0,
                                   (usage.get("total_tokens") or 0) - (usage.get("prompt_tokens") or 0)),
                               self.model, attempt, time.time() - started, waited,
-                              finish_reason=choice.get("finish_reason") or "stop")
+                              finish_reason=choice.get("finish_reason") or "stop", reused_tokens=reused)
                 self._log(reply)
                 if self.cache:
                     self._cache_put(key, reply)

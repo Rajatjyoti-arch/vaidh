@@ -150,7 +150,9 @@ def _context(session: Session, focus: str, recalled: Any = None) -> tuple[str, d
         if doc := _tool(session, "read_document", document_id=item["document_id"], version=item["version"]):
             bodies[f"{doc['document_id']}:{doc['version']}"] = doc
     current = [(ref, d) for ref, d in bodies.items() if d["status"] == "current"]
-    current.sort(key=lambda pair: -len(wanted & _words(pair[1]["text"])))
+    # Relevance decides which papers are shown in full. When all fit, their order is free.
+    if not session.steady_order or sum(len(d["text"][:_DOC_CAP]) for _, d in current) > _TOTAL_CAP:
+        current.sort(key=lambda pair: -len(wanted & _words(pair[1]["text"])))
     used = 0
     for ref, doc in current:
         text = doc["text"][:_DOC_CAP] if used < _TOTAL_CAP else doc["text"][:300]

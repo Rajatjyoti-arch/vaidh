@@ -9,7 +9,7 @@ import re
 import time
 from typing import Any, Callable
 
-from . import citations, config, data, research, workflow
+from . import citations, config, data, prompts, research, workflow
 from .llm import LLM
 from .policy import Actor, payload_hash
 from .runtime import Session, arm_fault
@@ -62,6 +62,21 @@ def format_datetime(value: Any) -> str:
     return original
 
 
+# How answers read on this page. The measured runs keep the instructions they were measured with.
+STYLE = """
+How to write "summary": answer first, in the first sentence. Short, plain sentences with everyday words, one idea each.
+Never use a dash to join clauses, never a semicolon, and no detail packed into brackets. Name a paper the way a colleague
+would, such as "the court notice" or "Horizon's corrected response": no ids, version codes or field names in any text.
+Leave out what was not asked, and say nothing about yourself, your rules or your sources in general. A brief has at most
+six numbered points of one or two sentences. Any other answer has at most five sentences."""
+
+# Greetings and questions about the assistant need no papers and no model.
+_SMALL_TALK = re.compile(r"(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening)|thanks?|thank (?:you|u)|ok(?:ay)?|who (?:are|r) (?:you|u)"
+                         r"|what (?:are|r) (?:you|u)|what can (?:you|u) do|how can (?:you|u) help(?: me)?|help)[\s!.?]*", re.I)
+_HELLO = ("I am the assistant for this case. I can find a date or a fact, compare what the two sides say, prepare a brief, and suggest "
+          "the next task. I show the exact words behind each claim. I never save anything without approval.")
+
+
 def make_llm(profile: str) -> Any:
     return LLM(profile, max_tokens=4000, timeout=180)
 
@@ -90,7 +105,8 @@ def internal(actor: Actor, matter: str) -> bool:
 
 
 def _session(runner: StoryRunner, actor: Actor, llm: Any, scope: str) -> Session:
-    return Session(runner.store, actor, llm, scope=scope, **runner.limits)
+    return Session(runner.store, actor, llm, scope=scope, steady_order=True, **runner.limits,
+                   prompts={"workflow.answer": prompts.get("workflow.answer") + STYLE})
 
 
 # -- trace bookkeeping -------------------------------------------------------------------------------
@@ -185,6 +201,11 @@ def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell:
     request.pop("delivery_id", None)
     scope = _new_scope(store, actor_id, request.get("request_id") or "free")
     request.setdefault("request_id", scope.replace(":", "-"))
+    if _SMALL_TALK.fullmatch(request["text"].strip()):
+        return _keep(store, actor_id, _entry(request["text"], _HELLO))
+    state = _case_state(store, actor_of(runner, actor_id), llm)
+    if same := next((e for e in reversed(history(store, actor_id)) if e.get("state") == state and e["question"] == request["text"]), None):
+        return _keep(store, actor_id, {**same, "again": True, "usage": None})  # nothing has changed, so neither has the answer
     session = _session(runner, actor_of(runner, actor_id), llm, scope)
     start, began = _last_seq(store), time.time()
     try:
@@ -200,9 +221,30 @@ def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell:
         _remember_scope(store, actor_id, scope, start)
     entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope,
              "statements": statements, "sources": outcome.evidence_ids, "usage": session.usage(), "seconds": round(time.time() - began, 1),
-             "errors": model_errors(store, scope)}
+             "errors": model_errors(store, scope), "reused_tokens": sum(
+                 r["data"].get("reused_tokens", 0) for r in store.trace() if r["type"] == "model_call" and r["data"].get("scope") == scope)}
+    if outcome.outcome != "failed" and not entry["errors"]:
+        entry["state"] = _case_state(store, actor_of(runner, actor_id), llm)
+    return _keep(store, actor_id, entry)
+
+
+def _entry(question: str, answer: str) -> dict:
+    return {"question": question, "answer": answer, "outcome": "success", "statements": citations.split(answer, set()), "sources": [],
+            "usage": None, "errors": [], "seconds": 0}
+
+
+def _keep(store: Store, actor_id: str, entry: dict) -> dict:
     store.set_kv(f"ui:history:{actor_id}", history(store, actor_id) + [entry])
     return entry
+
+
+def _case_state(store: Store, actor: Actor, llm: Any) -> str:
+    """Changes whenever a paper, record or action this person may see changes, or the model does."""
+    ws = Workspace(store, actor)
+    seen = [[d["doc_id"], d["version"], d["status"]] for d in ws.documents()]
+    seen += [[k, r["id"], r["version"], r["status"]] for k in ("memory", "proposal", "artifact", "task", "calendar") for r in ws.records(k, status=None)]
+    seen += [[a["action_id"], a["status"], digest(a)] for a in store.actions() if store.may_see_action(a, actor)]
+    return payload_hash({"seen": seen, "model": getattr(llm, "model", "")})
 
 
 # -- updates -----------------------------------------------------------------------------------------
@@ -412,8 +454,7 @@ def research_entry(runner: StoryRunner, actor_id: str, question: dict, strategy:
     result = run_research(runner, actor_id, question["question"], strategy, "plain", llm, question)
     entry = {**as_entry(result["investigation"], runner.store, actor_of(runner, actor_id)), "usage": result["usage"], "errors": result["errors"],
              "seconds": round(time.time() - began, 1), "scope": scopes(runner.store, actor_id)[-1]["scope"]}
-    runner.store.set_kv(f"ui:history:{actor_id}", history(runner.store, actor_id) + [entry])
-    return entry
+    return _keep(runner.store, actor_id, entry)
 
 
 def as_entry(out: dict, store: Store, actor: Actor) -> dict:

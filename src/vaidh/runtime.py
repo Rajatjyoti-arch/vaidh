@@ -65,6 +65,8 @@ class Session:
     before_write: Callable[[str], None] | None = None
     tools: dict[str, Tool] = field(default_factory=dict)
     prompts: dict[str, str] = field(default_factory=dict)  # overrides by prompt name
+    # Keep papers in one order for every request, so that the provider can reuse the start of the last one.
+    steady_order: bool = False
 
     def __post_init__(self) -> None:
         self.workspace = Workspace(self.store, self.actor)
@@ -97,7 +99,7 @@ class Session:
                                cached=reply.cached)
         self.event("model_call", purpose=purpose, status="ok", model=reply.model, attempts=reply.attempts,
                    cached=reply.cached, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
-                   seconds=round(reply.latency, 3), waited=round(reply.waited, 3), finish_reason=reply.finish_reason, messages=messages, output=reply.text)
+                   seconds=round(reply.latency, 3), waited=round(reply.waited, 3), reused_tokens=reply.reused_tokens, finish_reason=reply.finish_reason, messages=messages, output=reply.text)
         return reply
 
     # -- tools --------------------------------------------------------------------------------
