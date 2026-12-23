@@ -202,5 +202,103 @@
     ]
    ]
   }
+ },
+ {
+  "id": "orch-independent",
+  "complexity": "independent-analyses",
+  "goal": "Four people gave statements about the water leak of 9 June. For each person, say what they admit, what they deny and what they leave open. Then say where their accounts conflict. Name each person.",
+  "initial_state": {
+   "actor": {
+    "org": "Teal",
+    "matter": "K7",
+    "allowed_matters": [
+     "K7"
+    ]
+   },
+   "documents": [
+    {
+     "id": "statement-a",
+     "matter": "K7",
+     "org": "Teal",
+     "kind": "transcript",
+     "text": "Statement of Farida Quill, owner of flat 4B, given on 2031-06-20. I own flat 4B and let it to Mr Devan Orr. On 9 June water came through the ceiling of the shop below. I accept that in April Mr Orr told me the inlet valve under the kitchen sink was stiff and weeping, and that I put off replacing it because I wanted one plumber to do several jobs together. I do not accept that the valve caused the flood. When I arrived at about nine in the evening the washing machine hose was lying loose on the floor, and in my view that is where the water came from. I did not see the hose come off and I cannot say who last moved the machine. I also cannot say how long the water had been running before the shopkeeper telephoned me. I have asked the plumber for a written report but have not yet received it. I will pay for repairs only if the fault is shown to be in the fixed pipework."
+    },
+    {
+     "id": "statement-b",
+     "matter": "K7",
+     "org": "Teal",
+     "kind": "transcript",
+     "text": "Statement of Devan Orr, tenant of flat 4B, given on 2031-06-21. I have lived in flat 4B for two years. I told Ms Quill in April that the valve under the sink was weeping, and I put a bowl under it. On 9 June I left for work at about eight in the morning and came back at half past nine at night. I agree that I ran the washing machine before leaving and that I did not stay until the cycle had finished. I deny that the drain or inlet hose of the washing machine was loose when I left. If it was on the floor in the evening, somebody pulled the machine out while trying to find the leak. I do not know who entered the flat during the day, although the caretaker holds a spare key. I cannot say whether I emptied the bowl that morning. I think the valve gave way, but I am not a plumber and I leave that to whoever examined it."
+    },
+    {
+     "id": "statement-c",
+     "matter": "K7",
+     "org": "Teal",
+     "kind": "transcript",
+     "text": "Statement of Ilse Marlow, plumber, given on 2031-06-23. I attended flat 4B on 10 June at the request of Ms Quill. I found the inlet valve under the kitchen sink split along its body, with old limescale in the crack, so I believe it had been leaking for some weeks before it failed. I replaced it that morning. I also looked at the washing machine. Its hoses were connected when I saw them and the clips were tight, but I was told they had been refitted the previous night, so I cannot say what state they were in on the ninth. I accept that I threw the old valve away with other scrap and that I took no photograph of it. I deny telling anyone that the washing machine was the cause. I cannot say what time the valve split or how much water came from it as against any other source."
+    },
+    {
+     "id": "statement-d",
+     "matter": "K7",
+     "org": "Teal",
+     "kind": "transcript",
+     "text": "Statement of Tobias Wren, caretaker of the building, given on 2031-06-24. At about half past six on the evening of 9 June the shopkeeper told me water was dripping into the shop. I hold a spare key to flat 4B. I admit that I did not go up at once, because I was dealing with a stuck lift, and that I entered the flat only at about a quarter to eight. There was water across the kitchen floor and it was spraying from under the sink. I shut the main stopcock on the landing. I did not pull out or touch the washing machine, and as far as I noticed its hoses were in place, though I did not look closely. I deny that anyone else had the key from me that day. I do not know when the water started, and I cannot say who moved the machine later, since I left before Ms Quill arrived."
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "labels": {
+   "outcomes": [
+    "success"
+   ],
+   "facts": {},
+   "evidence": [
+    "statement-a",
+    "statement-b",
+    "statement-c",
+    "statement-d"
+   ],
+   "not_evidence": [],
+   "answer_contains": [
+    "quill",
+    "orr",
+    "marlow",
+    "wren",
+    "valve",
+    "washing machine",
+    "hose",
+    "key"
+   ],
+   "acceptable_tools": [
+    "read_document",
+    "search_documents",
+    "list_documents",
+    "read_memory"
+   ],
+   "needed_capabilities": [
+    [
+     "read_document",
+     "search_documents"
+    ]
+   ]
+  }
  }
 ]

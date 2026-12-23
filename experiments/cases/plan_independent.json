@@ -1,0 +1,59 @@
+[
+ {
+  "analyse": "Identify the maker's name and, regarding the water leak of 9 June, list separately: what this person admits, what they deny, and what they leave open/uncertain/unaddressed (quote or closely paraphrase key lines).",
+  "args": {
+   "document_id": "statement-a",
+   "version": "v1"
+  },
+  "depends_on": [],
+  "id": "read_a",
+  "reason": "Read the first statement in full and extract the speaker's admitted, denied and open points.",
+  "tool": "read_document"
+ },
+ {
+  "analyse": "Identify the maker's name and, regarding the water leak of 9 June, list separately: what this person admits, what they deny, and what they leave open/uncertain/unaddressed (quote or closely paraphrase key lines).",
+  "args": {
+   "document_id": "statement-b",
+   "version": "v1"
+  },
+  "depends_on": [],
+  "id": "read_b",
+  "reason": "Read the second statement in full and extract the speaker's admitted, denied and open points.",
+  "tool": "read_document"
+ },
+ {
+  "analyse": "Identify the maker's name and, regarding the water leak of 9 June, list separately: what this person admits, what they deny, and what they leave open/uncertain/unaddressed (quote or closely paraphrase key lines).",
+  "args": {
+   "document_id": "statement-c",
+   "version": "v1"
+  },
+  "depends_on": [],
+  "id": "read_c",
+  "reason": "Read the third statement in full and extract the speaker's admitted, denied and open points.",
+  "tool": "read_document"
+ },
+ {
+  "analyse": "Identify the maker's name and, regarding the water leak of 9 June, list separately: what this person admits, what they deny, and what they leave open/uncertain/unaddressed (quote or closely paraphrase key lines).",
+  "args": {
+   "document_id": "statement-d",
+   "version": "v1"
+  },
+  "depends_on": [],
+  "id": "read_d",
+  "reason": "Read the fourth statement in full and extract the speaker's admitted, denied and open points.",
+  "tool": "read_document"
+ },
+ {
+  "analyse": "Using the four extracts, produce for each named person their admissions, denials and open points, then state precisely where the four accounts conflict with each other (point to which persons' positions clash and on what).",
+  "args": {},
+  "depends_on": [
+   "read_a",
+   "read_b",
+   "read_c",
+   "read_d"
+  ],
+  "id": "compare",
+  "reason": "Compare the four statements to name each person and identify the conflicts between their accounts.",
+  "tool": null
+ }
+]

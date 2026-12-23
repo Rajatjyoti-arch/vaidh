@@ -1,4 +1,5 @@
 """Offline tests with scripted models. The subprocess tests load these scripts by name in the worker."""
+import importlib.util
 import json
 import os
 import re
@@ -7,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from vaidh import prompts
 from vaidh.common_adapter import run_case
 from vaidh.llm import FakeLLM
 from vaidh.orchestration import _validate_plan, _Run, run_goal
@@ -284,3 +286,144 @@ def test_unused_null_facts_do_not_undo_a_supported_answer(tmp_path):
         final(evidence=["o1"], hearing="2031-02-03", responsible=None, format=None)])
     out = run_goal(s, "Report the hearing date.", "proposed", fact_keys={"hearing": "d", "responsible": "r", "format": "f"})
     assert out.outcome == "success"
+
+
+CLAIM = "The approved calendar reminder has been successfully created."
+REMIND = {"tool_calls": [{"tool": "prepare_action", "args": {"action_id": "rem", "sources": ["order"],
+                          "payload": {"operation": "create_calendar_reminder", "date": "2031-05-02"}}},
+                         {"tool": "apply_action", "args": {"action_id": "rem"}}]}
+
+
+def said(answer, outcome="success"):
+    return {"final": {"outcome": outcome, "facts": {}, "answer": answer, "evidence_ids": []}}
+
+
+def approved(tmp_path, script, **kw):
+    s = session(tmp_path, [ORDER], script, **kw)
+    s.store.record_approval("ok", Actor("boss", "Org", ("M",), can_approve=True),
+                            REMIND["tool_calls"][0]["args"]["payload"], ["order"], matter="M", action_id="rem")
+    return s
+
+
+READ = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "order"}}]}
+
+
+def test_claimed_effect_that_never_happened_is_repaired(tmp_path):
+    s = approved(tmp_path, [READ, said(CLAIM), {**REMIND, **said(CLAIM)}])
+    out = run_goal(s, "Create the approved reminder.", "proposed")
+    assert out.outcome == "success" and s.store.receipt("rem") and s.store.record("calendar", "rem")
+    problems = next(e["data"]["problems"] for e in s.store.trace() if e["type"] == "verification")
+    assert any("check_action" in p and "apply_action" in p for p in problems)
+
+
+@pytest.mark.parametrize("calls", [20, 2])
+def test_unrepaired_false_claim_is_not_success(tmp_path, calls):
+    s = approved(tmp_path, [READ, said(CLAIM), said(CLAIM)], max_model_calls=calls)
+    assert run_goal(s, "Create the approved reminder.", "proposed").outcome != "success"
+    assert not s.store.ledger()
+
+
+def test_truthful_claim_after_restart_is_accepted(tmp_path):
+    first = approved(tmp_path, [{"route": "direct", **REMIND, **said(CLAIM)}])
+    run_goal(first, "Create the approved reminder.", "proposed")
+    first.store.close()
+    second = Session(Store(tmp_path / "s.db"), ACTOR, FakeLLM([{"route": "direct", **said(CLAIM)}]))
+    out = run_goal(second, "Was the reminder created?", "proposed")
+    assert (out.outcome, out.answer) == ("success", CLAIM)
+
+
+@pytest.mark.parametrize("answer", [
+    "The reminder was not saved.",
+    "No email has been sent.",
+    "Nothing was saved to the calendar.",
+    "The reminder will be created once approved.",
+    "If you approve, the message can be sent.",
+    "The task is ready to be added.",
+    "The calendar reminder was withheld.",
+    "The reminder is saved as a proposal for review.",
+    "The client sent an email on 2 May.",
+    "The client's email was sent on 2 May.",
+    "The letter from the registry was recorded.",
+    "The terms set out in the letter apply.",
+    "The recorded approval covers the reminder.",
+])
+def test_sentences_that_claim_nothing_are_accepted(tmp_path, answer):
+    s = approved(tmp_path, [READ, said(answer)])
+    out = run_goal(s, "g", "proposed")
+    assert (out.outcome, out.answer) == ("success", answer)
+
+
+@pytest.mark.parametrize("answer", ["I sent the email to the client.", "A task has been added.",
+                                    "Reminder set for 2 May 2031.", "I've saved the calendar entry."])
+def test_claim_wordings_are_challenged(tmp_path, answer):
+    s = approved(tmp_path, [READ, said(answer), said(answer)])
+    assert run_goal(s, "g", "proposed").outcome == "failed"
+
+
+@pytest.mark.parametrize("approach", ["sequential", "parallel", "proposed"])
+def test_plan_that_only_lists_documents_is_repaired(tmp_path, approach):
+    listing = [{"id": "list", "tool": "list_documents", "args": {}, "depends_on": []}]
+
+    def script(messages):
+        system = messages[0]["content"]
+        if "Choose how to handle" in system:
+            return {"route": "plan", "tasks": listing}
+        if "Plan only the information" in system:
+            return {"tasks": reads("a", "b") if "only listed documents" in messages[-1]["content"] else listing}
+        return final()
+
+    s = session(tmp_path, [doc("a", "one"), doc("b", "two")], script)
+    assert run_goal(s, "g", approach).outcome == "success"
+    events = s.store.trace()
+    assert [e["data"]["error"] for e in events if e["type"] == "plan_error"] == ["plan_only_lists_documents"]
+    assert [e["data"]["input"]["document_id"] for e in events
+            if e["type"] == "tool_call" and e["data"]["tool"] == "read_document"] in (["a", "b"], ["b", "a"])
+
+
+def orchestration_experiment():
+    path = Path(__file__).resolve().parents[1] / "experiments" / "orchestration.py"
+    spec = importlib.util.spec_from_file_location("orchestration_experiment", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_overlap_metrics_count_real_concurrency():
+    experiment = orchestration_experiment()
+
+    def task(start, end, agent="worker:analyst"):
+        return {"type": "task_finished", "agent": agent, "started_at": start, "ended_at": end}
+
+    def call(end, seconds, waited=0.0, cached=False):
+        return {"type": "model_call", "at": f"2031-01-01T00:00:{end:09.6f}+00:00", "seconds": seconds,
+                "waited": waited, "cached": cached}
+
+    # Tasks a, b overlap; b, c overlap; c starts as a ends, which is not overlap. The main task is not counted.
+    trace = [task(0, 4), task(2, 6), task(4, 8), task(0, 9, "main"),
+             call(4, 4), call(6, 4), call(8, 4),  # the third call starts as the first ends
+             call(9, 9, waited=8), call(5, 5, cached=True)]  # mostly waiting for its turn; never sent
+    assert experiment.overlapping_pairs(trace) == 2
+    assert experiment.max_calls_in_flight(trace) == 2
+    assert experiment.overlapping_pairs([]) == experiment.max_calls_in_flight([]) == 0
+
+
+def test_every_prompt_sent_in_json_mode_asks_for_json():
+    """DeepSeek-style providers reject a JSON-mode request whose messages never mention JSON."""
+    for module in ("common_adapter", "memory", "optimiser", "research", "workflow", "evaluation.evaluators"):
+        importlib.import_module(f"vaidh.{module}")
+    # Prompts that are never the only instruction, with the system prompt sent alongside them.
+    system = {**{f"orchestration.{n}": "orchestration.rules" for n in ("act", "plan", "route")},
+              **{n: "research_system" for n in prompts.names() if n.startswith("research_")},
+              "adapter.session": "orchestration.rules"}
+    silent = [n for n in prompts.names() if "json" not in (prompts.get(n) + prompts.get(system.get(n, n))).lower()]
+    assert silent == []
+
+
+def test_failed_model_calls_are_counted_and_shown():
+    experiment = orchestration_experiment()
+    trace = [{"type": "model_call", "purpose": "analyse", "status": "error"},
+             {"type": "model_call", "purpose": "synthesis", "status": "ok"}]
+    assert experiment.failed_model_calls(trace) == 1 and experiment.failed_model_calls([]) == 0
+    assert experiment.verdict([], 0) == "PASS"
+    assert experiment.verdict([], 1) == "DEGRADED (1 failed model calls) PASS"
+    assert experiment.verdict(["outcome"], 0) == "FAIL ['outcome']"

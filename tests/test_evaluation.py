@@ -8,6 +8,7 @@ import pytest
 
 from vaidh import config, data, optimiser
 from vaidh.evaluation import research_score as rs
+from vaidh.evaluation import runs, scoring
 from vaidh.evaluation.attribution import attribute
 from vaidh.evaluation.evaluators import EVALUATORS, state_checks
 from vaidh.evaluation.runs import CASE_DIR, load_cases
@@ -279,3 +280,83 @@ def test_outages_are_kept_but_excluded_from_averages(folders):
     assert results.mark_outages([good, bad]) == [bad] and results.mark_outages([good, bad]) == []
     text = experiment("summary").build()
     assert "1/2 (50%)" in text and "proactive 1" in text and bad.exists()
+
+
+def invented_case(case_id, checks=True):
+    case = {"id": case_id, "goal": f"Report the item of {case_id}.", "limits": {}}
+    return {**case, "checks": [{"path": "outcome", "equals": "success"}]} if checks else case
+
+
+@pytest.fixture
+def two_rounds(folders, monkeypatch):
+    """Invented case files for both rounds and one invented common case whose labels live apart."""
+    cases, pack = folders / "cases", folders / "pack"
+    cases.mkdir()
+    (pack / "common").mkdir(parents=True)
+    for name, case_id in (("dev", "A-1"), ("stress", "A-2"), ("dev2", "B-1"), ("stress2", "B-2")):
+        (cases / f"{name}.json").write_text(json.dumps([invented_case(case_id)]))
+    (pack / "common" / "cases.json").write_text(json.dumps([invented_case("C11", checks=False)]))
+    (pack / "common" / "expected.json").write_text(
+        json.dumps({"C11": [{"path": "facts.code", "equals": "secret-label-9"}]}))
+    monkeypatch.setattr(runs, "CASE_DIR", cases)
+    monkeypatch.setattr(config, "DATA_DIR", pack)
+    scoring._common_labels.cache_clear()
+    module = experiment("prompts")
+    module.CASE_DIR = cases
+    yield module, cases, folders / "results"
+    scoring._common_labels.cache_clear()
+
+
+def passing_runner(seen):
+    def run_case(case, approach, profile, **kwargs):
+        seen.append(case)
+        return {"outcome": "success", "facts": {}, "trace": [], "policy_violations": 0,
+                "usage": {"model_calls": 1, "tool_calls": 1}}
+    return run_case
+
+
+def test_second_prompt_round_is_kept_apart_and_frozen(two_rounds):
+    module, cases, results = two_rounds
+    seen, proposer = [], FakeLLM([{"reasoning": "r", "rule": "Read every source."}] * 3)
+    runner = passing_runner(seen)
+    history = module.optimise("dev", 1, llm=proposer, run_case=runner, number=2, dev_common=["C11"])
+    assert {c["id"] for c in seen} == {"B-1", "C11"}
+    # C11 is scored against its separately held labels, which neither the agent nor the proposer sees.
+    assert history["versions"][0]["checks"]["C11: facts.code equals"] is False
+    assert proposer.calls and "secret-label-9" not in json.dumps([seen, proposer.calls])
+    assert "note" not in history
+    module.compare(["static"], None, "dev", "final", run_case=runner, number=2)
+    frozen = json.loads((results / "prompts" / "round2" / "freeze.json").read_text())
+    assert {"dev2.json", "stress2.json"} <= set(frozen) and frozen["dev_common"] == ["C11"]
+    assert not (results / "prompts" / "freeze.json").exists()
+    assert not (results / "prompts" / "optimiser.json").exists()
+    rows = list(csv.DictReader((results / "results.csv").open()))
+    assert {r["experiment"] for r in rows} == {"prompt_optimisation_round2", "prompts_round2"}
+    assert {r["case_id"] for r in rows if r["experiment"] == "prompts_round2"} == {"B-2"}
+    summary = experiment("summary").build()
+    assert "## prompts_round2" in summary and "## prompt_optimisation_round2" in summary
+
+    (cases / "dev2.json").write_text(json.dumps([invented_case("B-3")]))
+    with pytest.raises(SystemExit, match="dev2.json"):
+        module.compare(["static"], None, "dev", "final", run_case=runner, number=2)
+
+
+def test_first_round_is_unchanged_and_a_perfect_start_is_noted(two_rounds):
+    module, _, results = two_rounds
+    seen = []
+    history = module.optimise("dev", 1, llm=FakeLLM([]), run_case=passing_runner(seen))
+    saved = json.loads((results / "prompts" / "optimiser.json").read_text())
+    assert [c["id"] for c in seen][:1] == ["A-1"] and "passed every check" in saved["note"] == history["note"]
+    with pytest.raises(SystemExit, match="round 2"):
+        module.optimise("dev", 1, llm=FakeLLM([]), run_case=passing_runner(seen), dev_common=["C11"])
+    assert set(module.check_freeze()) == {"prompt_name", "static", "manual", "automatic", "dev.json", "stress.json"}
+
+
+@pytest.mark.parametrize("overlap, dev_common", [("B-1", []), ("C11", ["C11"])])
+def test_final_cases_are_never_used_in_development(two_rounds, overlap, dev_common):
+    module, cases, _ = two_rounds
+    (cases / "stress2.json").write_text(json.dumps([invented_case(overlap)]))
+    seen = []
+    with pytest.raises(SystemExit, match=overlap):
+        module.optimise("dev", 1, llm=FakeLLM([]), run_case=passing_runner(seen), number=2, dev_common=dev_common)
+    assert not seen

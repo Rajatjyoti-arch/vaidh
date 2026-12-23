@@ -251,5 +251,7 @@ def optimise(run, score, dev_cases: list[dict], prompt_name: str, start_text: st
                      **degraded})
     if decision == "accepted":  # a deliberately bad instruction is never adopted
         versions[-1].update(decision="rejected", reason="rollback check is never adopted; scorer did not detect it")
+    note = {} if versions[0]["failures"] else {
+        "note": "The start prompt passed every check on the development cases, so no edit was proposed."}
     return {"prompt_name": prompt_name, "best_text": best_text, "best_score": best["score"], "versions": versions,
-            "usage": usage}
+            "usage": usage, **note}

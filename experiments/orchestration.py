@@ -7,6 +7,8 @@ import argparse
 import json
 import re
 import sys
+from datetime import datetime
+from itertools import combinations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +64,38 @@ def overlap_saved(trace: list[dict]) -> float:
     return round(sum(b - a for a, b in spans) - covered, 3)
 
 
+def overlapping_pairs(trace: list[dict]) -> int:
+    """Pairs of planned tasks that were running at the same moment."""
+    spans = [(e["started_at"], e["ended_at"]) for e in trace
+             if e["type"] == "task_finished" and e["agent"].startswith("worker")]
+    return sum(max(a[0], b[0]) < min(a[1], b[1]) for a, b in combinations(spans, 2))
+
+
+def max_calls_in_flight(trace: list[dict]) -> int:
+    """Most model requests open at once. A call is traced when it ends; time waiting for its turn is left out."""
+    edges = []
+    for e in trace:
+        if e["type"] == "model_call" and not e.get("cached") and "seconds" in e:
+            end = datetime.fromisoformat(e["at"]).timestamp()
+            edges += [(end - e["seconds"] + e.get("waited", 0.0), 1), (end, -1)]
+    open_calls = most = 0
+    for _, step in sorted(edges):  # at the same instant an end sorts before a start
+        open_calls += step
+        most = max(most, open_calls)
+    return most
+
+
+def failed_model_calls(trace: list[dict]) -> int:
+    """Model requests that gave no reply, for example a failed analysis: the run went on without its finding."""
+    return sum(e["type"] == "model_call" and e.get("status") == "error" for e in trace)
+
+
+def verdict(failed_checks: list[str], failed_calls: int) -> str:
+    """The start of the output line. A run with failed model calls never reads as a clean one."""
+    status = f"FAIL {failed_checks}" if failed_checks else "PASS"
+    return f"DEGRADED ({failed_calls} failed model calls) {status}" if failed_calls else status
+
+
 def metrics(result: dict, labels: dict) -> dict:
     trace, usage = result["trace"], result["usage"]
     passed = checks(result, labels)
@@ -77,10 +111,13 @@ def metrics(result: dict, labels: dict) -> dict:
         "redundant_calls": redundant_calls(trace),
         "replans": sum(e["type"] == "replan" for e in trace),
         "model_calls": usage["model_calls"],
+        "failed_model_calls": failed_model_calls(trace),
         "tool_calls": usage["tool_calls"],
         "total_tokens": usage["input_tokens"] + usage["output_tokens"],
         "latency_seconds": usage["elapsed_seconds"],
         "overlap_saved_seconds": overlap_saved(trace),
+        "overlapping_task_pairs": overlapping_pairs(trace),
+        "max_model_calls_in_flight": max_calls_in_flight(trace),
     }
 
 
@@ -105,9 +142,10 @@ def main() -> None:
                             changed_component=CHANGED[approach], model=result["usage"]["model"],
                             budget=f"{limits['max_model_calls']} model/{limits['max_tool_calls']} tool",
                             usage=result["usage"], elapsed_seconds=result["usage"]["elapsed_seconds"])
-            print(case_id, approach, "PASS" if row["task_success"] else f"FAIL {failed}",
-                  f"calls={row['model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
-                  f"seconds={row['latency_seconds']} saved={row['overlap_saved_seconds']} -> {path}")
+            print(case_id, approach, verdict(failed, row["failed_model_calls"]),
+                  f"calls={row['model_calls']} failed_calls={row['failed_model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
+                  f"seconds={row['latency_seconds']} saved={row['overlap_saved_seconds']} "
+                  f"pairs={row['overlapping_task_pairs']} in_flight={row['max_model_calls_in_flight']} -> {path}")
 
 
 if __name__ == "__main__":
