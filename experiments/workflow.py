@@ -118,7 +118,7 @@ def score(report: dict, labels: dict) -> tuple[dict, list[dict]]:
 
 def run_cell(case: str, approach: str, *, trial: int, phase: str, profile: str, research: bool, llm=None) -> dict:
     spec = json.loads(SPEC.read_text())
-    work = config.STATE_DIR / "workflow" / f"{case}-{approach}-t{trial}-{phase}"
+    work = config.STATE_DIR / "workflow" / f"{case}-{approach}-t{trial}-{phase}-{profile}"
     scenario = spec["cases"][case]["scenario"]
     folder = scenario_folder(scenario, work / "scenario") if scenario else None
     runner = StoryRunner(work, approach, profile, llm=llm, use_research=research, scenario_dir=folder)

@@ -94,7 +94,7 @@ def run_cell(question_id: str, strategy: str, profile: str, args, llm) -> Path:
                                seed_document_ids=item.get("seed_document_ids") or (), profile=profile)
     elapsed = time.time() - started
     metrics = operational_metrics(out, session, elapsed)
-    raw = {"question_id": question_id, "strategy": strategy, "retrieval_profile": profile,
+    raw = {"question_id": question_id, "model": llm.model, "strategy": strategy, "retrieval_profile": profile,
            "actor_id": item["actor_id"], "context_versions": item.get("context_versions", []),
            "encoder": retrieval.encoder_status(), "investigation": out, "usage": session.usage(),
            "trace": session.store.trace()}
@@ -111,8 +111,12 @@ def run_cell(question_id: str, strategy: str, profile: str, args, llm) -> Path:
 
 def score_cell(question_id: str, strategy: str, profile: str, args, llm, scorer) -> None:
     folder = config.RESULTS_DIR / "raw" / "investigation" / f"{strategy}-{profile}"
-    runs = sorted((p for p in folder.glob(f"{question_id}-t{args.trial}-{args.phase}*.json")
-                   if not OUTAGE.search(p.read_text())), key=lambda p: p.stat().st_mtime)
+
+    def usable(path: Path) -> bool:  # made by this model (runs before the model was recorded used the main one), and no outage
+        text = path.read_text()
+        return json.loads(text).get("model", config.PROFILES["main"].model) == llm.model and not OUTAGE.search(text)
+
+    runs = sorted(filter(usable, folder.glob(f"{question_id}-t{args.trial}-{args.phase}*.json")), key=lambda p: p.stat().st_mtime)
     if not runs:
         print(f"{question_id} {strategy}/{profile}: no saved run to score")
         return

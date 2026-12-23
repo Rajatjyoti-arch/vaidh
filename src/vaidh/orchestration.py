@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import memory, prompts
+from .data import judgments
 from .claims import claimed_effects
 from .llm import LLMError
 from .policy import authority
@@ -92,7 +93,7 @@ class _Run:
     supplied: list | None = None  # a plan given by the caller instead of asking the model for one
     observations: list[dict] = field(default_factory=list)
     read: set[str] = field(default_factory=set)
-    library: set[str] = field(default_factory=set)  # court judgments a library tool returned
+    library: set[str] = field(default_factory=set)  # court judgments whose own text was returned, so that they may be cited
     proposed: set[str] = field(default_factory=set)
     known: set[tuple] = field(default_factory=set)
     lessons: list[str] = field(default_factory=list)  # general advice kept from earlier runs
@@ -215,12 +216,11 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
     if result.ok and tool in ("read_document", "search_documents"):
         rows = result.data if isinstance(result.data, list) else [result.data]
         run.read.update(r["document_id"] for r in rows)
-    if result.ok and tool in LIBRARY_TOOLS:
+    if result.ok and tool in ("search_courts", "read_judgment"):  # a look-up or a saved analysis shows no judgment text
         rows = result.data if isinstance(result.data, list) else [result.data]
-        rows = [m for r in rows for m in (r.get("matches") or [r])]
-        found = {r["document_id"] for r in rows if r.get("document_id") and r.get("available", True)}
-        run.library |= found
-        run.read |= found
+        opened = {r["document_id"] for r in rows if (r.get("passage") or r).get("text")}
+        run.library |= opened
+        run.read |= opened
     if result.ok and tool == "prepare_action":
         run.proposed.add(str(args.get("action_id")))
     return observation
@@ -606,6 +606,23 @@ def _refuted(final: dict) -> list[str]:
     return _ids([c.get("source") for c in checked if isinstance(c, dict) and c.get("supports") is False]) if isinstance(checked, list) else []
 
 
+_CHECKING = re.compile(r"\b(verify|check|review|confirm|test|assess)\b.{0,80}\b(memo|note|draft|claims?|citations?|cit(?:es|ed|ing)|authorit(?:y|ies)|rule)\b",
+                       re.I | re.S)
+
+
+def _unchecked_citations(run: _Run, final: dict) -> list[str]:
+    """When the goal is to check a claim: sources cited for it, in the goal or in a paper that was read, without a verdict."""
+    if not _CHECKING.search(run.goal):
+        return []
+    documents = _documents(run)
+    texts = [run.goal, *(d["text"] for d in documents if d["doc_id"] in run.read)]
+    cited = {d["doc_id"] for d in documents for text in texts
+             if re.search(rf"\bcit(?:e|es|ed|ing|ation)\b[^.\n]{{0,60}}(?<![\w-]){re.escape(d['doc_id'])}(?![\w-])", text, re.I)}
+    checked = final.get("citations_checked")
+    done = {str(c.get("source")).split(":")[0] for c in checked if isinstance(c, dict)} if isinstance(checked, list) else set()
+    return sorted(cited - done - set(_ids(final.get("rejected_evidence_ids"))))
+
+
 def _bad_evidence(run: _Run, final: dict) -> list[str]:
     current = {d["doc_id"] for d in _documents(run) if d["status"] == "current"} | run.library
     return [i for i in _ids(final.get("evidence_ids")) if i not in current]
@@ -655,7 +672,10 @@ def _verify(run: _Run, final: dict) -> dict:
         if doc_id in visible and doc_id not in run.read:
             run.observations.append(_call(run, "read_document", {"document_id": doc_id}, "verify"))
     backing, problems = _check_facts(run, final)
-    problems += [f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
+    problems += [f"the judgment {i} was not opened; open it before citing it, or leave it out" if i in judgments() else
+                 f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
+    problems += [f"{i} is cited for the claim under check; compare its own text with the claim and enter it in citations_checked"
+                 for i in _unchecked_citations(run, final)]
     problems += _check_work(run, final)
     session.event("verification", passed=not problems, problems=problems, checked_facts=list(backing))
     if problems:

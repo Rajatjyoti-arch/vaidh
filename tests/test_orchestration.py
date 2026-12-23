@@ -462,17 +462,38 @@ def test_a_task_can_open_what_an_earlier_task_found_and_a_made_up_reference_is_a
     assert next(e for e in result["trace"] if e["type"] == "task_started" and e["task_id"] == "open")["depends_on"] == ["find"]
 
 
-def test_library_judgments_can_be_cited_only_after_a_library_tool_returned_them(monkeypatch):
+def test_a_judgment_can_be_cited_only_after_its_own_text_was_opened(monkeypatch):
     from vaidh import retrieval
     monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
-    real, never = "sc-eeb77cf166077664", "sc-efbf193a24e75f12"
-    script = [{"tool_calls": [{"tool": "court_unit", "args": {"unit_id": "conclusions", "document_id": real}}]},
-              {"final": {"outcome": "success", "facts": {}, "answer": "Sent back.", "evidence_ids": [real, never]}}]
+    known = "sc-eeb77cf166077664"
     case = {"goal": "What was ordered?", "initial_state": {"actor": {"org": "O", "matter": "M"}, "documents": []},
-            "available_tools": ["court_unit", "list_resources"], "limits": {"max_model_calls": 4, "max_tool_calls": 4}}
-    llm = FakeLLM(script)
-    result = run_case(case, "single", "dev", llm=llm)
-    assert result["evidence_ids"] == [real] and "COURT LIBRARY" in llm.calls[0][-1]["content"]
+            "available_tools": ["court_unit", "find_judgment", "read_judgment"], "limits": {"max_model_calls": 5, "max_tool_calls": 6}}
+    final = {"final": {"outcome": "success", "facts": {}, "answer": "Sent back.", "evidence_ids": [known, "sc-efbf193a24e75f12"]}}
+    analysis = [{"tool": "court_unit", "args": {"unit_id": "conclusions", "document_id": known}},
+                {"tool": "find_judgment", "args": {"case_name": "Syed Peda Aowlia v Public Prosecutor"}}]
+    opened = [*analysis, {"tool": "read_judgment", "args": {"document_id": known}}]
+    for calls, evidence in ((analysis, []), (opened, [known])):
+        llm = FakeLLM([{"tool_calls": calls}, final])
+        assert run_case(case, "single", "dev", llm=llm)["evidence_ids"] == evidence
+        assert "COURT LIBRARY" in llm.calls[0][-1]["content"]
+    # The adaptive approach is told, and opens the judgment before it answers again.
+    llm = FakeLLM([{"route": "direct", "tool_calls": analysis}, final, {"tool_calls": opened[2:]}, {"final": {**final["final"], "evidence_ids": [known]}}])
+    result = run_case(case, "proposed", "dev", llm=llm)
+    assert result["evidence_ids"] == [known] and "was not opened" in llm.calls[2][-1]["content"]
+
+
+def test_a_forgotten_citation_check_is_asked_for_only_when_a_claim_is_under_check():
+    docs = (("rule-a", "legal_source", "The notice period is 12 days."), ("rule-b", "legal_source", "Rent is due in 9 days."),
+            ("draft", "document", "The notice period is 9 days, citing rule-b."))
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": d[0]}} for d in docs]}
+    final = {"outcome": "success", "facts": {"notice_days": 12}, "answer": "It is 12 days.", "evidence_ids": ["rule-a", "rule-b"]}
+    checked = {**final, "citations_checked": [{"source": "rule-b", "supports": False}]}
+    llm = FakeLLM([read, {"final": final}, {"final": checked}])
+    result = run_case(small_case("Check the draft note's claim about notice.", *docs), "proposed", "dev", llm=llm)
+    assert result["evidence_ids"] == ["rule-a"] and result["rejected_evidence_ids"] == ["rule-b"]
+    assert "rule-b is cited for the claim under check" in llm.calls[2][-1]["content"]
+    llm = FakeLLM([read, {"final": {**final, "evidence_ids": ["rule-a"]}}])
+    assert run_case(small_case("How long is the notice period?", *docs), "proposed", "dev", llm=llm)["outcome"] == "success"
 
 
 def small_case(goal, *docs, calls=8, **state):

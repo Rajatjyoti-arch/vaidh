@@ -1,6 +1,6 @@
 """Run measured cells one at a time and stop cleanly when the daily API quota ends.
 
-    .venv/bin/python scripts/run_measured.py STAGE [--phase final] [--dry-run]
+    .venv/bin/python scripts/run_measured.py STAGE... [--phase final] [--profile main] [--trials 1 2 3] [--dry-run]
 
 Finished cells are listed in results/progress.jsonl and skipped, so the same command resumes. A cell during which the
 provider refused calls for quota is marked "quota": its saved files are outages, not results, and must be rerun.
@@ -23,8 +23,11 @@ PROGRESS = config.RESULTS_DIR / "progress.jsonl"
 MATRIX = [("retrieve_verify", "plain"), ("iterative", "plain"), ("adversarial", "plain"), ("retrieve_verify", "metadata")]
 
 
-def cells(stage: str, phase: str) -> list[list[str]]:
-    common = ["--profile", "main", "--phase", phase]
+def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = (1,)) -> list[list[str]]:
+    """The commands of one stage. Trials are the outer loop, so that an interrupted stage has compared every approach equally often."""
+    if len(trials) > 1 and stage not in ("common", "blind", "parallelism", "evaluators", "optimise", "optimise2"):
+        return [cell for t in trials for cell in cells(stage, phase, profile, (t,))]
+    common = ["--profile", profile, "--phase", phase, *(["--trial", str(trials[0])] if tuple(trials) != (1,) else [])]
     if stage in ("investigate", "score"):
         command = "run" if stage == "investigate" else "score"
         return [[PY, "experiments/investigation.py", command, *common, "--case", q, "--approach", s, "--retrieval", p]
@@ -35,21 +38,32 @@ def cells(stage: str, phase: str) -> list[list[str]]:
         return [[PY, "experiments/workflow.py", *common, "--case", c, "--approach", a]
                 for c in ("story", "invented") for a in ("reactive", "proactive", "adaptive")]
     if stage == "optimise":
-        return [[PY, "experiments/prompts.py", "--optimise", "--profile", "main"]]
+        return [[PY, "experiments/prompts.py", "--optimise", "--profile", profile]]
     if stage == "prompts":
         return [[PY, "experiments/prompts.py", *common, "--approach", a] for a in ("static", "manual", "automatic")]
     if stage == "optimise2":
-        return [[PY, "experiments/prompts.py", "--optimise", "--round", "2", "--dev-common", "C11", "--profile", "main"]]
+        return [[PY, "experiments/prompts.py", "--optimise", "--round", "2", "--dev-size", "6", "--profile", profile]]
     if stage == "prompts2":
         return [[PY, "experiments/prompts.py", "--round", "2", *common, "--approach", a]
                 for a in ("static", "manual", "automatic")]
     if stage == "common":
         return [["scripts/run_common.sh", phase, part, who] for part in ("full", "repeat") for who in ("baseline", "agent")]
+    if stage == "blind":
+        return [["scripts/run_common.sh", phase, "blind", who] for who in ("baseline", "agent")]
     if stage == "orchestration":
-        return [[PY, "experiments/orchestration.py", *common, "--approach", a]
+        return [[PY, "experiments/orchestration.py", *common, "--case", c, "--approach", a]
+                for c in ("orch-simple", "orch-brief", "orch-independent", "orch-matter", "orch-unfamiliar")
                 for a in ("single", "sequential", "parallel", "proposed")]
+    if stage == "learn":
+        return [[PY, "experiments/experience.py", "learn", "--profile", profile, "--mentor", "alt"]]
+    if stage == "experience":
+        return [[PY, "experiments/experience.py", "test", *common, "--case", c] for c in ("EXP-1", "EXP-2", "EXP-3", "EXP-4")]
+    if stage == "retrieval":
+        return [[PY, "experiments/retrieval_check.py", "--phase", phase], [PY, "experiments/retrieval_check.py", "--practice"]]
+    if stage == "memory_model":  # the same memory strategy on another model
+        return [[PY, "experiments/memory.py", *common, "--case", c, "--approach", "structured", "--fresh"] for c in ("supplied-a", "quill")]
     if stage == "parallelism":
-        return [[PY, "experiments/parallelism.py", *common, "--trial", str(t)] for t in (1, 2, 3)]
+        return [[PY, "experiments/parallelism.py", "--profile", profile, "--phase", phase, "--trial", str(t)] for t in (1, 2, 3)]
     if stage == "evaluators":
         return [[PY, "experiments/evaluators.py", "--profile", "judge", "--phase", phase]]
     if stage in ("ablation", "budget"):
@@ -57,38 +71,44 @@ def cells(stage: str, phase: str) -> list[list[str]]:
     raise SystemExit(f"unknown stage {stage}")
 
 
-def quota_errors() -> int:
+def quota_errors(profile: str) -> int:
     log = config.STATE_DIR / "api_usage.jsonl"
     # A per-minute limit clears by itself; only a daily one ends the session.
-    return sum("HTTP 429" in line and "PerDay" in line for line in log.open()) if log.exists() else 0
+    return sum(f'"profile": "{profile}"' in line and "HTTP 429" in line and "PerDay" in line for line in log.open()) if log.exists() else 0
 
 
-def saved_runs() -> set[Path]:
-    return set((config.RESULTS_DIR / "raw").rglob("*.json"))
+def saved_runs(cell: list[str]) -> set[Path]:
+    """Raw files of this cell's experiment only: another runner may be saving at the same time."""
+    own = Path(cell[1]).stem.rstrip("s") if cell[0] == PY else "none"  # "prompts" also saves under prompt_optimisation
+    return {p for folder in (config.RESULTS_DIR / "raw").glob(f"{own}*") for p in folder.rglob("*.json")}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", nargs="+")
     parser.add_argument("--phase", default="final", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--profile", default="main", choices=list(config.PROFILES))
+    parser.add_argument("--trials", type=int, nargs="*", default=[1])
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     done = {tuple(r["cell"]) for line in (PROGRESS.open() if PROGRESS.exists() else [])
             if (r := json.loads(line))["status"] == "done"}
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     for stage in args.stage:
-        for cell in cells(stage, args.phase):
+        for cell in cells(stage, args.phase, args.profile, args.trials):
             name = [str(Path(p).name) if p == PY else p for p in cell]
+            if cell[0] != PY and args.profile != "main":
+                name.append(args.profile)  # these scripts take the model from the environment
             if tuple(name) in done:
                 continue
             print("==", " ".join(name), flush=True)
             if args.dry_run:
                 continue
             for attempt in range(3):
-                before, started, known = quota_errors(), time.time(), saved_runs()
-                run = subprocess.run(cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": "main"})
-                refused = quota_errors() - before
-                outages = results.mark_outages(sorted(saved_runs() - known))
+                before, started, known = quota_errors(args.profile), time.time(), saved_runs(cell)
+                run = subprocess.run(cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": args.profile})
+                refused = quota_errors(args.profile) - before
+                outages = results.mark_outages(sorted(saved_runs(cell) - known))
                 status = "quota" if refused else "outage" if outages else "done" if run.returncode == 0 else "failed"
                 if status != "outage":
                     break

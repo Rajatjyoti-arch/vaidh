@@ -30,6 +30,7 @@ class ModelProfile:
     key_env: str | None
     model: str
     rpm: int  # client-side pacing, shared between processes
+    thinking: str | None = None  # reasoning effort sent with each call; None leaves the provider's default
 
 
 _GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -43,8 +44,11 @@ PROFILES = {
         ModelProfile("flash31", _GEMINI, "GEMINI_API_KEY", "gemini-3.1-flash-lite", 14),
         # Development only.
         ModelProfile("dev", _HARBOR, "TokenHarbour_API_KEY", "deepseek-v4-flash:free", 30),
-        # Replacement for "main" if its daily quota proves too small.
-        ModelProfile("alt", _HARBOR, "TokenHarbour_API_KEY", "deepseek-v4.1-flash:free", 30),
+        # The app's model, and the second measured model: comparisons that need several trials (60 requests/minute, 7-day allowance).
+        # Without its hidden reasoning the same prompt took 9 seconds and 1,281 tokens instead of 57 seconds and 9,841, and passed the
+        # same practice exam.
+        ModelProfile("alt", _HARBOR, "TokenHarbour_API_KEY", "deepseek-v4.1-flash:free", 55,
+                     thinking="none"),
         # Independent judge: 100 requests/day, 8K tokens/minute.
         ModelProfile("judge", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "openai/gpt-oss-120b", 5),
         ModelProfile("local", os.environ.get("VAIDH_OLLAMA_URL", "http://localhost:11434") + "/v1", None,

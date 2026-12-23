@@ -95,7 +95,7 @@ class LLM:
 
     def settings(self) -> dict:
         return {"profile": self.profile.name, "model": self.model, "temperature": self.temperature,
-                "max_tokens": self.max_tokens, "cache": self.cache}
+                "max_tokens": self.max_tokens, "cache": self.cache, "thinking": self.profile.thinking or "provider default"}
 
     def complete(self, messages: list[dict], *, json_mode: bool = True, max_tokens: int | None = None,
                  may_retry: Callable[[], bool] = lambda: True) -> Reply:
@@ -104,6 +104,8 @@ class LLM:
                                 "max_tokens": max_tokens or self.max_tokens}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        if self.profile.thinking:
+            body["reasoning_effort"] = self.profile.thinking
         key = hashlib.sha256(json.dumps([self.profile.base_url, body], sort_keys=True).encode()).hexdigest()
         if self.cache and (hit := self._cache_get(key)):
             return hit
