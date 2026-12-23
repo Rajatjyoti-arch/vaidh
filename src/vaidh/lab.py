@@ -15,7 +15,9 @@ NAMES = {"single": "Single agent", "sequential": "Fixed plan, in order", "parall
          "adaptive": "Adaptive (ours)", "outcome_only": "Final answer only", "state_checks": "Saved-state checks",
          "llm_judge": "AI judge", "hybrid": "Checks, then AI judge (ours)", "static": "Original instructions",
          "manual": "Improved by hand", "automatic": "Improved automatically", "full": "With checking", "no_verification": "Without checking",
-         "normal": "Normal limits", "reduced": "Reduced limits", "one_worker": "One at a time", "four_workers": "Four at once"}
+         "new_colleague": "Three rules removed", "with_experience": "The same, with its own lessons", "full_handbook": "All rules, written by hand",
+         "cut_hits-plain": "First hits, cut short", "whole_hits-plain": "First hits in full", "read_on-plain": "Read further",
+         "read_on_roles-plain": "Read further, court reasoning first (ours)", "normal": "Normal limits", "reduced": "Reduced limits", "one_worker": "One at a time", "four_workers": "Four at once"}
 # experiment, title, question, main measure and its label, further measures. "/n" shows a mean per run.
 TABLES = [
     ("orchestration", "Organising the work", "Is one agent enough, or does a plan help?", "task_success", "Tasks done",
@@ -24,6 +26,10 @@ TABLES = [
      (("latency_seconds", "Seconds"), ("max_model_calls_in_flight", "AI calls at once"))),
     ("memory", "Remembering the case", "What should be kept between requests?", "answer_accuracy", "Questions answered",
      (("information_retention", "Key information kept"), ("context_tokens", "Tokens per case"))),
+    ("experience", "Learning from mistakes", "Can lessons from failed jobs replace rules written by hand?", "passed", "New requests done right",
+     (("checks_passed", "Checks passed"), ("lessons_recalled", "Lessons used"))),
+    ("retrieval_check", "Putting the right page on the table", "How much of the key evidence does the AI get to see?", "passages_shown", "Key passages shown",
+     (("judgments_found", "Judgments found"),)),
     ("investigation_quality", "Researching the law", "Does more investigation find more evidence?", "evidence_coverage", "Key evidence found",
      (("supported_claims", "Claims supported"), ("false_acceptance", "False claims accepted"))),
     ("workflow", "Acting before being asked", "When should the assistant step in?", "action_recall_in_window", "Needed actions found in time",
@@ -81,11 +87,15 @@ def _tables(stamp: tuple) -> list[dict]:
     outages = {r["raw_trace"] for r in rows if r["metric"] == "run_error"}
     for name, title, question, main, label, more in TABLES:
         mine = [r for r in rows if r["experiment"] == name and r["approach"] in NAMES]
-        good = [r for r in mine if r["raw_trace"] not in outages]
         approaches = {r["approach"] for r in mine}
-        # A repeat after a fix replaces the first measurement only when every approach was repeated.
-        phase = "post_fix" if approaches and approaches == {r["approach"] for r in good if r["phase"] == "post_fix"} else "final"
-        good = [r for r in good if r["phase"] == phase]
+        # A table shows one phase and one model, never a mix: the one that covers most approaches, then a repeat after a fix
+        # before the first measurement, then the one with most runs. For an evaluator the model is part of what is compared.
+        groups: dict[tuple, list[dict]] = {}
+        for r in mine:
+            if r["raw_trace"] not in outages:
+                groups.setdefault((r["phase"], "" if name == "evaluators" else r["model"]), []).append(r)
+        (phase, model), good = max(groups.items(), key=lambda g: (len({r["approach"] for r in g[1]}), g[0][0] == "post_fix",
+                                                                  len({r["raw_trace"] for r in g[1]}))) if groups else (("final", ""), [])
         lines = []
         for approach in [a for a in NAMES if a in approaches]:
             held = [r for r in good if r["approach"] == approach]
@@ -93,9 +103,12 @@ def _tables(stamp: tuple) -> list[dict]:
                 lines.append({"name": NAMES[approach], "main": first,
                               "more": [(_measure(held, m) or {"text": "not measured"})["text"] for m, _ in more]})
         if lines:
-            skipped = len({r["raw_trace"] for r in mine if r["phase"] == phase and r["raw_trace"] in outages})
+            skipped = len({r["raw_trace"] for r in mine if r["phase"] == phase and r["raw_trace"] in outages
+                           and (name == "evaluators" or r["model"] == model)})
+            trials = len({r["trial"] for r in good})
             out.append({"title": title, "question": question, "label": label, "more": [text for _, text in more], "rows": lines,
-                        "note": (f"{len({r['case_id'] for r in good})} cases." + (" Repeated after a fix." if phase == "post_fix" else "")
+                        "note": (f"{len({r['case_id'] for r in good})} cases" + (f", {trials} runs of each" if trials > 1 else "") + "."
+                                 + (f" Measured with {model.removesuffix(':free')}." if model else "") + (" Repeated after a fix." if phase == "post_fix" else "")
                                  + (f" {skipped} run{'s' if skipped > 1 else ''} left out because the AI service failed." if skipped else ""))})
     return out
 

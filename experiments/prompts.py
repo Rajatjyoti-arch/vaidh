@@ -3,7 +3,10 @@
 python experiments/prompts.py --optimise --profile main           # development cases only
 python experiments/prompts.py --profile main --phase final        # freezes, then runs the two stress cases
 
-`--round 2` repeats both steps on dev2.json and stress2.json, with its own folder, freeze and experiment names.
+In round 1 the starting instruction already passed every development case, so the optimiser had nothing to work on.
+`--round 2` repeats both steps on harder material: practice.json, twelve cases by a separate author, and stress2.json as
+the final cases, with its own folder, freeze and experiment names. The starting instruction is run once on every
+practice case; tuning then uses the ones it fails and some that it passes, which guard against a change for the worse.
 `--dev-common C11` adds public common cases to its development set.
 
 Only one instruction changes between conditions. The manual text is the static text plus MANUAL_ADDENDUM,
@@ -39,7 +42,7 @@ Before giving the final answer, check:
 
 # Per round: development file, final file, results folder and the two experiment names.
 ROUNDS = {1: ("dev", "stress", "prompts", "prompt_optimisation", "prompts"),
-          2: ("dev2", "stress2", "prompts/round2", "prompt_optimisation_round2", "prompts_round2")}
+          2: ("practice", "stress2", "prompts/round2", "prompt_optimisation_round2", "prompts_round2")}
 
 
 def folder(number: int = 1):
@@ -92,7 +95,17 @@ def check_freeze(number: int = 1) -> dict:
     return frozen
 
 
-def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1, dev_common=()) -> dict:
+def tuning_set(cases: list[dict], run, size: int) -> list[dict]:
+    """The cases the starting instruction fails, topped up with passing ones; at least two passing ones stay as a guard."""
+    start = {PROMPT_NAME: prompts.get(PROMPT_NAME)}
+    passed = {c["id"]: all(check_result(c, run(c, start))["checks"].values()) for c in cases}
+    failing, passing = [c for c in cases if not passed[c["id"]]], [c for c in cases if passed[c["id"]]]
+    failing = failing[:max(1, size - 2)]
+    chosen = {c["id"] for c in failing + passing[:size - len(failing)]}
+    return [c for c in cases if c["id"] in chosen]
+
+
+def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1, dev_common=(), size: int = 0) -> dict:
     if (folder(number) / "freeze.json").exists():
         raise SystemExit("prompts are frozen; further tuning would invalidate the final results")
 
@@ -107,8 +120,12 @@ def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1
             time.sleep(60)
         raise SystemExit("provider unavailable; rerun to resume from the finished cases")  # never score an outage
 
+    if size and len(cases) > size:
+        cases = tuning_set(cases, run, size)
+        print("tuning on", ", ".join(c["id"] for c in cases))
     history = optimiser.optimise(run, check_result, cases, PROMPT_NAME, prompts.get(PROMPT_NAME),
                                  llm or LLM(profile, max_tokens=1500), max_rounds=rounds)
+    history["dev_cases"] = [c["id"] for c in cases]
     if dev_common:
         history["dev_common"] = list(dev_common)
     folder(number).mkdir(parents=True, exist_ok=True)
@@ -151,10 +168,11 @@ def main(argv=None):
     parser.add_argument("--optimise", action="store_true")
     parser.add_argument("--rounds", type=int, default=1)
     parser.add_argument("--round", type=int, default=1, choices=list(ROUNDS))
+    parser.add_argument("--dev-size", type=int, default=0, help="tune on this many cases, the failed ones first; 0 for all")
     parser.add_argument("--dev-common", nargs="*", default=[], help="common case ids added to round 2 development")
     args = parser.parse_args(argv)
     if args.optimise:
-        optimise(args.profile, args.rounds, number=args.round, dev_common=args.dev_common)
+        optimise(args.profile, args.rounds, number=args.round, dev_common=args.dev_common, size=args.dev_size)
     else:
         compare(args.approach, args.case, args.profile, args.phase, args.trial, number=args.round)
 

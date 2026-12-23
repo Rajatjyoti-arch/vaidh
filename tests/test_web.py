@@ -324,9 +324,9 @@ def test_saved_research_is_for_the_team_and_highlights_exact_words(client):
 def test_results_are_summed_and_outages_left_out(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "RESULTS_DIR", tmp_path)
     assert lab.tables() == []
-    head = "experiment,approach,case_id,phase,metric,value,numerator,denominator,raw_trace\n"
-    rows = ["budget,normal,C1,final,passed,1,1,1,a", "budget,normal,C2,final,passed,0,0,1,b", "budget,reduced,C1,final,passed,0,0,1,c",
-            "budget,reduced,C2,final,passed,0,0,1,d", "budget,reduced,C2,final,run_error,1,,,d", "budget,normal,C1,dev,passed,1,1,1,e"]
+    head = "experiment,approach,case_id,phase,metric,value,numerator,denominator,raw_trace,model,trial\n"
+    rows = ["budget,normal,C1,final,passed,1,1,1,a,m,1", "budget,normal,C2,final,passed,0,0,1,b,m,1", "budget,reduced,C1,final,passed,0,0,1,c,m,1",
+            "budget,reduced,C2,final,passed,0,0,1,d,m,1", "budget,reduced,C2,final,run_error,1,,,d,m,1", "budget,normal,C1,dev,passed,1,1,1,e,m,1"]
     (tmp_path / "results.csv").write_text(head + "\n".join(rows) + "\n")
     [table] = lab.tables()
     assert [(r["name"], r["main"]["text"]) for r in table["rows"]] == [("Normal limits", "1 of 2"), ("Reduced limits", "0 of 1")]

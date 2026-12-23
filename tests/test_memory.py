@@ -244,3 +244,13 @@ def test_a_lesson_is_recalled_by_meaning_for_a_request_that_shares_no_words(stor
     monkeypatch.setattr(retrieval, "query_vector", lambda text: np.array(near.get(text, [0.9, 0.1])))
     assert [x["id"] for x in memory.recall_lessons(s, "Who acts for us at present?")] == [kept["id"]]
     assert memory.recall_lessons(s, "What is on the lunch menu?") == []
+
+
+def test_a_paper_named_with_a_plain_word_does_not_block_a_general_lesson(tmp_path):
+    store = Store(tmp_path / "w.db")
+    for name in ("new", "ord", "order-52"):
+        store.add_document(name, "Hearing moved.", org="O9", matter="M", kind="court_order")
+    lesson = {"trigger": [], "evidence": "an old record stayed", "why_kept": "general"}
+    keep = "When a new order changes a saved record, correct the record before reporting success."
+    assert memory.learn(session(store, [{**lesson, "lesson": keep}]), "run")["lesson"] == keep
+    assert memory.learn(session(store, [{**lesson, "lesson": "When order-52 arrives, reread it."}]), "run") is None

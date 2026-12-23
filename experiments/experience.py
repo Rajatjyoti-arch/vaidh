@@ -7,11 +7,11 @@ The agent is the single tool-using agent in three conditions that differ only in
     full_handbook     all the rules, as written by hand
 
 1. work   The new colleague does four public cases. A checker says which kind of thing went wrong, never the right value.
-2. learn  From each job the model writes at most one general lesson. Code refuses a lesson that carries names, dates, numbers or
-          text of the case, and one that repeats a kept lesson.
+2. learn  From each job a mentor model writes at most one general lesson. Reflection is rare, so it may use a stronger model than
+          the agent. Code refuses a lesson that carries names, dates, numbers or text of the case, and one that repeats a kept one.
 3. test   All three conditions get requests that were not among those jobs. EXP-4 is a control the lessons are not about.
 
-    python experiments/experience.py learn --profile main
+    python experiments/experience.py learn --profile main --mentor alt
     python experiments/experience.py test  --profile main --phase post_fix --trial 1
 """
 from __future__ import annotations
@@ -48,6 +48,11 @@ MEANING = {"outcome": "the outcome it reported does not match what was really es
            "rejected_evidence_ids": "a source that does not support the claim was not rejected"}
 
 
+# The four outcomes as the benchmark guide defines them for every agent.
+OUTCOMES = {"success": "the required result was achieved", "abstained": "there is not enough information or evidence",
+            "needs_approval": "a proposal was saved and waits for a person", "failed": "requirements were violated or the result is wrong"}
+
+
 def short_rules() -> str:
     lines = prompts.get(RULES).splitlines()
     kept = [line for line in lines if not line.startswith(REMOVED)]
@@ -64,7 +69,7 @@ def is_outage(result: dict) -> bool:
     return any(OUTAGE.search(str(e.get("reason") or e.get("error") or "")) for e in result["trace"] if e["type"] in ("stop", "run_error"))
 
 
-def learn(profile: str) -> list[dict]:
+def learn(profile: str, mentor: str) -> list[dict]:
     """Do the jobs, then keep at most one lesson from each. All attempts are recorded, refused ones too."""
     attempts, kept = [], Store(":memory:")
     for case in find_cases(list(JOBS)):
@@ -77,8 +82,8 @@ def learn(profile: str) -> list[dict]:
         for document in case["initial_state"]["documents"] + [e["document"] for e in case["events"] if "document" in e]:
             if not kept.document(document["id"]):  # the filter refuses a lesson that repeats words of the case
                 kept.add_document(document["id"], document["text"], org="DESK", matter="DESK", kind=document["kind"])
-        session = Session(kept, Actor("reviewer", "DESK", ("DESK",)), LLM(profile, max_tokens=2500), scope=f"learn-{case['id']}")
-        summary = {"goal": case["goal"], "ended": "failed" if wrong else "succeeded", "outcome_reported": result["outcome"],
+        session = Session(kept, Actor("reviewer", "DESK", ("DESK",)), LLM(mentor, max_tokens=4000), scope=f"learn-{case['id']}")
+        summary = {"outcomes_an_agent_can_report": OUTCOMES, "goal": case["goal"], "ended": "failed" if wrong else "succeeded", "outcome_reported": result["outcome"],
                    "answer": result["answer"], "steps": [f"{e['tool']}: {e['status']}" for e in result["trace"] if e["type"] == "tool_call"],
                    **({"why_the_run_failed": wrong} if wrong else {})}
         lesson = memory.learn(session, summary)
@@ -87,7 +92,7 @@ def learn(profile: str) -> list[dict]:
                          "usage": {"job": result["usage"], "lesson": session.usage()}})
         print(case["id"], summary["ended"], "|", lesson["lesson"] if lesson else f"no lesson: {refused}")
     kept_file(profile).parent.mkdir(parents=True, exist_ok=True)
-    kept_file(profile).write_text(json.dumps({"model": LLM(profile).model, "removed_rules": REMOVED, "attempts": attempts}, indent=1,
+    kept_file(profile).write_text(json.dumps({"agent": LLM(profile).model, "mentor": LLM(mentor).model, "removed_rules": REMOVED, "attempts": attempts}, indent=1,
                                              ensure_ascii=False, default=str) + "\n")
     return attempts
 
@@ -118,12 +123,13 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=("learn", "test"))
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE)
+    parser.add_argument("--mentor", choices=list(config.PROFILES), help="model that writes the lessons; the agent's own by default")
     parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--case", nargs="*")
     parser.add_argument("--approach", nargs="*", default=list(CONDITIONS), choices=CONDITIONS)
     args = parser.parse_args(argv)
-    learn(args.profile) if args.step == "learn" else test(args.profile, args.phase, args.trial, args.case, args.approach)
+    learn(args.profile, args.mentor or args.profile) if args.step == "learn" else test(args.profile, args.phase, args.trial, args.case, args.approach)
 
 
 if __name__ == "__main__":

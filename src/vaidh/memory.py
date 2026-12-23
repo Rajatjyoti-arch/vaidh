@@ -632,7 +632,9 @@ def _leak(session: Session, lesson_text: str, run_text: str) -> str:
         return "contains a date, number or amount"
     lowered = _norm(lesson_text)
     documents = session.store.documents()
-    if any(d["doc_id"].casefold() in lowered for d in documents):
+    # A plain word such as "new" can name a paper too, but as a word it identifies nothing.
+    ids = {d["doc_id"].casefold() for d in documents if re.search(r"[\d_-]", d["doc_id"])}
+    if any(re.search(rf"(?<![\w-]){re.escape(i)}(?![\w-])", lowered) for i in ids):
         return "contains a document id"
     case = unicodedata.normalize("NFKC", "\n".join([*(d["text"] for d in documents), run_text]))
     # Names are capitalised words that the case never writes in lower case, and that appear in mid-sentence
@@ -681,11 +683,15 @@ def learn(session: Session, run_summary: Any) -> dict | None:
     return {"id": rid, **lesson}
 
 
-SIMILAR = 0.45  # cosine similarity from which a lesson counts as related in meaning
+UNRELATED = 0.35  # cosine similarity below which a lesson has nothing to do with a request
 
 
-def recall_lessons(session: Session, request: str, limit: int = 2) -> list[dict]:
-    """The kept lessons closest to a request, by shared words or, for an unfamiliar request, by meaning."""
+def recall_lessons(session: Session, request: str, limit: int = 4) -> list[dict]:
+    """The kept lessons closest to a request, by meaning, or by shared words without the encoder.
+
+    A request rarely shows which lesson it will need: that a date is unconfirmed is seen only after reading. So the
+    closest few are given, each one sentence, and only clearly unrelated ones are left out.
+    """
     rows = session.workspace.records("experience")
     if not rows:
         return []
@@ -700,7 +706,7 @@ def recall_lessons(session: Session, request: str, limit: int = 2) -> list[dict]
         hits = len(wanted & _terms(text))
         vector = retrieval.query_vector(text) if asked is not None else None
         near = float(asked @ vector) if vector is not None else 0.0
-        if near >= SIMILAR or (vector is None and hits):
+        if near >= UNRELATED or (vector is None and hits):
             scored.append(((near, hits), {"id": row["id"], **body}))
     scored.sort(key=lambda pair: pair[0], reverse=True)
     found = [lesson for _, lesson in scored[:limit]]

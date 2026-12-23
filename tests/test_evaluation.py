@@ -293,7 +293,7 @@ def two_rounds(folders, monkeypatch):
     cases, pack = folders / "cases", folders / "pack"
     cases.mkdir()
     (pack / "common").mkdir(parents=True)
-    for name, case_id in (("dev", "A-1"), ("stress", "A-2"), ("dev2", "B-1"), ("stress2", "B-2")):
+    for name, case_id in (("dev", "A-1"), ("stress", "A-2"), ("practice", "B-1"), ("stress2", "B-2")):
         (cases / f"{name}.json").write_text(json.dumps([invented_case(case_id)]))
     (pack / "common" / "cases.json").write_text(json.dumps([invented_case("C11", checks=False)]))
     (pack / "common" / "expected.json").write_text(
@@ -327,7 +327,7 @@ def test_second_prompt_round_is_kept_apart_and_frozen(two_rounds):
     assert "note" not in history
     module.compare(["static"], None, "dev", "final", run_case=runner, number=2)
     frozen = json.loads((results / "prompts" / "round2" / "freeze.json").read_text())
-    assert {"dev2.json", "stress2.json"} <= set(frozen) and frozen["dev_common"] == ["C11"]
+    assert {"practice.json", "stress2.json"} <= set(frozen) and frozen["dev_common"] == ["C11"]
     assert not (results / "prompts" / "freeze.json").exists()
     assert not (results / "prompts" / "optimiser.json").exists()
     rows = list(csv.DictReader((results / "results.csv").open()))
@@ -336,8 +336,8 @@ def test_second_prompt_round_is_kept_apart_and_frozen(two_rounds):
     summary = experiment("summary").build()
     assert "## prompts_round2" in summary and "## prompt_optimisation_round2" in summary
 
-    (cases / "dev2.json").write_text(json.dumps([invented_case("B-3")]))
-    with pytest.raises(SystemExit, match="dev2.json"):
+    (cases / "practice.json").write_text(json.dumps([invented_case("B-3")]))
+    with pytest.raises(SystemExit, match="practice.json"):
         module.compare(["static"], None, "dev", "final", run_case=runner, number=2)
 
 
@@ -360,3 +360,15 @@ def test_final_cases_are_never_used_in_development(two_rounds, overlap, dev_comm
     with pytest.raises(SystemExit, match=overlap):
         module.optimise("dev", 1, llm=FakeLLM([]), run_case=passing_runner(seen), number=2, dev_common=dev_common)
     assert not seen
+
+
+def test_tuning_uses_the_failed_cases_and_keeps_passing_ones_as_a_guard():
+    from experiments import prompts as runner
+    cases = [{"id": f"T{n}", "checks": [{"path": "outcome", "equals": "success"}], "limits": {}} for n in range(8)]
+    failing = {"T2", "T5", "T6", "T7"}
+
+    def run(case, _):
+        return {"outcome": "failed" if case["id"] in failing else "success", "policy_violations": 0, "usage": {"model_calls": 1, "tool_calls": 0}, "trace": []}
+
+    assert [c["id"] for c in runner.tuning_set(cases, run, 5)] == ["T0", "T1", "T2", "T5", "T6"]
+    assert [c["id"] for c in runner.tuning_set(cases[:3], run, 2)] == ["T0", "T2"]
