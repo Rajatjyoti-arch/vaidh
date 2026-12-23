@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from datetime import date, datetime
 import json
 import os
+from pathlib import Path
 import re
 import time
 from typing import Any, Callable
 
-from . import citations, config, data, prompts, research, workflow
+from . import citations, config, data, orchestration, prompts, research, workflow
 from .llm import LLM
 from .policy import Actor, payload_hash
 from .runtime import Session, arm_fault
@@ -89,15 +91,51 @@ def open_workspace(reset: bool = False) -> StoryRunner:
     if not reset and database.exists():
         runner.store = Store(database)
         if runner.store.kv("ui:ready"):
+            if runner.store.kv("ui:cases") is None:
+                _add_samples(runner)
             return runner
         runner.store.close()
     runner._setup()
     runner.store.set_kv("ui:ready", True)
+    _add_samples(runner)
     return runner
 
 
-def actor_of(runner: StoryRunner, actor_id: str) -> Actor:
-    return Actor.from_story(runner.people[actor_id])
+def actor_of(runner: StoryRunner, actor_id: str, case: str | None = None) -> Actor:
+    """The person at work on one case. Whatever they do there, only that case is in reach."""
+    actor = Actor.from_story(runner.people[actor_id])
+    home = runner.people[actor_id]["matter"]
+    if not case or case == home:
+        return replace(actor, matters=(home,))
+    if case not in {c["id"] for c in cases_of(runner, actor_id)}:
+        raise KeyError(case)
+    role = re.sub(r"\s*\b(?:(?:leading|for)\s+)?matter \w+", "", actor.role)  # the title held on the supplied case
+    return replace(actor, matters=(case,), role=role)
+
+
+def cases_of(runner: StoryRunner, actor_id: str) -> list[dict]:
+    """The supplied case of this person, then the cases they opened or were given. Titles of others never appear."""
+    home = {"id": runner.people[actor_id]["matter"], "title": None, "sample": False}
+    return [home] + [c for c in runner.store.kv("ui:cases") if actor_id in c["members"]]
+
+
+def new_case(runner: StoryRunner, actor_id: str, title: str, *, sample: bool = False) -> dict:
+    with runner.store.transaction():  # two at once must not take the same number
+        held = runner.store.kv("ui:cases", [])
+        case = {"id": f"N{len(held) + 1}", "title": title, "members": [actor_id], "sample": sample}
+        runner.store.set_kv("ui:cases", held + [case])
+    return case
+
+
+def _add_samples(runner: StoryRunner) -> None:
+    """Two small invented cases for the lead, so that the shelf shows what it is for."""
+    lead = next(i for i, p in runner.people.items() if p["may_approve_story_sandbox_actions"])
+    runner.store.set_kv("ui:cases", [])
+    for sample in json.loads((Path(__file__).parent / "samples.json").read_text()):
+        case = new_case(runner, lead, sample["title"], sample=True)
+        for d in sample["documents"]:
+            runner.store.set_kv(f"ui:title:{d['id']}", d["title"])
+            runner.store.add_document(d["id"], d["text"], org=runner.people[lead]["org"], matter=case["id"], kind=d["kind"], read_wording=False)
 
 
 def internal(actor: Actor, matter: str) -> bool:
@@ -174,12 +212,20 @@ def source_view(store: Store, actor: Actor, ref: str) -> dict | None:
     return next((d for d in Workspace(store, actor).documents() if f"{d['doc_id']}:{d['version']}" == ref), None)
 
 
-def suggestions(runner: StoryRunner, actor_id: str) -> list[dict]:
-    return [r for r in runner.requests.values() if r["actor_id"] == actor_id and not r.get("approval_record")]
+def suggestions(runner: StoryRunner, actor: Actor) -> list[dict]:
+    if actor.matters[0] != runner.people[actor.actor_id]["matter"]:
+        return []
+    return [r for r in runner.requests.values() if r["actor_id"] == actor.actor_id and not r.get("approval_record")]
 
 
-def history(store: Store, actor_id: str) -> list[dict]:
-    return store.kv(f"ui:history:{actor_id}", [])
+def _shelf(runner: StoryRunner, actor: Actor) -> str:
+    home = runner.people[actor.actor_id]["matter"]
+    return f"ui:history:{actor.actor_id}" + ("" if actor.matters[0] == home else f":{actor.matters[0]}")
+
+
+def history(runner: StoryRunner, actor: Actor) -> list[dict]:
+    """What this person asked on this case."""
+    return runner.store.kv(_shelf(runner, actor), [])
 
 
 def _name_judgments(statements: list[dict]) -> None:
@@ -191,25 +237,55 @@ def _name_judgments(statements: list[dict]) -> None:
                 for i in tail.group(2).split(", ") if i in data.judgments()])
 
 
-def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell: Callable[[dict], None] = lambda _: None) -> dict:
+# An orchestrated answer is a preliminary brief: these tools read, and none of them writes.
+_READING = ["list_documents", "search_documents", "read_document", "read_memory", "list_tasks"]
+
+
+def _orchestrated(session: Session, goal: str, approach: str) -> workflow.Outcome:
+    session.allowed_tools = _READING
+    session.prompts["orchestration.rules"] = prompts.get("orchestration.rules") + STYLE.replace('"summary"', '"answer"')
+    out = orchestration.run_goal(session, goal, approach)
+    current = {d["doc_id"]: f"{d['doc_id']}:{d['version']}" for d in session.workspace.documents(current_only=True)}
+    body = out.answer + "".join(f"\n{line}" for line in (["", "Questions"] + [f"- {q}" for q in out.questions] if out.questions else []))
+    return replace(out, answer=body, evidence_ids=[current[i] for i in out.evidence_ids if i in current])
+
+
+def _timeline_of(store: Store, scope: str) -> list[dict]:
+    """The planned tasks as they really ran, in seconds from the first start."""
+    events = [r for r in store.trace() if r["data"].get("scope") == scope]
+    planned = {t["id"]: t for r in events if r["type"] == "plan" for t in r["data"].get("tasks", [])}
+    ran = [r["data"] for r in events if r["type"] == "task_finished" and r["data"]["task_id"] in {*planned, "synthesis"}] if planned else []
+    zero = min((e["started_at"] for e in ran), default=0)
+    def named(e: dict) -> dict:
+        if not str(e.get("agent")).startswith("worker"):
+            return {"name": "Write the answer"}
+        task = planned.get(e["task_id"], {})
+        read = task.get("args", {}).get("document_id") if task.get("tool") == "read_document" else None
+        return {"name": e["task_id"].replace("_", " ").replace("-", " ").capitalize(), "reads": read, "why": task.get("reason") or ""}
+    return [{**named(e), "start": round(e["started_at"] - zero, 2), "end": round(e["ended_at"] - zero, 2)}
+            for e in sorted(ran, key=lambda e: e["started_at"])]
+
+
+def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approach: str = "", tell: Callable[[dict], None] = lambda _: None) -> dict:
     """Run one request. A string is free text; a dict is a sample request from the fixture.
 
-    `tell` receives the answer as soon as it is written, before its quotes are matched.
+    With an approach the orchestration of Task 1 plans and reads, and saves nothing. Without one the assistant answers and
+    keeps the work list up to date. `tell` receives the answer as soon as it is written, before its quotes are matched.
     """
-    store = runner.store
+    store, actor_id = runner.store, actor.actor_id
     request = dict(request) if isinstance(request, dict) else {"text": request, "actor_id": actor_id}
     request.pop("delivery_id", None)
     scope = _new_scope(store, actor_id, request.get("request_id") or "free")
     request.setdefault("request_id", scope.replace(":", "-"))
     if _SMALL_TALK.fullmatch(request["text"].strip()):
-        return _keep(store, actor_id, _entry(request["text"], _HELLO))
-    state = _case_state(store, actor_of(runner, actor_id), llm)
-    if same := next((e for e in reversed(history(store, actor_id)) if e.get("state") == state and e["question"] == request["text"]), None):
-        return _keep(store, actor_id, {**same, "again": True, "usage": None})  # nothing has changed, so neither has the answer
-    session = _session(runner, actor_of(runner, actor_id), llm, scope)
+        return _keep(runner, actor, _entry(request["text"], _HELLO))
+    state = _case_state(store, actor, llm)
+    if same := next((e for e in reversed(history(runner, actor)) if e.get("state") == state and e["question"] == request["text"] and e.get("approach", "") == approach), None):
+        return _keep(runner, actor, {**same, "again": True, "usage": None})  # nothing has changed, so neither has the answer
+    session = _session(runner, actor, llm, scope)
     start, began, decided = _last_seq(store), time.time(), _decisions(store)
     try:
-        outcome = workflow.handle_request(session, request)
+        outcome = _orchestrated(session, request["text"], approach) if approach else workflow.handle_request(session, request)
         readable = {f"{d['doc_id']}:{d['version']}": d["text"] for d in session.workspace.documents()}
         statements = citations.split(outcome.answer, set(readable))
         if outcome.outcome != "failed":
@@ -219,14 +295,14 @@ def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell:
         _name_judgments(statements)
     finally:
         _remember_scope(store, actor_id, scope, start)
-    entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope,
+    entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope, "approach": approach, "plan": _timeline_of(store, scope),
              "statements": statements, "sources": outcome.evidence_ids, "usage": session.usage(), "seconds": round(time.time() - began, 1),
              "errors": model_errors(store, scope), "reused_tokens": sum(
                  r["data"].get("reused_tokens", 0) for r in store.trace() if r["type"] == "model_call" and r["data"].get("scope") == scope)}
     # Someone may approve or save while the answer is written. Such an answer is not kept for reuse.
     if outcome.outcome != "failed" and not entry["errors"] and decided == _decisions(store):
-        entry["state"] = _case_state(store, actor_of(runner, actor_id), llm)
-    return _keep(store, actor_id, entry)
+        entry["state"] = _case_state(store, actor, llm)
+    return _keep(runner, actor, entry)
 
 
 def _entry(question: str, answer: str) -> dict:
@@ -234,8 +310,8 @@ def _entry(question: str, answer: str) -> dict:
             "usage": None, "errors": [], "seconds": 0}
 
 
-def _keep(store: Store, actor_id: str, entry: dict) -> dict:
-    store.set_kv(f"ui:history:{actor_id}", history(store, actor_id) + [entry])
+def _keep(runner: StoryRunner, actor: Actor, entry: dict) -> dict:
+    runner.store.set_kv(_shelf(runner, actor), history(runner, actor) + [entry])
     return entry
 
 
@@ -460,7 +536,7 @@ def research_entry(runner: StoryRunner, actor_id: str, question: dict, strategy:
     result = run_research(runner, actor_id, question["question"], strategy, "plain", llm, question)
     entry = {**as_entry(result["investigation"], runner.store, actor_of(runner, actor_id)), "usage": result["usage"], "errors": result["errors"],
              "seconds": round(time.time() - began, 1), "scope": scopes(runner.store, actor_id)[-1]["scope"]}
-    return _keep(runner.store, actor_id, entry)
+    return _keep(runner, actor_of(runner, actor_id), entry)
 
 
 def as_entry(out: dict, store: Store, actor: Actor) -> dict:

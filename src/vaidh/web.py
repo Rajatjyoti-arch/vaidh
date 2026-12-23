@@ -28,7 +28,7 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, data, lab, research, ui, workflow
+from . import config, data, lab, orchestration, research, ui, workflow
 from .policy import Actor
 from .store import Store, Workspace
 
@@ -46,7 +46,9 @@ _working = threading.Lock()  # one job at a time: the workspace has one clock an
 
 # -- the case --------------------------------------------------------------------------------------------
 @contextmanager
-def opened(person: str | None) -> Iterator[tuple[Any, Actor]]:
+def opened(who: tuple[str, str]) -> Iterator[tuple[Any, Actor]]:
+    """The workspace and one person at one case. An unknown case and someone else's case look the same."""
+    person, at = who
     with _opening:
         runner = ui.open_workspace()
     try:
@@ -54,7 +56,11 @@ def opened(person: str | None) -> Iterator[tuple[Any, Actor]]:
             person = next(i for i, p in runner.people.items() if p["may_approve_story_sandbox_actions"])
         if person not in runner.people:
             raise HTTPException(404, "Choose a person first.")
-        yield runner, ui.actor_of(runner, person)
+        try:
+            actor = ui.actor_of(runner, person, at)
+        except KeyError:
+            raise HTTPException(404, "This case is not available to you.") from None
+        yield runner, actor
     finally:
         runner.store.close()
 
@@ -146,6 +152,24 @@ def _best_saved(runner: Any, actor: Actor, question: str) -> str | None:
     return max(names, key=lambda n: (n.startswith("adversarial"), "post_fix" in n, n), default=None)
 
 
+def shelf(runner: Any, actor: Actor) -> list[dict]:
+    """One card per case of this person, each read as someone at work on that case alone."""
+    out = []
+    for c in ui.cases_of(runner, actor.actor_id):
+        there = ui.actor_of(runner, actor.actor_id, c["id"])
+        papers = [d for d in Workspace(runner.store, there).documents() if d["status"] == "current"]
+        hearing = next((h["datetime"] for h in ui.agenda(runner.store, there)["hearings"] if h["datetime"]), None)
+        out.append({"id": c["id"], "title": c["title"] or _heading(papers) or f"Matter {c['id']}", "sample": c["sample"], "papers": len(papers),
+                    "waiting": len(ui.actions(runner.store, there, "pending")), "hearing": _day(hearing) if hearing else "",
+                    "questions": len(ui.history(runner, there))})
+    return out
+
+
+def _heading(docs: list[dict]) -> str | None:
+    """The name of the case as a paper this person may read gives it."""
+    return next((m.group(1) for d in docs if (m := re.search(r"^Matter: (.{5,80}?)(?:\.|$)", d["text"], re.M))), None)
+
+
 def case(runner: Any, actor: Actor) -> dict:
     """Everything the page shows, for this person only."""
     store, people = runner.store, runner.people
@@ -153,7 +177,9 @@ def case(runner: Any, actor: Actor) -> dict:
     names = _names(cards)
     texts = {f"{d['doc_id']}:{d['version']}": d["text"] for d in Workspace(store, actor).documents()}
     view = ui.agenda(store, actor)
-    heading = next((m.group(1) for t in texts.values() if (m := re.search(r"^Matter: (.{5,80}?)(?:\.|$)", t, re.M))), None)
+    cases = shelf(runner, actor)
+    here = actor.matters[0]
+    home = here == people[actor.actor_id]["matter"]
     changed = []
     for card in cards:
         if card["replaced_by"]:
@@ -168,16 +194,16 @@ def case(runner: Any, actor: Actor) -> dict:
              "due": _day(p["due"]) if p["due"] else "", "why": _plain(p["reason"], names), "sources": p["sources"],
              "question": p["status"] == "needs_clarification"}
             for p in view["proposals"] if p["kind"] != "reminder" and p["title"] not in asked]
-    member = ui.internal(actor, people[actor.actor_id]["matter"])
+    member = ui.internal(actor, here)
     first = [{"id": r["request_id"], "full": r["text"],
               "text": next(s for s in re.split(r"(?<=[.?])\s", re.sub(r"^(?:I'm|I am|This is)\b[^.?]*[.?]\s+", "", r["text"])))}
-             for r in ui.suggestions(runner, actor.actor_id)][:1]
+             for r in ui.suggestions(runner, actor)][:1]
     return {
         "person": {"id": actor.actor_id, "name": actor.name, "member": member,
                    "sees": list(actor.visibility), "approves": actor.can_approve},
         "people": [{"id": p["actor_id"], "name": p["name"], "role": p["role"]} for p in people.values()],
-        "title": heading or f"Matter {people[actor.actor_id]['matter']}",
-        "sources": cards, "history": ui.history(store, actor.actor_id),
+        "case": here, "cases": cases, "title": next(c["title"] for c in cases if c["id"] == here),
+        "sources": cards, "history": ui.history(runner, actor),
         "asks": first, "research": [{"id": q["question_id"], "text": q["question"], "short": re.split(r"(?<=[.?])\s", q["question"], maxsplit=1)[0], "saved": _best_saved(runner, actor, q["question_id"])}
                                     for q in ui.research_questions(actor)],
         "hearing": next(({"when": ui.format_datetime(h["datetime"]), "where": h["location"], "sources": h["sources"]}
@@ -185,7 +211,7 @@ def case(runner: Any, actor: Actor) -> dict:
         "actions": waiting,
         "saved": [_action(store, actor, a, people, names) for a in ui.actions(store, actor, "committed") if a["action_id"] in saved],
         "todo": todo, "changed": changed[::-1],
-        "updates": {"done": ui.delivered(store), "total": len(ui.updates(runner))},
+        "updates": {"done": ui.delivered(store), "total": len(ui.updates(runner))} if home else None,
         "profiles": [(name, p.model) for name, p in config.PROFILES.items()
                      if name not in ("judge", "local") and os.environ.get(p.key_env or "")], "profile": PROFILE,
     }
@@ -203,8 +229,9 @@ def source(store: Store, actor: Actor, ref: str) -> dict:
 
 
 # -- live steps, read from the trace the agent writes anyway -------------------------------------------------
-_THINKING = {"extract": "Noted the facts in it", "answer": "Drafted an answer", "review": "Worked out what this changes", "gate": "Decided whether it matters",
-             "plan": "Planned the research", "round": "Read court judgments", "verify": "Checked each finding against the judgment",
+_THINKING = {"extract": "Noted the facts in it", "answer": "Drafted an answer", "route": "Decided how to work", "synthesis": "Put the findings together",
+             "repair": "Corrected the draft", "review": "Worked out what this changes", "gate": "Decided whether it matters",
+             "plan": "Made a plan", "round": "Read court judgments", "verify": "Checked each finding against the judgment",
              "claims": "Tested the claims against the judgments", "position": "Built the case for it", "challenge": "Argued the opposite",
              "reconcile": "Weighed both sides", "reopen": "Looked again at open points", "cite": "Looked for the exact words"}
 
@@ -221,9 +248,18 @@ def _step(row: dict, names: dict[str, str], seen: dict) -> dict | None:
     if kind == "model_call":
         if event.get("status") != "ok":
             return {"id": f"m{row['seq']}", "text": "The model did not answer this step", "tone": "bad"}
+        if event.get("purpose") == "analyse":
+            seen["parts"] = seen.get("parts", 0) + 1
+            return {"id": "parts", "text": f"Studied {seen['parts']} part{'s' if seen['parts'] > 1 else ''}"}
         return {"id": f"m{row['seq']}", "text": _THINKING.get(event.get("purpose"), "Thought about it")}
     if kind == "replan":
         return {"id": f"m{row['seq']}", "text": "Changed course", "detail": str(event.get("reason") or "")}
+    if kind == "plan" and event.get("tasks"):
+        tasks = event["tasks"]
+        return {"id": f"m{row['seq']}", "text": f"Planned {len(tasks)} task{'s' if len(tasks) > 1 else ''}",
+                "detail": "; ".join(str(t.get("reason") or t["id"].replace("_", " ")).rstrip(".") for t in tasks)[:400]}
+    if kind == "verification":
+        return {"id": "facts", "text": "Checked the facts in the draft" if event.get("passed") else "Found a fact without support, so correcting it"}
     if kind == "plan" and event.get("change"):
         return {"id": f"m{row['seq']}", "text": f"Reviewing {names.get(event['change'], 'a new document')}"}
     if kind == "defer" and event.get("change"):
@@ -239,7 +275,7 @@ def _step(row: dict, names: dict[str, str], seen: dict) -> dict | None:
     return None
 
 
-def stream(person: str, job: Callable[[Any, Actor, Callable[[dict], None]], dict], *, quiet: bool = False) -> StreamingResponse:
+def stream(person: tuple[str, str], job: Callable[[Any, Actor, Callable[[dict], None]], dict], *, quiet: bool = False) -> StreamingResponse:
     """Run the job in a thread and send one JSON line per step, then the result."""
     if not _working.acquire(blocking=False):
         raise HTTPException(409, "The assistant is still working on something. Try again in a moment.")
@@ -331,7 +367,7 @@ def parts(text: str) -> list[str]:
 
 def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibility: str, replaces: str, profile: str,
         strategy: str) -> dict:
-    store, matter = runner.store, runner.people[actor.actor_id]["matter"]
+    store, matter = runner.store, actor.matters[0]
     member = ui.internal(actor, matter)
     if not replaces and visibility not in actor.visibility:
         raise HTTPException(400, "Choose who may see this document.")
@@ -370,8 +406,8 @@ def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibili
 
 
 # -- requests ------------------------------------------------------------------------------------------------
-def _person(request: Request) -> str:
-    return request.query_params.get("as", "")
+def _person(request: Request) -> tuple[str, str]:
+    return request.query_params.get("as", ""), request.query_params.get("case", "")
 
 
 async def _body(request: Request) -> dict:
@@ -423,11 +459,13 @@ async def post_ask(request: Request) -> StreamingResponse:
     text, wanted = str(body.get("text") or "").strip()[:4000], body.get("request")
     profile = _choice(body.get("profile"), config.PROFILES, PROFILE)
 
+    approach = _choice(body.get("approach"), orchestration.APPROACHES, "")
+
     def job(runner: Any, actor: Actor, tell: Callable[[dict], None]) -> dict:
-        known = next((r for r in ui.suggestions(runner, actor.actor_id) if r["request_id"] == wanted), None)
+        known = next((r for r in ui.suggestions(runner, actor) if r["request_id"] == wanted), None)
         if not known and not text:
             raise HTTPException(400, "Write a question first.")
-        return ui.ask(runner, actor.actor_id, known or text, ui.make_llm(profile), tell)
+        return ui.ask(runner, actor, known or text, ui.make_llm(profile), approach, tell)
     return await run_in_threadpool(stream, _person(request), job)
 
 
@@ -459,7 +497,7 @@ async def post_upload(request: Request) -> StreamingResponse:
 
     def member() -> bool:
         with opened(person) as (runner, actor):
-            return ui.internal(actor, runner.people[person]["matter"])
+            return ui.internal(actor, actor.matters[0])
     # A client may add a file but does not watch the team's reaction to it.
     quiet = not await run_in_threadpool(member)
     return await run_in_threadpool(lambda: stream(person, lambda runner, actor, tell: add(
@@ -474,6 +512,8 @@ async def post_update(request: Request) -> StreamingResponse:
     def job(runner: Any, actor: Actor, tell: Callable[[dict], None]) -> dict:
         if not actor.can_approve:
             raise HTTPException(403, "The story moves on from the lead lawyer's desk.")
+        if actor.matters[0] != runner.people[actor.actor_id]["matter"]:
+            raise HTTPException(400, "Only the supplied case has a story.")
         out = ui.deliver_next(runner, strategy, ui.make_llm(profile))
         if out is None:
             raise HTTPException(400, "The whole story has been delivered.")
@@ -503,6 +543,19 @@ async def post_action(request: Request) -> JSONResponse:
             receipts = sum(r["action_id"] == action_id for r in ui.ledger(runner.store, actor))
             return {"state": state if state in ("lost", "committed", "already_committed") else "refused", "said": said,
                     "receipts": receipts}
+    return JSONResponse(await run_in_threadpool(run))
+
+
+async def post_case(request: Request) -> JSONResponse:
+    title = " ".join(str((await _body(request)).get("title") or "").split())[:80]
+
+    def run() -> dict:
+        with opened(_person(request)) as (runner, actor):
+            if "team_internal" not in actor.visibility:
+                raise HTTPException(403, "Only the legal team can open a case.")
+            if len(title) < 3:
+                raise HTTPException(400, "Give the case a name.")
+            return ui.new_case(runner, actor.actor_id, title)
     return JSONResponse(await run_in_threadpool(run))
 
 
@@ -557,6 +610,6 @@ app = Starlette(
             Route("/api/trace", get_trace), Route("/api/lab", get_lab), Route("/api/saved", get_saved), Route("/api/ask", post_ask, methods=["POST"]),
             Route("/api/research", post_research, methods=["POST"]), Route("/api/upload", post_upload, methods=["POST"]),
             Route("/api/update", post_update, methods=["POST"]), Route("/api/action", post_action, methods=["POST"]),
-            Route("/api/reset", post_reset, methods=["POST"]), Mount("/", StaticFiles(directory=WEB))],
+            Route("/api/reset", post_reset, methods=["POST"]), Route("/api/cases", post_case, methods=["POST"]), Mount("/", StaticFiles(directory=WEB))],
     middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]), Middleware(Guard)],
     exception_handlers={HTTPException: _error, 500: _error})

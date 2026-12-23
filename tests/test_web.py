@@ -241,7 +241,7 @@ def test_words_in_a_file_never_replace_another_paper(client):
 
 def test_the_lock_is_freed_when_nobody_reads_the_reply(client):
     done = threading.Event()
-    web.stream("nisha", lambda runner, actor, tell: done.set() or {})  # the reply is dropped, as after a lost connection
+    web.stream(("nisha", ""), lambda runner, actor, tell: done.set() or {})  # the reply is dropped, as after a lost connection
     assert done.wait(5)
     for _ in range(100):
         if not web._working.locked():
@@ -402,3 +402,61 @@ def test_a_very_long_pdf_is_refused_not_cut(monkeypatch):
 def test_an_unreviewed_upload_says_so_to_the_team_only(client, monkeypatch):
     monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([]))
     assert upload(client)[1][-1]["done"]["errors"] and not upload(client, "meera")[1][-1]["done"]["errors"]
+
+
+# -- cases as separate notebooks ---------------------------------------------------------------------------------------------
+def at(client, case_id, person="nisha"):
+    return client.get("/api/case", params={"as": person, "case": case_id})
+
+
+def test_each_person_sees_only_their_own_shelf(client):
+    mine = case(client)["cases"]
+    assert len(mine) == 3 and [c["sample"] for c in mine] == [False, True, True]
+    for person in ("arjun", "meera", "farah"):
+        assert len(case(client, person)["cases"]) == 1
+        assert at(client, mine[1]["id"], person).status_code == 404 == at(client, "N99", person).status_code
+        assert at(client, mine[1]["id"], person).json() == at(client, "N99", person).json()
+    assert at(client, "B").status_code == 404  # the lead of one supplied case has no way into the other
+
+
+def test_nothing_passes_between_two_cases_of_the_same_person(client, monkeypatch):
+    tell_story(3).store.close()
+    other = case(client)["cases"][1]["id"]
+    seen = []
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda messages: seen.append(json.dumps(messages)) or QUIET))
+    there = at(client, other).json()
+    assert "matter-a" not in json.dumps({k: v for k, v in there.items() if k != "cases"}) and not there["research"] and there["updates"] is None
+    assert client.get("/api/source", params={"as": "nisha", "case": other, "ref": "matter-a-petition:v1"}).status_code == 404
+    for approach in ("", "parallel"):
+        client.post("/api/ask", params={"as": "nisha", "case": other}, headers=SAFE, json={"text": f"What is owed? {approach}", "approach": approach})
+    assert seen and not any(word in "".join(seen) for word in ("Aster", "Horizon", "matter-a", "matter A", "A-COUNSEL"))
+    assert len(at(client, other).json()["history"]) == 2 and case(client)["history"] == []
+
+
+def test_opening_a_case(client):
+    make = lambda person, title: client.post("/api/cases", params={"as": person}, headers=SAFE, json={"title": title})
+    made = make("nisha", "  Sharma   v Lotus ").json()
+    assert made["title"] == "Sharma v Lotus" and make("meera", "Mine now").status_code == 403 and make("nisha", " ").status_code == 400
+    reply = client.post("/api/upload", params={"as": "nisha", "case": made["id"]}, headers=SAFE, files={"file": ("flat.txt", b"The flat was sold on 4 May 2026.")},
+                        data={"visibility": "matter_shared"})
+    assert "done" in reply.text
+    assert [s["title"] for s in at(client, made["id"]).json()["sources"]] == ["flat"]
+    assert not any(s["title"] == "flat" for s in case(client)["sources"])
+
+
+def test_orchestration_runs_in_the_app_reads_only_and_shows_its_timing(client, monkeypatch):
+    other = case(client)["cases"][1]["id"]
+    plan = {"tasks": [{"id": n, "tool": "read_document", "args": {"document_id": d}, "depends_on": [], "reason": f"Read {n}.", "analyse": None}
+                      for n, d in (("lease", "sample-lease-extract"), ("letter", "sample-landlord-letter"))]}
+    final = {"final": {"outcome": "success", "answer": "The deposit was INR 240,000.", "facts": {}, "evidence_ids": ["sample-lease-extract"],
+                       "rejected_evidence_ids": [], "questions": []}}
+    cites = {"cites": [{"statement": 1, "source": "sample-lease-extract:v1", "quote": "security deposit of INR 240,000"}]}
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([plan, final, cites]))
+    lines = [json.loads(x) for x in client.post("/api/ask", params={"as": "nisha", "case": other}, headers=SAFE,
+                                               json={"text": "How much was the deposit?", "approach": "parallel"}).text.splitlines()]
+    done = lines[-1]["done"]
+    assert {p.get("reads") for p in done["plan"][:2]} == {"sample-lease-extract", "sample-landlord-letter"} and done["plan"][2]["name"] == "Write the answer"
+    assert done["plan"][2]["start"] >= max(p["end"] for p in done["plan"][:2])
+    assert done["statements"][0]["cites"][0]["start"] is not None
+    assert any("Planned 2 tasks" in x.get("step", {}).get("text", "") for x in lines)
+    assert not at(client, other).json()["actions"] and not at(client, other).json()["todo"]

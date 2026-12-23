@@ -27,13 +27,15 @@
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="18" cy="12" r=".6"/></symbol>
   <symbol id="i-case" viewBox="0 0 24 24"><path d="M4 7.500h6l2 2h8v9.500H4z"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M6 6h12v9H6zM3.500 18.500h17"/></symbol>
+  <symbol id="i-steps" viewBox="0 0 24 24"><path d="M5 7h8M8 12h8M11 17h8"/></symbol>
   <symbol id="i-dot" viewBox="0 0 24 24"><rect x="10.500" y="10.500" width="3" height="3" fill="currentColor" stroke="none"/></symbol>
 </svg>
 <aside id="side" aria-label="Navigation">
   <div class="brand"><span>Vaidh</span><button class="icon" id="find" aria-label="Find or do" title="Find or do (Ctrl K)"><svg><use href="#i-search"/></svg></button></div>
   <nav aria-label="Main">
+    <a class="nav" id="shelf" href="#/cases"><svg><use href="#i-case"/></svg>Cases</a>
     <button class="nav" id="new"><svg><use href="#i-plus"/></svg>New question</button>
-    <a class="nav" id="case" href="#/"><svg><use href="#i-case"/></svg>Case</a>
     <a class="nav" id="lab" href="#/tested"><svg><use href="#i-chart"/></svg>Results</a>
     <button class="nav" id="more" aria-haspopup="menu"><svg><use href="#i-dots"/></svg>Demo controls</button>
   </nav>
@@ -52,12 +54,20 @@
       <form id="ask" autocomplete="off">
         <div class="write">
           <textarea id="question" rows="1" aria-label="Ask about this case, or give it a job" placeholder="Ask about this case, or give it a job"></textarea>
-          <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
+          <div class="tools">
+            <button type="button" class="chip" id="attach" aria-label="Add a document" title="Add a document"><svg><use href="#i-plus"/></svg></button>
+            <button type="button" class="chip" id="where" title="Where the work happens"></button>
+            <button type="button" class="chip" id="which" title="Case"></button>
+            <button type="button" class="chip" id="how" title="Way of working"></button>
+            <button type="button" class="chip" id="model" title="AI model"></button>
+            <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
+          </div>
         </div>
       </form>
     </section>
     <section id="work" class="scroll" aria-label="Needs you"></section>
   </main>
+  <main id="cases" class="scroll" hidden></main>
   <main id="tested" class="scroll" hidden></main>
 </div>
 <svg id="thread" aria-hidden="true"><path/><circle r="2.5"/><circle r="2.5"/></svg>

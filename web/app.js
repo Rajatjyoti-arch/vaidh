@@ -18,8 +18,8 @@ const save = (key, value) => { try { localStorage.setItem(`vaidh:${key}`, value)
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // -- state and cache ----------------------------------------------------------------------------------
-let person = keep("person", ""), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
-const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), lose: false };
+let person = keep("person", ""), at = keep("case", ""), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
+const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), approach: keep("approach", ""), lose: false };
 // A document version never changes, so its text is fetched once per person and kept in memory only.
 const texts = new Map();
 let tests = null;
@@ -27,7 +27,7 @@ let tests = null;
 async function call(path, init = {}) {
   let reply;
   try {
-    reply = await fetch(`${path}${path.includes("?") ? "&" : "?"}as=${encodeURIComponent(person)}`,
+    reply = await fetch(`${path}${path.includes("?") ? "&" : "?"}as=${encodeURIComponent(person)}&case=${encodeURIComponent(at)}`,
       { ...init, headers: { "X-VAIDH": "1", ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}) } });
   } catch { throw new Error("The app is not running. Start it again, then reload this page."); }
   if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || "Something went wrong. Try again.");
@@ -36,7 +36,7 @@ async function call(path, init = {}) {
 const post = (path, body) => call(path, { method: "POST", body: JSON.stringify({ profile: options.profile || undefined, strategy: options.strategy, ...body }) });
 
 function text(ref) {
-  const key = `${person} ${ref}`;
+  const key = `${person} ${at} ${ref}`;
   if (!texts.has(key)) {
     const wait = call(`/api/source?ref=${encodeURIComponent(ref)}`).then(r => r.json());
     wait.catch(() => texts.delete(key));
@@ -45,41 +45,42 @@ function text(ref) {
   return texts.get(key);
 }
 
+const here = () => `${person} ${at}`;
 async function load() {
-  const who = person;
+  const who = here();
   try {
     const next = await (await call("/api/case")).json();
-    if (who !== person) return;
-    const known = state && state.person.id === who ? new Set(state.sources.map(s => s.ref)) : null;
+    if (who !== here()) return;
+    const known = state && state.person.id === person ? new Set(state.sources.map(s => s.ref)) : null;
     fresh = new Set(known ? next.sources.filter(s => !known.has(s.ref)).map(s => s.ref) : []);
-    state = next; person = state.person.id;
+    state = next; person = state.person.id; at = state.case;
     if (!state.profiles.some(([id]) => id === options.profile)) options.profile = "";
     draw();
   } catch (error) {
-    if (who && !state) { person = ""; return load(); }
+    if (at && !state) { at = ""; return load(); }
+    if (person && !state) { person = ""; return load(); }
     toast(error.message);
   }
 }
 
 // -- address, breadcrumbs --------------------------------------------------------------------------------
-// #/ is the case, #/source/<ref> a document, #/tested the results. The browser's back button works everywhere.
+// #/cases is the shelf, #/ the open case, #/source/<ref> a document, #/tested the results. The browser's back button works everywhere.
 const go = hash => { if (location.hash === hash) route(); else location.hash = hash; };
 const sourceLink = ref => `#/source/${encodeURIComponent(ref)}`;
 function route() {
   const [, place, ref] = location.hash.split("/");
-  $("tested").hidden = place !== "tested";
-  $("desk").hidden = $("add").hidden = place === "tested";
-  for (const [id, on] of [["lab", place === "tested"], ["case", place !== "tested"]]) $(id).toggleAttribute("data-on", on);
-  if (place === "tested") { closeSource(); drawTests(); } else if (place === "source" && ref) showSource(decodeURIComponent(ref)); else closeSource();
+  $("tested").hidden = place !== "tested"; $("cases").hidden = place !== "cases";
+  $("desk").hidden = $("add").hidden = place === "tested" || place === "cases";
+  for (const [id, on] of [["lab", place === "tested"], ["shelf", place === "cases"]]) $(id).toggleAttribute("data-on", on);
+  document.querySelectorAll("#sources [data-case]").forEach(e => e.toggleAttribute("data-on", e.dataset.case === at && place !== "tested" && place !== "cases"));
+  if (place === "tested") { closeSource(); drawTests(); } else if (place === "cases") { closeSource(); drawCases(); } else if (place === "source" && ref) showSource(decodeURIComponent(ref)); else closeSource();
   crumbs();
 }
 function crumbs() {
   if (!state) return;
-  const place = location.hash.split("/")[1], here = open && (open.title + (open.version ? `, version ${open.version}` : ""));
-  const trail = [state.title];
-  if (place === "tested") trail.push("How it was tested");
-  if (place === "source" && here) trail.push(here);
-  $("crumbs").replaceChildren(...trail.map((name, i) => h("li", {}, h("a", i < trail.length - 1 ? { href: "#/", title: name } : { "aria-current": "page", title: name }, name))));
+  const place = location.hash.split("/")[1], name = open && (open.title + (open.version ? `, version ${open.version}` : ""));
+  const trail = place === "tested" ? ["How it was tested"] : place === "cases" ? ["Cases"] : ["Cases", state.title, ...(place === "source" && name ? [name] : [])];
+  $("crumbs").replaceChildren(...trail.map((step, i) => h("li", {}, h("a", i < trail.length - 1 ? { href: i ? "#/" : "#/cases", title: step } : { "aria-current": "page", title: step }, step))));
   $("crumbs").classList.toggle("only", trail.length === 1);
   document.title = `${trail.at(-1)} | Vaidh`;
 }
@@ -88,13 +89,16 @@ function crumbs() {
 const KIND = { "Court notice": "court", "Court order": "court", Message: "mail", Email: "mail", "Meeting record": "people" };
 const AUDIENCE = { team_internal: "Team only", lawyer_private: "Lawyers only" };
 const label = s => [s.from, s.version ? `Version ${s.version}` : null, s.date].filter(Boolean).join(", ");
+const TINTS = ["#dcd8ea", "#d3e0d8", "#ead9cf", "#d5dfe9", "#e6e1c8"];
+function square(c) { const i = h("i", { class: "face" }, c.title[0]); i.style.background = TINTS[state.cases.findIndex(x => x.id === c.id) % TINTS.length]; return i; }
 const short = d => d.replace(/ \d{4}$/, "").replace(/(\d+ \w{3})\w*/, "$1");
 function drawSources() {
   const row = s => h("button", { class: `nav${s.current ? "" : " old"}${fresh.has(s.ref) ? " fresh" : ""}`, title: [s.title, label(s), AUDIENCE[s.visibility]].filter(Boolean).join(", "), onclick: () => { forget(); go(sourceLink(s.ref)); }, onpointerenter: () => text(s.ref).catch(() => 0) },
     icon(AUDIENCE[s.visibility] ? "lock" : KIND[s.kind] || "doc"), h("span", {}, s.title), h("small", {}, short(s.date)));
   const now = state.sources.filter(s => s.current).reverse(), old = state.sources.filter(s => !s.current).reverse();
   const asked = [...new Map(state.history.map((entry, i) => [entry.question, i]))].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  $("sources").replaceChildren(h("p", { class: "group" }, "Sources"), ...now.map(row),
+  const shelf = state.cases.length < 2 ? [] : [h("p", { class: "group" }, "Cases"), ...state.cases.slice(0, 5).map(c => h("button", { class: "nav", "data-case": c.id, title: c.title, onclick: () => (c.id === at ? go("#/") : move(person, c.id)) }, square(c), h("span", {}, c.title)))];
+  $("sources").replaceChildren(...shelf, h("p", { class: "group" }, "Sources"), ...now.map(row),
     now.length ? "" : h("p", { class: "none" }, "Papers you may see will appear here."),
     old.length ? h("details", { open: old.some(s => fresh.has(s.ref)) || location.hash.includes("source") && old.some(s => location.hash.includes(encodeURIComponent(s.ref))) }, h("summary", {}, `Replaced (${old.length})`), old.map(row)) : "",
     ...(asked.length ? [h("p", { class: "group" }, "Recent questions"), ...asked.map(([q, i]) => h("button", { class: "nav", title: q, onclick: () => { go("#/"); drawTalk(i); } }, icon("dot"), h("span", {}, q)))] : []));
@@ -110,15 +114,15 @@ function forget() { wanted = null; document.querySelectorAll(".cite[aria-pressed
 
 let opener = null; // where the reader was, so closing a source returns there
 async function showSource(ref) {
-  const mark = wanted && wanted.ref === ref ? wanted : null, who = person;
+  const mark = wanted && wanted.ref === ref ? wanted : null, who = here();
   if (!open) opener = document.activeElement;
   $("desk").classList.add("reading");
   let doc;
   try { doc = await text(ref); } catch (error) {
-    if (who === person && decodeURIComponent(location.hash.split("/")[2] || "") === ref) { toast(error.message); history.replaceState(null, "", "#/"); route(); } // Back must not lead here again
+    if (who === here() && decodeURIComponent(location.hash.split("/")[2] || "") === ref) { toast(error.message); history.replaceState(null, "", "#/"); route(); } // Back must not lead here again
     return;
   }
-  if (who !== person || decodeURIComponent(location.hash.split("/")[2] || "") !== ref) return;
+  if (who !== here() || decodeURIComponent(location.hash.split("/")[2] || "") !== ref) return;
   const card = state?.sources.find(s => s.ref === ref) || doc;
   open = { ...doc, ...card };
   const body = h("div", { class: "text" }), shown = flow(doc.text);
@@ -240,12 +244,19 @@ function answer(entry) {
     if (FOLDED.has(name)) box.append(h("details", {}, h("summary", {}, `${name} (${rows.length})`), list));
     else box.append(h("h3", {}, name), list);
   }
+  if (entry.plan?.length) box.append(h("details", { open: true, class: "plan" }, h("summary", {}, `How the work ran (${entry.plan.length} steps)`), gantt(entry.plan, id => [...names].find(([ref]) => ref.startsWith(`${id}:`))?.[1].replace(/, version \d+$/, ""))));
   const used = entry.usage || {};
   if (entry.again) box.append(h("div", { class: "foot" }, h("span", {}, "Same question and nothing has changed, so this is the earlier answer. No AI was used.")));
   if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-IN")} reused` : ""}`),
     h("span", {}, `${Math.round(entry.seconds || 0)} seconds`), entry.scope ? h("button", { onclick: () => traceSheet(entry) }, "See every step") : null));
   if (entry.errors?.length) box.append(h("div", { class: "trouble" }, h("b", {}, "Part of this did not work. "), "The AI service did not answer every step, so check this before relying on it."));
   return box;
+}
+// One bar per task, placed by its real start and end: bars above each other ran at the same time.
+function gantt(plan, title) {
+  const whole = Math.max(...plan.map(t => t.end), .01);
+  return h("div", { class: "gantt" }, plan.map(t => { const bar = h("i"); bar.style.left = `${t.start / whole * 100}%`; bar.style.width = `${Math.max(.6, (t.end - t.start) / whole * 100)}%`;
+    return h("div", {}, h("span", { title: t.why || t.name }, t.reads && title(t.reads) ? `Read ${title(t.reads)}` : t.name), h("b", {}, bar), h("small", {}, `${t.start.toFixed(1)} to ${t.end.toFixed(1)} s`)); }));
 }
 const tidy = t => t.replace(/\s+[\u2014\u2013]\s+/g, ", ");
 const mine = t => { const long = t.length > 220, b = h("div", { class: `mine${long ? " long" : ""}` }, h("span", {}, t)); if (long) b.addEventListener("click", () => b.classList.toggle("long")); return b; };
@@ -254,13 +265,17 @@ function drawTalk(at = state.history.length - 1) { // -1 opens the start page
   if (busy) return;
   const { person: p } = state, history = at < 0 ? [] : state.history, jobs = [];
   for (const a of state.asks) jobs.push([a.text, () => ask(a.full, a.id)]);
-  if (state.sources.length) jobs.push(["When is the hearing?", () => ask("When is the hearing?")], ["Where do the two sides disagree?", () => ask("Where do the two sides disagree?")]);
+  if (!state.asks.length && state.sources.length && p.member) jobs.push(["Prepare this case for review", () => ask("Prepare this case for review. Give me a short numbered brief with both sides and what is missing.")]);
+  if (state.sources.length && (state.updates || state.hearing)) jobs.push(["When is the hearing?", () => ask("When is the hearing?")]);
+  if (state.sources.length && !state.updates) jobs.push(["What should happen next?", () => ask("What should happen next in this case, and who should do it?")]);
+  if (state.sources.length) jobs.push(["Where do the two sides disagree?", () => ask("Where do the two sides disagree?")]);
   if (state.research[0]) jobs.push([state.research[0].short, () => researchSheet(state.research[0])]);
   $("talk").replaceChildren(...(history.length ? history.map(e => h("div", { class: "turn" }, mine(e.question), answer(e))) : [h("div", { class: "hello" },
-    h("h1", {}, state.sources.length ? `What should we work on, ${p.name}?` : `Nothing here yet, ${p.name}.`),
-    h("p", {}, !state.sources.length ? "This case has no papers you may open. Add one, and the assistant will start from it."
+    h("h1", {}, state.sources.length ? `What should we work on, ${p.name}?` : "This case is empty."),
+    h("p", {}, !state.sources.length ? "Add the first paper, and the assistant will start from it."
       : p.member ? "I read the case papers, show each step, and link every claim to the words that prove it. Nothing is saved without approval."
         : "I answer from the papers shared with you. The firm's own notes and drafts stay with the firm."),
+    state.sources.length ? null : h("div", { class: "row" }, h("button", { class: "go", onclick: () => addSheet() }, "Add a document")),
     h("div", { class: "jobs" }, jobs.slice(0, 4).map(([t, act]) => h("button", { onclick: act }, h("span", {}, t), icon("next")))))]));
   if (history.length) requestAnimationFrame(() => $("talk").children[at]?.scrollIntoView({ block: "start" }));
 }
@@ -304,13 +319,14 @@ async function run(path, body, title, first) {
   } catch (error) { failed = error.message; }
   clearInterval(clock); waiting.remove();
   busy = false; $("ask").querySelector(".send").disabled = false;
+  if (!failed && steps.childElementCount) { const fold = h("details", {}, h("summary", {}, `${steps.childElementCount} steps in ${Math.round((Date.now() - began) / 1000)} seconds`)); steps.replaceWith(fold); fold.append(steps); }
   if (failed) turn.append(h("div", { class: "trouble", role: "alert" }, h("b", {}, "This did not finish. "), failed));
   else if (result.statements) { const full = answer(result); if (draft) { full.style.animation = "none"; draft.replaceWith(full); } else turn.append(full); $("say").textContent = "The answer is ready."; }
   return failed ? null : result;
 }
 async function after(shown) { // bring sources and work up to date without redrawing the finished turn
-  const who = person, next = await (await call("/api/case")).json().catch(() => null);
-  if (!next || who !== person) return;
+  const who = here(), next = await (await call("/api/case")).json().catch(() => null);
+  if (!next || who !== here()) return;
   const known = new Set(state.sources.map(s => s.ref));
   fresh = new Set(next.sources.filter(s => !known.has(s.ref)).map(s => s.ref));
   state = next;
@@ -319,13 +335,13 @@ async function after(shown) { // bring sources and work up to date without redra
   if (open && (state.sources.find(s => s.ref === open.ref)?.replaced_by ?? null) !== (open.replaced_by ?? null)) showSource(open.ref); // it was replaced while being read
   if (shown) shown();
 }
-const ask = async (words, id) => { if (await run("/api/ask", { text: words, request: id }, words, "Opening the case papers")) await after(); };
+const ask = async (words, id) => { if (await run("/api/ask", { text: words, request: id, approach: options.approach }, words, "Opening the case papers")) await after(); };
 const research = async q => { if (await run("/api/research", { question: q.id }, q.text, "Searching 230 court judgments")) await after(); };
 async function openSaved(q) {
-  const who = person;
+  const who = here();
   try {
     const entry = await (await call(`/api/saved?name=${encodeURIComponent(q.saved)}`)).json();
-    if (who !== person) return;
+    if (who !== here()) return;
     const turn = h("div", { class: "turn" }, mine(q.text), h("p", { class: "quiet" }, "Saved research from the measured runs. No AI was used just now."), answer(entry));
     go("#/"); $("talk").querySelector(".hello")?.remove(); $("talk").append(turn); turn.scrollIntoView({ block: "start" });
   } catch (error) { toast(error.message); }
@@ -388,6 +404,8 @@ function menu(from, ...kids) {
   $("layer").replaceChildren(box);
   box.showPopover({ source: from });
   box.querySelector("button:not(:disabled), select")?.focus();
+  const r = box.getBoundingClientRect(); // menus of the question row open upwards and stay on the page
+  if (from.closest("#ask")) { box.style.left = `${Math.max(10, Math.min(at.left, innerWidth - r.width - 10))}px`; box.style.top = "auto"; box.style.bottom = `${innerHeight - at.top + 8}px`; }
 }
 function dialog(name, look, ...kids) {
   const box = h("dialog", { class: `pop ${look}`, "aria-label": name, closedby: "any" }, kids);
@@ -401,31 +419,50 @@ const sheet = (title, wide, ...kids) => dialog(title, `sheet${wide ? " wide" : "
 const face = p => h("i", { class: "face" }, p.name[0]);
 
 // Nothing one person saw may stay on screen, or in memory, for the next.
-function become(id) {
+const become = id => { if (!busy) { save("person", id); } move(id, ""); };
+function move(id, where, next = "#/") {
   if (busy) return toast("Wait until the assistant has finished.");
   document.querySelector(".toast")?.remove();
-  person = id; save("person", id); texts.clear(); lost.clear(); options.lose = false; opener = null; state = null; $("say").textContent = "";
+  person = id; at = where; save("case", where); texts.clear(); lost.clear(); options.lose = false; opener = null; state = null; $("say").textContent = "";
   for (const part of ["sources", "talk", "work", "crumbs", "person"]) $(part).replaceChildren();
   question.value = ""; grow();
-  go("#/"); load();
+  go(next); load();
 }
 function personMenu() {
   menu($("person"), h("h2", {}, "See the case as"), state.people.map(p => h("button", { class: "item", role: "menuitemradio", "aria-checked": String(p.id === person), onclick: () => {
-    close(); if (p.id === person) return;
-    become(p.id);
+    close(); if (p.id !== person) become(p.id);
   } }, face(p), h("span", {}, h("b", {}, p.name), h("small", {}, p.role)), h("span", { class: "tick" }, icon("check")))));
 }
 function demoMenu() {
   const pick = (name, label, all, now) => h("div", { class: "field" }, h("label", {}, label, h("select", { onchange: e => { options[name] = e.target.value; save(name, e.target.value); } }, all.map(([v, t]) => h("option", { value: v, selected: v === now }, t)))));
   const lose = h("button", { class: "switch", role: "switch", "aria-checked": String(options.lose), onclick: () => { options.lose = !options.lose; lose.setAttribute("aria-checked", String(options.lose)); } },
     h("span", {}, h("b", {}, "Lose the next reply"), h("small", {}, "The save works but its answer never arrives. Shows that a retry never saves twice.")), h("i"));
-  const { done, total } = state.updates;
+  const { done, total } = state.updates || { done: 0, total: 0 };
   menu($("more"), h("h2", {}, "Demo controls"),
-    h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
-    lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy), pick("profile", "AI model", state.profiles, options.profile || state.profile),
+    h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, !state.updates ? "Only in the supplied case" : done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
+    lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy),
     h("button", { class: "item", role: "menuitem", disabled: !state.person.approves, onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),
       h("div", { class: "row" }, h("button", { class: "go", onclick: async () => { close(); try { await post("/api/reset", {}); texts.clear(); lost.clear(); options.lose = false; state = null; go("#/"); await load(); toast("The case is back at its start."); } catch (e) { toast(e.message); } } }, "Start over"), h("button", { class: "plain", onclick: close }, "Keep everything"))) }, icon("back"), h("span", {}, h("b", {}, "Start over"), h("small", {}, state.person.approves ? "Return the case to its first day" : "Only from the lead lawyer's desk"))));
 }
+// -- the row under the question: where, which case, how, and with which model ---------------------------------------------
+const WAYS = [["", "Assistant", "Answers, and keeps the work list up to date"], ["proposed", "Plan as needed", "Decides itself whether a plan is worth it"], ["single", "One agent", "Reads and answers in one go"],
+  ["sequential", "Step by step", "Makes a plan and does one step at a time"], ["parallel", "Steps at once", "Makes a plan and does its steps together"]];
+const model = id => id.replace(/:.*$/, "").split("-").map(w => (w === "deepseek" ? "DeepSeek" : /^v?\d/.test(w) ? w.replace("v", "") : w[0].toUpperCase() + w.slice(1))).join(" ");
+function choices(from, title, rows, now, pick) {
+  menu(from, h("h2", {}, title), rows.map(([id, name, about, off]) => h("button", { class: "item", role: "menuitemradio", disabled: off, "aria-checked": String(id === now), onclick: () => { close(); pick(id); } }, h("span", {}, h("b", {}, name), about ? h("small", {}, about) : null), h("span", { class: "tick" }, icon("check")))));
+}
+function drawRow() {
+  const used = state.profiles.find(([id]) => id === (options.profile || state.profile));
+  for (const [id, glyph, words] of [["where", "laptop", "This computer"], ["which", "case", state.title], ["how", "steps", WAYS.find(w => w[0] === options.approach)[1]], ["model", null, used ? model(used[1]) : "No model"]])
+    $(id).replaceChildren(...[glyph && icon(glyph), h("span", {}, words)].filter(Boolean));
+}
+const set = (name, value) => { options[name] = value; save(name, value); drawRow(); };
+$("where").addEventListener("click", e => state && choices(e.currentTarget, "Where the work happens", [["here", "This computer", "Papers, records and approvals stay here. A question and the papers it needs go to the AI service."], ["office", "Office server", "Not available yet", true], ["cloud", "Private cloud", "Not available yet", true]], "here", () => 0));
+$("which").addEventListener("click", e => state && choices(e.currentTarget, "Case", state.cases.map(c => [c.id, c.title, `${c.papers} papers`]), at, id => id !== at && move(person, id)));
+$("how").addEventListener("click", e => state && choices(e.currentTarget, "Way of working", WAYS, options.approach, id => set("approach", id)));
+$("model").addEventListener("click", e => state && choices(e.currentTarget, "AI model", state.profiles.map(([id, name]) => [id, model(name), name.endsWith(":free") ? "Free service" : "Daily limit"]), options.profile || state.profile, id => set("profile", id)));
+$("attach").addEventListener("click", () => state && addSheet());
+
 function addSheet(file) {
   const team = state.person.member, input = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", hidden: true });
   const drop = h("button", { class: "drop", type: "button", onclick: () => input.click() }), send = h("button", { class: "go wide" }, "Add to this case");
@@ -450,10 +487,10 @@ function addSheet(file) {
 const exactSheet = a => sheet("Exactly what will be saved", false, h("p", { class: "quiet" }, "Approval covers these details only. If one changes, it must be approved again."),
   h("ol", { class: "log" }, Object.entries(a.payload).map(([k, v]) => h("li", { class: "pair" }, h("span", {}, k.replaceAll("_", " ")), h("div", {}, typeof v === "object" ? JSON.stringify(v) : String(v))))));
 async function traceSheet(entry) {
-  const who = person;
+  const who = here();
   try {
     const rows = await (await call(`/api/trace?scope=${encodeURIComponent(entry.scope)}`)).json();
-    if (who !== person) return;
+    if (who !== here()) return;
     sheet("Every step", true, h("p", { class: "quiet" }, `${rows.length} recorded events, in order. This is the record the tests use.`), h("ol", { class: "log", tabindex: "0" }, rows.map((r, i) => h("li", {}, h("span", {}, String(i + 1)), h("div", {}, r)))));
   } catch (error) { toast(error.message); }
 }
@@ -461,6 +498,7 @@ function finder() {
   const all = [
     ...state.sources.toReversed().sort((a, b) => b.current - a.current).map(s => [s.title, [s.current ? "Source" : "Replaced source", label(s)].filter(Boolean).join(", "), KIND[s.kind] || "doc", () => { forget(); go(sourceLink(s.ref)); }]),
     ["Add a document", "PDF, Word or text", "plus", () => addSheet()], ["How it was tested", "Measured results", "chart", () => go("#/tested")],
+    ...state.cases.filter(c => c.id !== state.case).map(c => [c.title, "Case", "case", () => move(person, c.id)]),
     ...state.asks.map(a => [a.text, "Job for the assistant", "next", () => ask(a.full, a.id)]),
     ...state.research.map(q => [q.text, "Search the judgments", "court", () => researchSheet(q)]),
     ...state.people.filter(p => p.id !== person).map(p => [`See the case as ${p.name}`, p.role, "people", () => become(p.id)])];
@@ -484,6 +522,24 @@ function finder() {
 let fading;
 function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 3500 + words.length * 60); }
 
+// -- the shelf: every case is a notebook of its own --------------------------------------------------------------------
+function drawCases() {
+  if (!state) return;
+  const facts = c => [`${c.papers} paper${c.papers === 1 ? "" : "s"}`, c.questions && `${c.questions} question${c.questions === 1 ? "" : "s"}`].filter(Boolean).join(", ");
+  $("cases").replaceChildren(h("p", { class: "lead" }, "Each case is separate. The assistant reads only the case you open, and nothing passes from one to another."),
+    h("div", { class: "shelf" }, state.cases.map(c => h("button", { class: "card book", onclick: () => (c.id === at ? go("#/") : move(person, c.id)) }, square(c), h("b", {}, c.title),
+      h("span", { class: "quiet" }, facts(c)), h("span", { class: "quiet" }, c.sample ? "Sample case" : c.hearing ? `Hearing ${c.hearing}` : ""), c.waiting ? h("span", { class: "wait quiet" }, `${c.waiting} waiting for approval`) : null)),
+      state.person.member ? h("button", { class: "card book blank", onclick: caseSheet }, icon("plus"), h("b", {}, "New case")) : null));
+}
+function caseSheet() {
+  const name = h("input", { id: "name", maxlength: "80", placeholder: "For example, Sharma v Lotus Builders", required: true, autocomplete: "off" });
+  const form = h("form", { onsubmit: async e => {
+    e.preventDefault();
+    try { const made = await (await post("/api/cases", { title: name.value })).json(); close(); move(person, made.id); } catch (error) { toast(error.message); }
+  } }, h("label", { class: "field" }, "Name of the case", name), h("div", { class: "row" }, h("button", { class: "go" }, "Open the case"), h("button", { class: "plain", type: "button", onclick: close }, "Cancel")));
+  sheet("New case", false, h("p", { class: "quiet" }, "It starts empty and only you can see it. Add papers, then ask about them."), form);
+}
+
 // -- how it was tested -----------------------------------------------------------------------------------------------
 async function drawTests() {
   const page = $("tested");
@@ -504,9 +560,9 @@ async function drawTests() {
 function draw() {
   $("person").replaceChildren(face(state.person), h("span", {}, state.person.name), h("small", {}, "Switch"));
   $("person").setAttribute("aria-label", `Viewing as ${state.person.name}. Change person`);
-  drawSources(); drawTalk(); drawWork(); route();
+  drawSources(); drawTalk(); drawWork(); drawRow(); route();
 }
-const question = $("question"), grow = () => { question.style.height = "auto"; question.style.height = `${question.scrollHeight}px`; };
+const question = $("question"), grow = () => { question.style.height = ""; if (question.value) question.style.height = `${question.scrollHeight}px`; };
 question.addEventListener("input", grow);
 question.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("ask").requestSubmit(); } });
 $("ask").addEventListener("submit", e => { e.preventDefault(); const words = question.value.trim(); if (!words || busy) return; question.value = ""; grow(); ask(words); });
@@ -526,4 +582,5 @@ addEventListener("dragenter", e => { if (e.dataTransfer?.types.includes("Files")
 addEventListener("dragleave", () => { if (deep && !--deep) document.body.classList.remove("over"); });
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); deep = 0; document.body.classList.remove("over"); if (e.dataTransfer.files[0] && state) addSheet(e.dataTransfer.files[0]); });
+if (!location.hash) location.replace("#/cases");
 load();

@@ -4,6 +4,13 @@
 The page beside it is warm grey with white cards: the assistant, and what needs you. Opening a source places it next to the
 answer, so a claim and its proof are read together.
 
+**Cases are notebooks.** The first page is a shelf with one card per case. A case has its own papers, questions, memory and work
+list, and the assistant is given that case alone. Two invented sample cases show this; the supplied case is unchanged.
+
+**The question box** says where the work happens, on which case, in which way and with which model. The ways of working are the
+four orchestrations of Task 1 beside the everyday assistant. A planned answer shows one bar per task at its real start and end, so
+work done at the same time can be seen.
+
 **The red thread.** Indian case files are tied with red tape. Pressing a citation draws a red thread from the claim to the
 exact words that support it, and marks them. The app draws it only when those words were found in the source by code.
 A source that is named without a matching sentence opens with a warning and no mark.
