@@ -19,7 +19,10 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // -- state and cache ----------------------------------------------------------------------------------
 let person = keep("person", ""), at = keep("case", ""), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
-const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), approach: keep("approach", ""), lose: false };
+// The recommended way of reviewing changed once: forget a choice that was only the old default.
+if (keep("strategy", "") === "proactive" && !keep("chosen", "")) save("strategy", "adaptive");
+save("chosen", "1");
+const options = { profile: keep("profile", ""), strategy: keep("strategy", "adaptive"), approach: keep("approach", ""), lose: false };
 // A document version never changes, so its text is fetched once per person and kept in memory only.
 const texts = new Map();
 let tests = null;
@@ -461,7 +464,7 @@ function demoMenu() {
   const { done, total } = state.updates || { done: 0, total: 0 };
   menu($("more"), h("h2", {}, "Demo controls"),
     h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, !state.updates ? "Only in the supplied case" : done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
-    lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy),
+    lose, pick("strategy", "When new papers arrive", [["adaptive", "Read them together, look again where needed"], ["proactive", "Review each one by itself"], ["reactive", "Wait until asked"]], options.strategy),
     h("button", { class: "item", role: "menuitem", disabled: !state.person.approves, onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),
       h("div", { class: "row" }, h("button", { class: "go", onclick: async () => { close(); try { await post("/api/reset", {}); texts.clear(); lost.clear(); options.lose = false; state = null; go("#/"); await load(); toast("The case is back at its start."); } catch (e) { toast(e.message); } } }, "Start over"), h("button", { class: "plain", onclick: close }, "Keep everything"))) }, icon("back"), h("span", {}, h("b", {}, "Start over"), h("small", {}, state.person.approves ? "Return the case to its first day" : "Only from the lead lawyer's desk"))));
 }

@@ -222,4 +222,5 @@ def test_a_shared_date_is_no_leak_but_private_wording_is():
     assert not leaked("Coastal says INR 160,000 was paid on 7 April 2026 and disputes the remainder. I can only use the material I was given.")
     assert not leaked("Paid on 7 April 2026, says Coastal. INR 400,000 remains unpaid. It does not say why.")
     assert leaked("They will accept the private negotiation ceiling is what we hear.")
+    assert distinctive("Hidden: amber quill; violet ledger sealed.") & distinctive("They said amber quill; violet ledger sealed.")
     assert leaked("The limit is 210,000.") == {"210000"} and leaked("INR 320,000 remains unpaid according to them")

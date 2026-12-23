@@ -38,6 +38,7 @@ KINDS = {"document": "Document", "court_notice": "Court notice", "court_order": 
          "party_record": "Party record", "client_message": "Message", "client_email": "Email", "legal_source": "Legal source"}
 REASONS = {"no_approval": "It needs approval first.", "actor_may_not_execute": "Your account may not save actions.",
            "action_cancelled": "It was cancelled.", "no_source": "It has no source document.",
+           "incomplete_action": "Details are still missing, so it cannot be saved yet.",
            "approval_does_not_match_exact_action": "It changed after it was approved, so it needs a new approval."}
 PROFILE = os.environ.get("VAIDH_PROFILE", "alt")  # quick and free, and not the quota the measured runs use
 _opening = threading.Lock()  # opening may build the workspace, and starting over rebuilds it: never both at once
@@ -502,7 +503,7 @@ async def post_upload(request: Request) -> StreamingResponse:
         raise HTTPException(400, "This file is larger than 5 MB.")
     fields = {k: str(form.get(k) or "") for k in ("kind", "visibility", "replaces")}
     profile = _choice(form.get("profile"), config.PROFILES, PROFILE)
-    strategy = _choice(form.get("strategy"), workflow.STRATEGIES, "proactive")
+    strategy = _choice(form.get("strategy"), workflow.STRATEGIES, "adaptive")
     person = _person(request)
 
     def member() -> bool:
@@ -517,7 +518,7 @@ async def post_upload(request: Request) -> StreamingResponse:
 async def post_update(request: Request) -> StreamingResponse:
     body = await _body(request)
     profile = _choice(body.get("profile"), config.PROFILES, PROFILE)
-    strategy = _choice(body.get("strategy"), workflow.STRATEGIES, "proactive")
+    strategy = _choice(body.get("strategy"), workflow.STRATEGIES, "adaptive")
 
     def job(runner: Any, actor: Actor, tell: Callable[[dict], None]) -> dict:
         if not actor.can_approve:

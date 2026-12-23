@@ -281,6 +281,8 @@ class Store:
             reasons.append("actor_may_not_execute")
         if action["status"] == "cancelled":
             reasons.append("action_cancelled")
+        if action["payload"].get("incomplete"):  # a note of what was asked, without recipient, text or date
+            reasons.append("incomplete_action")
         if not action["sources"]:
             reasons.append("no_source")
         if stale := self.stale_sources(action["sources"]):

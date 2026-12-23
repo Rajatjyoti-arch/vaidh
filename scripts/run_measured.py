@@ -86,7 +86,7 @@ def saved_runs(cell: list[str]) -> set[Path]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", nargs="+")
-    parser.add_argument("--phase", default="final", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--phase", default="final", choices=["dev", "final", "post_fix", "round2"])
     parser.add_argument("--profile", default="main", choices=list(config.PROFILES))
     parser.add_argument("--trials", type=int, nargs="*", default=[1])
     parser.add_argument("--dry-run", action="store_true")

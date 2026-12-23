@@ -113,7 +113,8 @@ Example: `.venv/bin/python scripts/run_measured.py investigate score --phase fin
 
 **Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest. `results/progress.jsonl` records the commit of each cell.
 `post_fix` runs repeat a comparison after its first results led to a change, and `round2` a second time; all are kept and never pooled.
-The submitted version is `freeze-7`. The blind exam was sealed before that freeze and opened after it.
+The submitted version is `freeze-8`. The night runs on DeepSeek used `freeze-7`, which has the same research and workflow code. The
+blind exam was sealed before both and opened after them.
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
 ## State and reset

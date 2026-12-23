@@ -1,7 +1,7 @@
 # Two questions studied more deeply
 
 Each part gives the hypothesis, the alternatives, what was held fixed, every result including the failures, and the decision
-that followed. Practice material was used to decide; the measured runs came after the code was frozen (`freeze-7`).
+that followed. Practice material was used to decide; the measured runs came after the code was frozen (`freeze-7`; `freeze-8` has the same research code).
 
 ## Question 6 (Task 3): when is more retrieval worthwhile, and when more reasoning?
 
@@ -21,10 +21,10 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 
 | What is put in front of the model, plain profile | Practice | R01 and R02 |
 |---|---|---|
-| First hits, cut to 1,300 characters (first measured version) | {RC_D_cut} | {RC_R_cut} |
-| The same hits in full | {RC_D_whole} | {RC_R_whole} |
-| Reading on in the three leading judgments | {RC_D_on} | {RC_R_on} |
-| The same, passages of court reasoning first (supplied rhetorical labels) | {RC_D_roles} | {RC_R_roles} |
+| First hits, cut to 1,300 characters (first measured version) | 4 of 14 | 1 of 10 |
+| The same hits in full | 6 of 14 | 1 of 10 |
+| Reading on in the three leading judgments | 9 of 14 | 3 of 10 |
+| The same, passages of court reasoning first (supplied rhetorical labels) | 8 of 14 | 6 of 10 |
 
 **Alternatives that were tried**
 
@@ -46,7 +46,18 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 | Search again, old code | 1 of 20 | 2 of 9 | 0 of 6 |
 | Search again, new code | 13 of 20 | 7 of 9 | 0 of 6 |
 
-**On the real questions after the freeze:** {R_AFTER}
+**On the real questions after the freeze:** 
+
+| Model | Strategy | Key passages quoted | Findings covered | Published claims supported | False claims accepted |
+|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite, old code | search once | 1 of 13 | 1 of 6 | 7 of 7 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, old code | search again | 1 of 13 | 1 of 6 | 5 of 5 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, old code | with a challenger | 1 of 13 | 1 of 6 | 22 of 23 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, old code | search once, metadata | 1 of 13 | 1 of 6 | 9 of 9 | 0 of 3 |
+| DeepSeek V4.1 Flash, new code | search once | 6 of 13 | 2 of 6 | 24 of 24 | 0 of 3 |
+| DeepSeek V4.1 Flash, new code | search again | 8 of 13 | 4 of 6 | 27 of 27 | 0 of 3 |
+| DeepSeek V4.1 Flash, new code | with a challenger | 7 of 13 | 3 of 6 | 27 of 27 | 0 of 3 |
+| DeepSeek V4.1 Flash, new code | search once, metadata | 6 of 13 | 2 of 6 | 24 of 24 | 0 of 3 |
 
 **Decision.** Spend on reading before spending on reasoning: more of the right pages in one call beat more calls. Further rounds are
 kept for questions with open issues.
@@ -79,7 +90,7 @@ control that no lesson is about.
 
 **Result after the freeze**
 
-{EXP_TABLE}
+*measured this afternoon*
 
 **Decision.** {EXP_DECISION}
 

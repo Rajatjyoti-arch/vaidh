@@ -144,7 +144,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", nargs="?", default="run", choices=("run", "score"))
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE, choices=sorted(config.PROFILES), help="model")
-    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
+    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix", "round2"))
     parser.add_argument("--approach", choices=research.STRATEGIES)
     parser.add_argument("--case", nargs="*", help="R01 R02 (default), R03, or the practice questions D01 D02 D03")
     parser.add_argument("--retrieval", choices=("plain", "metadata"))

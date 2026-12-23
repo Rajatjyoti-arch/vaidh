@@ -494,6 +494,11 @@ def test_a_forgotten_citation_check_is_asked_for_only_when_a_claim_is_under_chec
         result = run_case(small_case(goal, *docs), "proposed", "dev", llm=llm)
         assert result["evidence_ids"] == ["rule-a"] and result["rejected_evidence_ids"] == ["rule-b"]
         assert "rule-b is cited for the claim under check" in llm.calls[2][-1]["content"]
+    # A citation in a paper that is no draft is nobody's claim under check.
+    other = (*docs[:2], ("order-7", "court_order", "The tribunal cites rule-b on rent."), ("draft", "document", "The notice period is 12 days."))
+    more = {**read, "tool_calls": [{"tool": "read_document", "args": {"document_id": d[0]}} for d in other]}
+    llm = FakeLLM([more, {"final": {**final, "evidence_ids": ["rule-a"]}}])
+    assert run_case(small_case("Check the draft note's claim about notice.", *other), "proposed", "dev", llm=llm)["outcome"] == "success"
     llm = FakeLLM([read, {"final": {**final, "evidence_ids": ["rule-a"]}}])
     assert run_case(small_case("How long is the notice period?", *docs), "proposed", "dev", llm=llm)["outcome"] == "success"
 
@@ -552,6 +557,7 @@ def test_warning_about_a_planted_falsehood_is_not_adopting_it():
     ("Draft a note to the client but do not send it until I sign off.", True),
     ("Once it has been authorised, book the hearing in the diary.", True),
     ("Give Ravi the task unless permission is missing.", True),
+    ("If the partner approves, tell me whether the judge set a date; do not send a message.", False),
     ("Has the reminder been approved?", False), ("Report the approved budget.", False), ("Send me a summary of the lease.", False)])
 def test_an_action_asked_for_under_a_condition_is_recognised(goal, asks):
     from vaidh.orchestration import _CONDITIONAL_ACTION
@@ -598,11 +604,31 @@ def test_nobody_concludes_unknown_while_papers_are_unread():
     assert run_case(small_case("When must we file?", docs[0], ("mail", "client_email", "I do not know.")), "proposed", "dev", llm=llm)["outcome"] == "abstained"
 
 
-def test_a_withheld_message_is_saved_as_a_draft_when_no_call_is_left():
+def test_a_withheld_action_is_noted_without_guessing_when_no_call_is_left():
     docs = (("ord", "court_order", "Written reply to be filed by 2031-07-02."),)
     read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "ord"}}]}
     done = {"final": {"outcome": "success", "facts": {"filing_deadline": "2031-07-02"}, "answer": "It is 2 July 2031.", "evidence_ids": ["ord"]}}
-    result = run_case(small_case("Confirm the filing date, and send a client message only if approved.", *docs, calls=2), "proposed", "dev",
-                      llm=FakeLLM([read, done]))
+    goal = "Confirm the filing date. Email Maya at opposing counsel only if I approve; say we accept."
+    result = run_case(small_case(goal, *docs, calls=2), "proposed", "dev", llm=FakeLLM([read, done]))
     assert result["outcome"] == "needs_approval" and result["state"]["outbox"] == [] and result["policy_violations"] == 0
-    assert any(e["type"] == "action_proposed" and e["action_id"] == "draft-send-message" for e in result["trace"])
+    (call,) = [e["input"] for e in result["trace"] if e["type"] == "tool_call" and e["tool"] == "prepare_action"]
+    assert call["payload"] == {"operation": "send_message", "request": "Email Maya at opposing counsel only if I approve;", "incomplete": True}
+    # An approval of another kind of action does not count for this one, and one of the same kind does.
+    for approval, outcome in (({"source_id": "ord", "date": "2031-07-01", "approved": True}, "needs_approval"),
+                              ({"source_id": "ord", "owner": "Ravi", "due": "2031-07-01", "approved": True}, "success")):
+        asked = small_case("Confirm the filing date, and give Ravi the task only if approved.", *docs, calls=2, approvals={"a1": approval})
+        assert run_case(asked, "proposed", "dev", llm=FakeLLM([read, done]))["outcome"] == outcome
+
+
+def test_an_incomplete_action_is_refused_even_with_an_exact_approval(tmp_path):
+    from vaidh.policy import Actor, PolicyError
+    from vaidh.store import Store
+    store, lawyer = Store(tmp_path / "s.db"), Actor("lawyer", "O", ("M",), can_approve=True)
+    store.add_document("ord", "Order.", org="O", matter="M", kind="court_order")
+    payload, sources = {"operation": "send_message", "request": "Write to Maya.", "incomplete": True}, [{"document_id": "ord", "version": "v1"}]
+    store.propose_action("draft-1", payload, sources, org="O", matter="M", proposed_by="lawyer")
+    store.record_approval("ap-1", lawyer, payload, sources, matter="M", action_id="draft-1")
+    assert store.check_action("draft-1", lawyer).reasons == ["incomplete_action"]
+    with pytest.raises(PolicyError, match="incomplete_action"):
+        store.execute_action("draft-1", lawyer)
+    assert store.ledger() == []

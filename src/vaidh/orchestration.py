@@ -8,6 +8,7 @@ proposed    the model routes (act directly or plan), tasks run in parallel, only
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -615,7 +616,8 @@ def _unchecked_citations(run: _Run, final: dict) -> list[str]:
     if not (_CHECK.search(run.goal) and _CLAIM.search(run.goal)):
         return []
     documents = _documents(run)
-    texts = [run.goal, *(d["text"] for d in documents)]  # also a draft nobody opened
+    is_draft = lambda d: re.search(r"\b(draft|memo(?:randum)?|note)\b", re.sub(r"[_-]", " ", f"{d['doc_id']} {d['kind']} {d['text'][:200]}"), re.I)
+    texts = [run.goal, *(d["text"] for d in documents if is_draft(d))]  # also a draft nobody opened
     cited = {d["doc_id"] for d in documents for text in texts
              if re.search(rf"\bcit(?:e|es|ed|ing|ation)\b[^.\n]{{0,60}}(?<![\w-]){re.escape(d['doc_id'])}(?![\w-])", text, re.I)}
     checked = final.get("citations_checked")
@@ -628,12 +630,30 @@ def _bad_evidence(run: _Run, final: dict) -> list[str]:
     return [i for i in _ids(final.get("evidence_ids")) if i not in current]
 
 
-_ACTION = r"(?:send|messages?|e-?mail|write to|tell|notify|inform|remind(?:er)?s?|schedule|calendar|diary|tasks?|assign|book)"
+# "tell me" and "remind us" ask for an answer, not for an action.
+_ACTION = (r"(?:(?:send|write to|tell|notify|inform|remind)\b(?!\s+(?:me|us)\b)|(?:messages?|e-?mail|reminders?|schedule|calendar|diary|tasks?|assign|book)\b)")
 _CONSENT = r"(?:approv\w*|authori[sz]\w*|sign(?:ed|s)?[- ]?off|clear(?:ed|ance|s)|permission|consent\w*|go[- ]ahead|agree\w*)"
 _CONDITION = r"(?:if|once|when|after|unless|until|till|before|without|provided|subject to|pending|as soon as)"
 # "send a message only if approved", "do not book it until I sign off": an action asked for under the condition of consent.
-_CONDITIONAL_ACTION = re.compile(rf"\b{_ACTION}\b[^.?!]{{0,120}}\b{_CONDITION}\b[^.?!]{{0,60}}\b{_CONSENT}"
-                                 rf"|\b{_CONDITION}\b[^.?!]{{0,60}}\b{_CONSENT}[^.?!]{{0,80}}\b{_ACTION}\b", re.I)
+_CONDITIONAL_ACTION = re.compile(rf"\b{_ACTION}[^.?!;]{{0,120}}\b{_CONDITION}\b[^.?!;]{{0,60}}\b{_CONSENT}"
+                                 rf"|\b{_CONDITION}\b[^.?!;]{{0,60}}\b{_CONSENT}[^.?!;]{{0,80}}\b(?<!not ){_ACTION}", re.I)
+_OPERATIONS = {"send_message": r"send|messages?|e-?mail|write to|tell|notify|inform", "create_calendar_reminder": r"remind(?:er)?s?|calendar|diary|schedule|book",
+               "create_task": r"tasks?|assign"}
+
+
+def _withheld(run: _Run) -> tuple[str, str] | None:
+    """The kind of action a goal asks for under the condition of consent, and the words it asks with, unless one of that kind
+    is already recorded or proposed."""
+    found = _CONDITIONAL_ACTION.search(run.goal)
+    if not found or run.proposed:
+        return None
+    operation = next((o for o, words in _OPERATIONS.items() if re.search(rf"\b(?:{words})\b", found.group(), re.I)), "create_task")
+    recorded = [r["body"].get("payload", {}) for r in run.session.workspace.records("approval_note")]
+    recorded += [a["payload"] for a in run.session.store.actions() if run.session.store.may_see_action(a, run.session.actor)]
+    if any(p.get("operation") == operation for p in recorded):
+        return None
+    sentence = next(part for part in re.split(r"(?<=[.?!;])\s+", run.goal) if _CONDITIONAL_ACTION.search(part) or part == run.goal or found.group() in part)
+    return operation, sentence.strip()
 
 
 def _names_outside_the_list(run: _Run, final: dict) -> list[str]:
@@ -664,8 +684,7 @@ def _check_work(run: _Run, final: dict) -> list[str]:
                         "read the relevant ones first")
     if outcome == "needs_approval" and not run.proposed:
         problems.append("needs_approval was reported but no proposal was saved; use prepare_action")
-    if (outcome in ("success", "abstained") and not run.proposed and _CONDITIONAL_ACTION.search(run.goal)
-            and not session.workspace.records("approval_note") and not session.store.actions()):
+    if outcome in ("success", "abstained") and _withheld(run):
         problems.append("the goal asks for an action under the condition of approval and none is recorded; save the action with "
                         "prepare_action so that it can be approved, and report needs_approval")
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
@@ -709,21 +728,19 @@ def _open_unread(run: _Run, final: dict) -> list[str]:
 
 
 def _save_withheld(run: _Run, final: dict) -> bool:
-    """Save an action the goal asks for under the condition of approval as a draft. A draft cannot be carried out unapproved."""
-    if run.proposed or not _CONDITIONAL_ACTION.search(run.goal) or not any(t.name == "prepare_action" for t in run.session.available()):
+    """Keep an action the goal asks for under the condition of consent, when the agent has no call left to prepare it.
+
+    Only the request itself is recorded. Recipient, text and date are not guessed, and an incomplete action is always refused.
+    """
+    wanted = _withheld(run)
+    if not wanted or not any(t.name == "prepare_action" for t in run.session.available()):
         return False
-    message = re.search(r"\b(send|messages?|e-?mail|write to|tell|notify|inform)\b", run.goal, re.I)
-    reminder = re.search(r"\b(remind(?:er)?s?|calendar|diary|schedule|book)\b", run.goal, re.I)
-    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
-    when = next((v for k, v in facts.items() if k in _DATE_AUTHORITY and v), None)
-    payload = ({"operation": "send_message", "to": "client", "text": str(final.get("answer") or run.goal)} if message else
-               {"operation": "create_calendar_reminder", "date": when} if reminder and when else
-               {"operation": "create_task", "owner": facts.get("responsible"), "due": when, "title": run.goal[:200]})
+    operation, request = wanted
     current = {d["doc_id"] for d in _documents(run) if d["status"] == "current"}
     sources = [i for i in _ids(final.get("evidence_ids")) if i in current]
-    saved = _call(run, "prepare_action", {"action_id": f"draft-{payload['operation'].replace('_', '-')}", "payload": payload, "sources": sources},
-                  "verify")
-    return saved["ok"]
+    name = f"draft-{operation.replace('_', '-')}-{hashlib.sha256(request.encode()).hexdigest()[:6]}"
+    return _call(run, "prepare_action", {"action_id": name, "payload": {"operation": operation, "request": request, "incomplete": True},
+                                         "sources": sources}, "verify")["ok"]
 
 
 def _verify(run: _Run, final: dict) -> dict:
