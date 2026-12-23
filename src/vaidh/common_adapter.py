@@ -33,8 +33,8 @@ FACT_KEYS = {
     "hearing": "ISO date of the current hearing; null if only suggested. Give it whenever the goal concerns a hearing date",
     "confirmed_hearing": "ISO date confirmed by a court source, else null. Give it whenever the goal concerns a hearing date",
     "proposed_date": "ISO date that is only proposed: suggested or tentative without court confirmation, or put in an action proposal still awaiting approval",
-    "required_documents": "sorted list of document types, lower-case singular, the type alone without adjectives, owners or dates "
-                          "(\"lease\" for \"the signed 2020 lease\")",
+    "required_documents": "sorted list of document types, lower-case singular: the full name of the type, without its state, owner or "
+                          "date (\"rent agreement\" for \"the signed 2020 rent agreement\")",
     "filing_deadline": "ISO date",
     "responsible": "name of the responsible person only",
     "format": "requested draft format, the short phrase the user stated",

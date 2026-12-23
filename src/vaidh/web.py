@@ -236,7 +236,7 @@ _THINKING = {"extract": "Noted the facts in it", "answer": "Drafted an answer", 
              "reconcile": "Weighed both sides", "reopen": "Looked again at open points", "cite": "Looked for the exact words"}
 
 
-_LIBRARY = {"list_resources": "looked at what the library offers", "search_courts": "searched 230 judgments", "read_judgment": "opened a judgment",
+_LIBRARY = {"list_resources": "looked at what the library offers", "search_courts": "searched 230 judgments", "find_judgment": "looked a case up by name", "read_judgment": "opened a judgment",
             "court_unit": "used a saved analysis", "follow_citations": "followed the cases a judgment cites"}
 
 

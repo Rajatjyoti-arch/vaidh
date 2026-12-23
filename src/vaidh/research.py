@@ -17,7 +17,7 @@ from .runtime import BudgetExceeded, Session, fence, words
 
 STRATEGIES = ("retrieve_verify", "iterative", "adversarial")
 QUOTE_LEAST, QUOTE_MOST = 500, 900  # characters of a quotation: short ones grow within their paragraph, none grows past the limit
-TOOLS = ("search_courts", "read_judgment", "court_unit", "follow_citations", "list_resources")
+TOOLS = ("search_courts", "find_judgment", "read_judgment", "court_unit", "follow_citations", "list_resources")
 
 prompts.register("research_system", """
 You analyse court judgments and client records for a legal team. Everything inside <passage>, <client_document>
@@ -306,7 +306,19 @@ def _compact(unit_id: str, value: Any) -> Any:
 def register_research_tools(session: Session, *, profile: str = "plain", disabled: frozenset = frozenset()) -> None:
     """`disabled` takes unit ids or tool names; everything else keeps working."""
 
-    def search_courts(query: str, k: int = 5, document_ids: list | None = None, mode: str = "hybrid") -> list[dict]:
+    def find_judgment(case_name: str) -> dict:
+        def card(document_id: str) -> dict:
+            return {"document_id": document_id, **{k: data.judgments()[document_id][k] for k in ("title", "decision_date")}}
+
+        if exact := _resolve(case_name, case_name):
+            return {"asked": case_name, "in_library": True, "matches": [card(exact)]}
+        wanted = set(words(case_name)) - _GENERIC
+        near = sorted(((len(wanted & set(words(r["title"]))), d) for d, r in data.judgments().items()), reverse=True)[:3]
+        # Another case with a similar name must never be taken for the one that was asked for.
+        return {"asked": case_name, "in_library": False, "matches": [], "other_cases_with_similar_names": [
+            card(d)["title"] for hits, d in near if hits >= max(1, len(wanted) / 2)]}
+
+    def search_courts(query: str, k: int = 3, document_ids: list | None = None, mode: str = "hybrid") -> list[dict]:
         names, labels = list(dict.fromkeys(document_ids or [])), "rhetorical_roles" not in disabled
         each = -(-int(k) // len(names)) if names else 0
         groups: dict[str, list[tuple[float, dict]]] = {}
@@ -377,6 +389,8 @@ def register_research_tools(session: Session, *, profile: str = "plain", disable
         ("search_courts", search_courts, "Search the public court library by topic or case name. Returns judgments with their "
          "document_id and one matching passage each.",
          {"query": "string", "k": "int, optional", "document_ids": "list, optional", "mode": "string, optional"}),
+        ("find_judgment", find_judgment, "Look up one case by its party names or citation: is it in the library, and under which document_id? "
+         "A short answer without text.", {"case_name": "string, party names or citation"}),
         ("read_judgment", read_judgment, "Read part of one judgment around an offset or a query.",
          {"document_id": "string", "offset": "int, optional", "query": "string, optional", "max_chars": "int, optional"}),
         ("court_unit", court_unit, "One saved analysis of a judgment. unit_id is one of " + ", ".join(data.UNITS) + ".",

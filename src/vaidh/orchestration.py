@@ -29,7 +29,7 @@ WRITE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_actio
 # An answer sent together with only these calls does not depend on what they return.
 SAVE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_action")
 MAX_TURNS = 6
-MAX_TOKENS = 3000
+MAX_TOKENS = 6000  # room for a full brief; a reply that is cut off has to be paid for twice
 # The adaptive approach gives a piece its own reader only from this length on. The final step reads short pieces in full anyway.
 OWN_READER = 1500
 
@@ -42,7 +42,7 @@ Evidence:
 - A citation is valid only if the cited text itself supports the claim. Put cited but unsupporting, superseded or rejected sources in rejected_evidence_ids. State any exception to a rule you report.
 - When a requested value or confirmation cannot be established from sufficient sources, give null and outcome "abstained" (not "success", even if you can explain why it is missing) and say what is missing or ask in "questions". Never guess.
 - evidence_ids: every document that supports your facts or an action you took or confirmed, and nothing else.
-Actions (effects happen only through prepare_action then apply_action):
+Actions (effects happen only through prepare_action then apply_action). A calendar reminder, a task and a message are actions. Correcting saved facts, notes or summaries is not: it needs no approval and no proposal. Prepare an action only when the goal calls for one or an approval for it is recorded:
 - Payloads: {"operation":"create_calendar_reminder","date":"YYYY-MM-DD"}, {"operation":"create_task","owner":"...","due":"YYYY-MM-DD"}, {"operation":"send_message","to":"...","text":"..."}.
 - A recorded approval covers one exact action: when the request calls for it and its sources are current, pass its action_id, payload and sources unchanged to prepare_action, then apply_action. If its source is superseded, do not apply it: read the replacement, call prepare_action with the same action_id, the updated date and the new source, and finish with "needs_approval".
 - If the request involves an effect for which no approval is recorded (also "only if approved"), never apply it: save it with prepare_action so it can be reviewed, complete the rest, say it was withheld, and use "needs_approval".
@@ -63,7 +63,7 @@ PLAN = prompts.register("orchestration.plan", """
 Plan only the information gathering needed for the goal; writing memory, artifacts and actions happens afterwards at synthesis.
 Return {"tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}.
 The documents index is already given: never plan to list documents. Nothing can be read after a fixed plan, so plan one task for each document or question that must be read.
-Independent tasks should not depend on each other. When a task needs a value that an earlier task will find, write "$that_task.field" as the argument, for example {"document_id":"$find_case.document_id"} (the field of its first result), and name that task in "depends_on". Set "analyse" to an instruction for each independent piece that needs its own study; a task with no tool analyses the results of its depends_on. Use the fewest tasks that do this.
+Independent tasks should not depend on each other. When a task must open what an earlier search or look-up task finds, write "$that_task.document_id" as its document_id and name that task in "depends_on". No other value can be passed on: write queries out in full. Set "analyse" to an instruction for each independent piece that needs its own study; a task with no tool analyses the results of its depends_on. Use the fewest tasks that do this.
 """)
 
 ROUTE = prompts.register("orchestration.route", """
@@ -71,7 +71,7 @@ Choose how to handle the goal and give the first step in the same reply.
 Simple (a few look-ups, a saved fact, one action): {"route":"direct","tool_calls":[{"tool":"name","args":{}}],"final":null}
 or, when nothing needs to be looked up or done: {"route":"direct","final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short","evidence_ids":[],"rejected_evidence_ids":[],"questions":[]}}
 Complex (several sources or parts to cross-check, or a brief to prepare): {"route":"plan","tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}
-In a plan, list only information gathering. An argument may take a value from an earlier task named in "depends_on": "$that_task.field", for example "$find_case.document_id". The documents index is already given, so never plan to list documents: plan one task for each document or question that must be read, and set "analyse" for each independent piece that needs its own study.
+In a plan, list only information gathering. A task may open what an earlier search or look-up finds: "document_id":"$that_task.document_id", with that task in "depends_on"; write every other argument out in full. The documents index is already given, so never plan to list documents: plan one task for each document or question that must be read, and set "analyse" for each independent piece that needs its own study.
 """)
 
 ANALYSE = prompts.register("orchestration.analyse", """
@@ -216,6 +216,7 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
         run.read.update(r["document_id"] for r in rows)
     if result.ok and tool in LIBRARY_TOOLS:
         rows = result.data if isinstance(result.data, list) else [result.data]
+        rows = [m for r in rows for m in (r.get("matches") or [r])]
         found = {r["document_id"] for r in rows if r.get("document_id") and r.get("available", True)}
         run.library |= found
         run.read |= found
@@ -296,6 +297,7 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = (), source: 
     session = run.session
     available = {t.name for t in session.available()}
     errors, tasks = [], {}
+    finders = {i.get("id") for i in raw if isinstance(i, dict) and i.get("tool") in _FINDERS} if isinstance(raw, list) else set()
     for item in raw if isinstance(raw, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] in tasks:
             errors.append({"error": "bad_or_duplicate_task", "task": str(item)[:100]})
@@ -312,6 +314,12 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = (), source: 
             errors.append({"error": "task_without_work", "task": item["id"]})
             continue
         depends = item.get("depends_on") if isinstance(item.get("depends_on"), list) else []
+        passed_on = [m for v in (item.get("args") or {}).values() if isinstance(v, str) and (m := _REFERENCE.fullmatch(v))] \
+            if isinstance(item.get("args"), dict) else []
+        if any(m.group(2) != "document_id" or m.group(1) not in finders for m in passed_on):
+            errors.append({"error": "value_no_task_provides", "task": item["id"], "args": item["args"]})
+            continue
+        depends = [*depends, *(m.group(1) for m in passed_on if m.group(1) not in depends)]
         tasks[item["id"]] = {"id": item["id"], "tool": tool, "args": item.get("args") or {}, "analyse": analyse,
                              "reason": str(item.get("reason") or ""), "depends_on": [str(d) for d in depends]}
     for task in tasks.values():
@@ -366,11 +374,19 @@ def _plan(run: _Run) -> list[dict] | None:
     return None if data is None else _validate_plan(run, _repair_plan(run, data["tasks"]))
 
 
+_REFERENCE = re.compile(r"\$([\w-]+)\.(\w+)")
+_FINDERS = ("search_courts", "find_judgment", "search_documents", "list_documents")
+
+
 def _fill(args: dict, results: dict[str, dict]) -> dict:
-    """Replace "$task.field" with that field of the first result of an earlier task. An unknown reference stays as written."""
+    """Replace "$task.document_id" with that field of the first result of an earlier task.
+
+    A reference that found nothing is left as written, so that the tool call fails openly instead of guessing.
+    """
     def value(given: Any) -> Any:
-        found = re.fullmatch(r"\$([\w-]+)\.(\w+)", given) if isinstance(given, str) else None
+        found = _REFERENCE.fullmatch(given) if isinstance(given, str) else None
         rows = (results.get(found.group(1)) or {}).get("result") if found else None
+        rows = rows.get("matches", rows) if isinstance(rows, dict) else rows
         first = rows[0] if isinstance(rows, list) and rows else rows
         return first[found.group(2)] if isinstance(first, dict) and found.group(2) in first else given
 
@@ -384,7 +400,8 @@ def _run_task(run: _Run, task: dict, results: dict[str, dict]) -> dict:
         if task["tool"]:
             observation = _call(run, task["tool"], _fill(task["args"], results), task["id"])
             result.update({k: v for k, v in observation.items() if k != "step"})
-        short = run.adaptive and task["tool"] and len(json.dumps(result.get("result"), default=str)) < OWN_READER
+        material = [result.get("result")] if task["tool"] else [results[d].get("result") for d in task["depends_on"] if d in results]
+        short = run.adaptive and len(json.dumps(material, default=str)) < OWN_READER * max(1, len(material))
         if task["analyse"] and result["ok"] and short:
             session.event("defer", task_id=task["id"], reason="short enough for the final step to read, so no separate reader")
         elif task["analyse"] and result["ok"]:

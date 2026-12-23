@@ -442,12 +442,24 @@ def test_a_kept_lesson_reaches_the_prompt_as_advice_and_an_empty_store_adds_noth
     assert "not facts about this matter" in seen[0] and lesson["lesson"] in seen[0] and "LESSONS" not in seen[-1]
 
 
-def test_a_task_can_use_what_an_earlier_task_found():
+def test_a_task_can_open_what_an_earlier_task_found_and_a_made_up_reference_is_a_plan_error():
     from vaidh.orchestration import _fill
-    results = {"find": {"result": [{"document_id": "sc-1"}, {"document_id": "sc-2"}]}, "one": {"result": {"total": 3}}, "none": {"result": []}}
-    assert _fill({"document_id": "$find.document_id", "n": "$one.total", "q": "costs $5.50"}, results) == {
-        "document_id": "sc-1", "n": 3, "q": "costs $5.50"}
-    assert _fill({"document_id": "$none.document_id", "x": "$gone.y"}, results) == {"document_id": "$none.document_id", "x": "$gone.y"}
+    results = {"find": {"result": [{"document_id": "sc-1"}, {"document_id": "sc-2"}]}, "look": {"result": {"matches": [{"document_id": "sc-3"}]}},
+               "none": {"result": []}}
+    assert _fill({"document_id": "$find.document_id", "q": "costs $5.50"}, results) == {"document_id": "sc-1", "q": "costs $5.50"}
+    assert _fill({"document_id": "$look.document_id"}, results) == {"document_id": "sc-3"}
+    assert _fill({"document_id": "$none.document_id"}, results) == {"document_id": "$none.document_id"}
+    plan = {"tasks": [{"id": "find", "depends_on": [], "tool": "search_documents", "args": {"query": "lease"}},
+                      {"id": "open", "depends_on": [], "tool": "read_document", "args": {"document_id": "$find.document_id"}},
+                      {"id": "guess", "depends_on": ["find"], "tool": "search_documents", "args": {"query": "$find.topic"}}]}
+    final = {"final": {"outcome": "success", "facts": {}, "answer": "Done.", "evidence_ids": ["lease"]}}
+    case = small_case("Read the lease.", ("lease", "document", "The lease runs to 2031."))
+    case["available_tools"].append("search_documents")
+    result = run_case(case, "sequential", "dev", llm=FakeLLM([plan, final]))
+    calls = [(e["tool"], e["input"]) for e in result["trace"] if e["type"] == "tool_call"]
+    assert calls == [("search_documents", {"query": "lease"}), ("read_document", {"document_id": "lease"})]
+    assert [e["error"] for e in result["trace"] if e["type"] == "plan_error"] == ["value_no_task_provides"]
+    assert next(e for e in result["trace"] if e["type"] == "task_started" and e["task_id"] == "open")["depends_on"] == ["find"]
 
 
 def test_library_judgments_can_be_cited_only_after_a_library_tool_returned_them(monkeypatch):

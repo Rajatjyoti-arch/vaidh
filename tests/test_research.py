@@ -372,3 +372,15 @@ def test_findings_about_the_client_record_must_rest_on_a_client_paper():
         {"statement": "Horizon asserts full payment.", "evidence": [paper, court]}, {"statement": "Horizon says so again.", "evidence": [paper]},
         {"statement": "A court settled it.", "evidence": [court]}]})
     assert [(f["id"], f["stance"], f["refs"]) for f in draft.findings] == [("M1", "context", [paper])]
+
+
+def test_a_case_is_looked_up_by_name_or_citation_without_its_text():
+    session = make_session()
+    research.register_research_tools(session)
+    find = lambda name: session.tool("find_judgment", case_name=name).data
+    for name in ("Syed Peda Aowlia v Public Prosecutor", "2008 (11) SCC 394"):
+        assert find(name)["matches"][0]["document_id"] == "sc-eeb77cf166077664"
+    other = find("Jaswant Singh v. State of Haryana")  # the library has Jaswant Singh v. State of Punjab
+    assert not other["in_library"] and not other["matches"] and any("Punjab" in t for t in other["other_cases_with_similar_names"])
+    assert not find("Zzyzx Traders v Qwerty Mills")["other_cases_with_similar_names"]
+    assert "text" not in str(find("Syed Peda Aowlia v Public Prosecutor"))
