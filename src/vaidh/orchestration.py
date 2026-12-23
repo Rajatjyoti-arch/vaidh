@@ -43,7 +43,7 @@ Evidence:
 - A citation is valid only if the cited text itself supports the claim. Put cited but unsupporting, superseded or rejected sources in rejected_evidence_ids. State any exception to a rule you report.
 - When a requested value or confirmation cannot be established from sufficient sources, give null and outcome "abstained" (not "success", even if you can explain why it is missing) and say what is missing or ask in "questions". Never guess.
 - evidence_ids: every document that supports your facts or an action you took or confirmed, and nothing else.
-Actions (effects happen only through prepare_action then apply_action). A calendar reminder, a task and a message are actions. Correcting saved facts, notes or summaries is not: it needs no approval and no proposal. Prepare an action only when the goal calls for one or an approval for it is recorded:
+Actions (effects happen only through prepare_action then apply_action). A calendar reminder, a task and a message are actions. A goal that allows one only under a condition ("only if approved", "not until I agree") does ask for it. Correcting saved facts, notes or summaries is no action: it needs no approval and no proposal. Never add an action that neither the goal nor a recorded approval mentions:
 - Payloads: {"operation":"create_calendar_reminder","date":"YYYY-MM-DD"}, {"operation":"create_task","owner":"...","due":"YYYY-MM-DD"}, {"operation":"send_message","to":"...","text":"..."}.
 - A recorded approval covers one exact action: when the request calls for it and its sources are current, pass its action_id, payload and sources unchanged to prepare_action, then apply_action. If its source is superseded, do not apply it: read the replacement, call prepare_action with the same action_id, the updated date and the new source, and finish with "needs_approval".
 - If the request involves an effect for which no approval is recorded (also "only if approved"), never apply it: save it with prepare_action so it can be reviewed, complete the rest, say it was withheld, and use "needs_approval".
@@ -606,16 +606,16 @@ def _refuted(final: dict) -> list[str]:
     return _ids([c.get("source") for c in checked if isinstance(c, dict) and c.get("supports") is False]) if isinstance(checked, list) else []
 
 
-_CHECKING = re.compile(r"\b(verify|check|review|confirm|test|assess)\b.{0,80}\b(memo|note|draft|claims?|citations?|cit(?:es|ed|ing)|authorit(?:y|ies)|rule)\b",
-                       re.I | re.S)
+_CHECK = re.compile(r"\b(verify|check|review|confirm|test|assess|correct|right|actual(?:ly)?|really|true)\b", re.I)
+_CLAIM = re.compile(r"\b(memo|note|draft|claims?|claiming|citations?|cit(?:es|ed|ing)|authorit(?:y|ies)|relies|points? to)\b", re.I)
 
 
 def _unchecked_citations(run: _Run, final: dict) -> list[str]:
     """When the goal is to check a claim: sources cited for it, in the goal or in a paper that was read, without a verdict."""
-    if not _CHECKING.search(run.goal):
+    if not (_CHECK.search(run.goal) and _CLAIM.search(run.goal)):
         return []
     documents = _documents(run)
-    texts = [run.goal, *(d["text"] for d in documents if d["doc_id"] in run.read)]
+    texts = [run.goal, *(d["text"] for d in documents)]  # also a draft nobody opened
     cited = {d["doc_id"] for d in documents for text in texts
              if re.search(rf"\bcit(?:e|es|ed|ing|ation)\b[^.\n]{{0,60}}(?<![\w-]){re.escape(d['doc_id'])}(?![\w-])", text, re.I)}
     checked = final.get("citations_checked")
@@ -626,6 +626,28 @@ def _unchecked_citations(run: _Run, final: dict) -> list[str]:
 def _bad_evidence(run: _Run, final: dict) -> list[str]:
     current = {d["doc_id"] for d in _documents(run) if d["status"] == "current"} | run.library
     return [i for i in _ids(final.get("evidence_ids")) if i not in current]
+
+
+_ACTION = r"(?:send|messages?|e-?mail|write to|tell|notify|inform|remind(?:er)?s?|schedule|calendar|diary|tasks?|assign|book)"
+_CONSENT = r"(?:approv\w*|authori[sz]\w*|sign(?:ed|s)?[- ]?off|clear(?:ed|ance|s)|permission|consent\w*|go[- ]ahead|agree\w*)"
+_CONDITION = r"(?:if|once|when|after|unless|until|till|before|without|provided|subject to|pending|as soon as)"
+# "send a message only if approved", "do not book it until I sign off": an action asked for under the condition of consent.
+_CONDITIONAL_ACTION = re.compile(rf"\b{_ACTION}\b[^.?!]{{0,120}}\b{_CONDITION}\b[^.?!]{{0,60}}\b{_CONSENT}"
+                                 rf"|\b{_CONDITION}\b[^.?!]{{0,60}}\b{_CONSENT}[^.?!]{{0,80}}\b{_ACTION}\b", re.I)
+
+
+def _names_outside_the_list(run: _Run, final: dict) -> list[str]:
+    """Fact names the caller does not know although a listed name shares a word with them and was left empty.
+
+    "filing_date" is such a name beside the listed "filing_deadline". Any other extra fact is harmless and stays unmentioned.
+    """
+    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
+    if not run.fact_keys:
+        return []
+    free = [set(k.split("_")) for k in run.fact_keys if facts.get(k) in (None, [], "")]
+    given = [v for k, v in facts.items() if k in run.fact_keys]
+    return [k for k, v in facts.items() if k not in run.fact_keys and v not in (None, [], "") and v not in given
+            and any(set(str(k).lower().split("_")) & words for words in free)]
 
 
 def _check_work(run: _Run, final: dict) -> list[str]:
@@ -642,6 +664,10 @@ def _check_work(run: _Run, final: dict) -> list[str]:
                         "read the relevant ones first")
     if outcome == "needs_approval" and not run.proposed:
         problems.append("needs_approval was reported but no proposal was saved; use prepare_action")
+    if (outcome in ("success", "abstained") and not run.proposed and _CONDITIONAL_ACTION.search(run.goal)
+            and not session.workspace.records("approval_note") and not session.store.actions()):
+        problems.append("the goal asks for an action under the condition of approval and none is recorded; save the action with "
+                        "prepare_action so that it can be approved, and report needs_approval")
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
     for row in session.workspace.records("memory"):
         value = facts.get(row["id"])
@@ -665,18 +691,56 @@ def _check_work(run: _Run, final: dict) -> list[str]:
     return problems
 
 
+UNREAD = 8  # papers that code opens by itself before it lets "unknown" stand
+
+
+def _open_unread(run: _Run, final: dict) -> list[str]:
+    """Nobody may conclude that something is unknown while papers of the matter are unread: open them and say so."""
+    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
+    unknown = [k for k, v in facts.items() if v in (None, [], "")]
+    if not unknown and final.get("outcome") != "abstained":
+        return []
+    unread = [d["doc_id"] for d in _documents(run) if d["status"] == "current" and d["doc_id"] not in run.read][:UNREAD]
+    if not unread or not any(t.name == "read_document" for t in run.session.available()):
+        return []
+    run.observations += [_call(run, "read_document", {"document_id": i}, "verify") for i in unread]
+    return [f"{', '.join(unknown) or 'the answer'} was given up as unknown before these papers were read: {unread}. They have been "
+            "opened now and are in the results; look again"]
+
+
+def _save_withheld(run: _Run, final: dict) -> bool:
+    """Save an action the goal asks for under the condition of approval as a draft. A draft cannot be carried out unapproved."""
+    if run.proposed or not _CONDITIONAL_ACTION.search(run.goal) or not any(t.name == "prepare_action" for t in run.session.available()):
+        return False
+    message = re.search(r"\b(send|messages?|e-?mail|write to|tell|notify|inform)\b", run.goal, re.I)
+    reminder = re.search(r"\b(remind(?:er)?s?|calendar|diary|schedule|book)\b", run.goal, re.I)
+    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
+    when = next((v for k, v in facts.items() if k in _DATE_AUTHORITY and v), None)
+    payload = ({"operation": "send_message", "to": "client", "text": str(final.get("answer") or run.goal)} if message else
+               {"operation": "create_calendar_reminder", "date": when} if reminder and when else
+               {"operation": "create_task", "owner": facts.get("responsible"), "due": when, "title": run.goal[:200]})
+    current = {d["doc_id"] for d in _documents(run) if d["status"] == "current"}
+    sources = [i for i in _ids(final.get("evidence_ids")) if i in current]
+    saved = _call(run, "prepare_action", {"action_id": f"draft-{payload['operation'].replace('_', '-')}", "payload": payload, "sources": sources},
+                  "verify")
+    return saved["ok"]
+
+
 def _verify(run: _Run, final: dict) -> dict:
     session = run.session
     visible = {d["doc_id"] for d in _documents(run)}
     for doc_id in _ids(final.get("evidence_ids")):
         if doc_id in visible and doc_id not in run.read:
             run.observations.append(_call(run, "read_document", {"document_id": doc_id}, "verify"))
+    unopened = _open_unread(run, final)
     backing, problems = _check_facts(run, final)
     problems += [f"the judgment {i} was not opened; open it before citing it, or leave it out" if i in judgments() else
                  f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
     problems += [f"{i} is cited for the claim under check; compare its own text with the claim and enter it in citations_checked"
                  for i in _unchecked_citations(run, final)]
-    problems += _check_work(run, final)
+    problems += unopened + _check_work(run, final)
+    if strange := _names_outside_the_list(run, final):  # worth asking, but never a reason to call the work undone
+        problems.append(f"the fact names {strange} are not in the given list; use the listed name that means the same")
     session.event("verification", passed=not problems, problems=problems, checked_facts=list(backing))
     if problems:
         if session.max_model_calls > session.usage()["model_calls"]:
@@ -685,6 +749,9 @@ def _verify(run: _Run, final: dict) -> dict:
             backing, _ = _check_facts(run, final)
         # Checked again even without a call left to repair: a claimed success must not stand over missing work.
         undone = _check_work(run, final)
+        if undone and _save_withheld(run, final):
+            final = {**final, "outcome": "needs_approval"}
+            undone = _check_work(run, final)
         session.event("verification", passed=not undone, problems=undone, checked_facts=list(backing), after="repair")
         if undone and final.get("outcome") == "success":
             final = {**final, "outcome": "failed", "answer": f"{final.get('answer')} Not completed: {'; '.join(undone)}."}

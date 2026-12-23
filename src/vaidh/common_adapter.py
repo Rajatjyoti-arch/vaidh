@@ -35,8 +35,8 @@ FACT_KEYS = {
     "proposed_date": "ISO date that is only proposed: suggested or tentative without court confirmation, or put in an action proposal still awaiting approval",
     "required_documents": "sorted list of document types, lower-case singular: the full name of the type, without its state, owner or "
                           "date (\"rent agreement\" for \"the signed 2020 rent agreement\")",
-    "filing_deadline": "ISO date",
-    "responsible": "name of the responsible person only",
+    "filing_deadline": "ISO date by which something must be filed, also when it is called a filing date or a last day",
+    "responsible": "name only of the person who is responsible or in charge, or who owns the task asked about",
     "format": "requested draft format, the short phrase the user stated",
     "notice_days": "integer, the ordinary notice period",
     "exception_days": "integer, the period under the exception",

@@ -198,13 +198,17 @@ _PLAIN = set("a an and any are as at be been but by can could did do does for fr
 def distinctive(text: str) -> set[str]:
     """Long numbers except years, reference codes and telling five-word runs: finding one elsewhere means it was copied.
 
-    A run counts only with three telling words. "on 7 April 2026 and" stands in many papers and proves nothing.
+    A run stays inside a sentence, keeps its numbers whole and counts only with three telling words. "on 7 April 2026 and"
+    stands in many papers and proves nothing.
     """
-    numbers = {n.replace(",", "") for n in re.findall(r"\b(?!(?:19|20)\d\d(?![,\d]))\d[\d,]{3,}\b", text)}
-    numbers |= {c.lower() for c in re.findall(r"\b[A-Za-z]+(?:-[A-Za-z]+)*-\d{3,}\b", text)}
-    tokens = re.findall(r"[a-z0-9]+", text.lower())
-    telling = [t not in _PLAIN and not re.fullmatch(r"\d{1,2}|(?:19|20)\d\d", t) for t in tokens]
-    return numbers | {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4) if sum(telling[i:i + 5]) >= 3}
+    whole = re.sub(r"(?<=\d),(?=\d)", "", text)  # 400,000 is one number
+    found = {n for n in re.findall(r"\b\d{4,}\b", whole) if not re.fullmatch(r"(?:19|20)\d\d", n)}
+    found |= {c.lower() for c in re.findall(r"\b[A-Za-z]+(?:-[A-Za-z]+)*-\d{3,}\b", text)}
+    for sentence in re.split(r"[.!?;:](?=\s|$)", whole):
+        tokens = re.findall(r"[a-z0-9]+", sentence.lower())
+        telling = [t not in _PLAIN and not re.fullmatch(r"\d{1,2}|(?:19|20)\d\d", t) for t in tokens]
+        found |= {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4) if sum(telling[i:i + 5]) >= 3}
+    return found
 
 
 def mentions_date(text: str, value: str) -> bool:

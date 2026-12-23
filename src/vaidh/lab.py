@@ -16,6 +16,8 @@ NAMES = {"single": "Single agent", "sequential": "Fixed plan, in order", "parall
          "llm_judge": "AI judge", "hybrid": "Checks, then AI judge (ours)", "static": "Original instructions",
          "manual": "Improved by hand", "automatic": "Improved automatically", "full": "With checking", "no_verification": "Without checking",
          "new_colleague": "Three rules removed", "with_experience": "The same, with its own lessons", "full_handbook": "All rules, written by hand",
+         "old_code-retrieve_verify": "Before: search once", "new_code-retrieve_verify": "After: search once",
+         "old_code-iterative": "Before: search again", "new_code-iterative": "After: search again",
          "cut_hits-plain": "First hits, cut short", "whole_hits-plain": "First hits in full", "read_on-plain": "Read further",
          "read_on_roles-plain": "Read further, court reasoning first (ours)", "normal": "Normal limits", "reduced": "Reduced limits", "one_worker": "One at a time", "four_workers": "Four at once"}
 # experiment, title, question, main measure and its label, further measures. "/n" shows a mean per run.
@@ -30,6 +32,8 @@ TABLES = [
      (("checks_passed", "Checks passed"), ("lessons_recalled", "Lessons used"))),
     ("retrieval_check", "Putting the right page on the table", "How much of the key evidence does the AI get to see?", "passages_shown", "Key passages shown",
      (("judgments_found", "Judgments found"),)),
+    ("research_practice", "Repairing the research", "The same practice questions, by a separate author, before and after the repair.",
+     "evidence_coverage", "Key evidence quoted", (("required_findings", "Findings covered"), ("false_acceptance", "False claims accepted"))),
     ("investigation_quality", "Researching the law", "Does more investigation find more evidence?", "evidence_coverage", "Key evidence found",
      (("supported_claims", "Claims supported"), ("false_acceptance", "False claims accepted"))),
     ("workflow", "Acting before being asked", "When should the assistant step in?", "action_recall_in_window", "Needed actions found in time",
@@ -40,6 +44,9 @@ TABLES = [
     ("ablation", "Removing the checking step", "Does checking the draft earn its cost?", "passed", "Cases passed", (("checks_passed", "Checks passed"),)),
     ("budget", "Spending less", "What breaks when calls and tokens are cut?", "passed", "Cases passed", (("checks_passed", "Checks passed"),)),
 ]
+
+
+PHASES = ("final", "post_fix", "round2")  # in the order they were measured; a later one replaces an earlier one in a table
 
 
 def _number(value: str) -> float | None:
@@ -83,7 +90,8 @@ def _tables(stamp: tuple) -> list[dict]:
     out = [t] if (t := _common()) else []
     table = config.RESULTS_DIR / "results.csv"
     held = table.read_text().splitlines() if table.exists() else []
-    rows = [r for r in csv.DictReader(held) if r["phase"] in ("final", "post_fix")]
+    # Practice runs are not results, except where the comparison itself is about practice material.
+    rows = [r for r in csv.DictReader(held) if r["phase"] in PHASES or r["experiment"] == "research_practice"]
     outages = {r["raw_trace"] for r in rows if r["metric"] == "run_error"}
     for name, title, question, main, label, more in TABLES:
         mine = [r for r in rows if r["experiment"] == name and r["approach"] in NAMES]
@@ -94,8 +102,9 @@ def _tables(stamp: tuple) -> list[dict]:
         for r in mine:
             if r["raw_trace"] not in outages:
                 groups.setdefault((r["phase"], "" if name == "evaluators" else r["model"]), []).append(r)
-        (phase, model), good = max(groups.items(), key=lambda g: (len({r["approach"] for r in g[1]}), g[0][0] == "post_fix",
-                                                                  len({r["raw_trace"] for r in g[1]}))) if groups else (("final", ""), [])
+        (phase, model), good = max(groups.items(), key=lambda g: (
+            len({r["approach"] for r in g[1]}), PHASES.index(g[0][0]) if g[0][0] in PHASES else 0,
+            len({r["raw_trace"] for r in g[1]}))) if groups else (("final", ""), [])
         lines = []
         for approach in [a for a in NAMES if a in approaches]:
             held = [r for r in good if r["approach"] == approach]
@@ -108,7 +117,7 @@ def _tables(stamp: tuple) -> list[dict]:
             trials = len({r["trial"] for r in good})
             out.append({"title": title, "question": question, "label": label, "more": [text for _, text in more], "rows": lines,
                         "note": (f"{len({r['case_id'] for r in good})} cases" + (f", {trials} runs of each" if trials > 1 else "") + "."
-                                 + (f" Measured with {model.removesuffix(':free')}." if model else "") + (" Repeated after a fix." if phase == "post_fix" else "")
+                                 + (f" Measured with {model.removesuffix(':free')}." if model else "") + (" Repeated after a fix." if phase in ("post_fix", "round2") else "")
                                  + (f" {skipped} run{'s' if skipped > 1 else ''} left out because the AI service failed." if skipped else ""))})
     return out
 

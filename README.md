@@ -5,8 +5,9 @@ Individual project for the Exploration Lab, IIT Kanpur, Agentic AI Developer Ass
 One application helps a law firm understand a matter, remember it as records change, investigate court judgments,
 notice what a change affects, and act only on exact, current approvals. Every task is a configuration of the same code.
 
-**Measured results:** [results/SUMMARY.md](results/SUMMARY.md) · **Ideas studied and credited:**
-[docs/INSPIRATION.md](docs/INSPIRATION.md) · **Independent code reviews:** [docs/reviews](docs/reviews)
+**Start here:** [where each requirement is met](docs/REQUIREMENTS.md) · **Results:** [results/SUMMARY.md](results/SUMMARY.md) ·
+**Two questions studied more deeply:** [docs/DEEPER_QUESTIONS.md](docs/DEEPER_QUESTIONS.md) · **Ideas credited:**
+[docs/INSPIRATION.md](docs/INSPIRATION.md) · **Independent reviews:** [docs/reviews](docs/reviews)
 
 ## How it is built
 
@@ -33,15 +34,20 @@ flowchart TB
 |---|---|
 | `store.py`, `policy.py` | Durable state, permissions, approvals, action ledger |
 | `runtime.py`, `llm.py`, `prompts.py` | Sessions, budgets, tools, faults, model client, named prompts |
-| `orchestration.py` | `single`, `sequential`, `parallel`, `proposed` |
+| `orchestration.py` | `single`, `sequential`, `parallel`, `proposed`; matter papers and the court library as tools |
 | `common_adapter.py` | The 12 common cases, with a real worker process that is killed and relaunched |
 | `memory.py` | Four context strategies, repair, deletion, lessons |
 | `retrieval.py`, `research.py` | Search over both vector sets, exact quotes, three investigation strategies |
 | `workflow.py`, `story.py` | Reactive, proactive and adaptive workflows; staged story replay |
+| `web.py`, `ui.py`, `citations.py`, `lab.py`, `web/` | The app: answers with exact quotes, approvals, live steps, results |
 | `evaluation/`, `optimiser.py` | Scoring, four evaluators, failure attribution, prompt optimisation |
 
 **Rules enforced by code, not by prompts:** who may read what, whether an approval matches the exact action and its
-sources are still current, call limits, no duplicate effects, and that a quoted passage exists.
+sources are still current, call limits, no duplicate effects, that a quoted passage exists, that a judgment was opened before it is
+cited, that a due date was stated by someone, and that a rumoured hearing date is never adopted.
+
+Diagrams: [system](docs/diagrams/d1-system.svg) · [alternative design, not built](docs/diagrams/d2-alternative.svg) ·
+[memory lifecycle](docs/diagrams/d3-memory.svg)
 
 ## Setup
 
@@ -61,11 +67,13 @@ Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 
 | Profile | Model | Used for |
 |---|---|---|
-| `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | All measured runs, except the AI judge |
-| `dev` | `deepseek-v4-flash:free` (Token Harbor) | Development only |
+| `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | Main measured model |
+| `flash31` | `gemini-3.1-flash-lite` (Google AI Studio, free tier) | Second measured model, a smaller sibling |
+| `alt` | `deepseek-v4.1-flash:free` (Token Harbor), hidden reasoning off | Third measured model, and the app's default |
 | `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison |
-| `alt` | `deepseek-v4.1-flash:free` (Token Harbor) | The app, unless another model is chosen; not used in measured runs |
-| `local` | Ollama | Spare |
+| `dev`, `local` | `deepseek-v4-flash:free`, Ollama | Development, spare |
+
+A comparison is always made within one model. Results of different models are listed separately and never averaged together.
 
 ## Run it
 
@@ -74,24 +82,29 @@ Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 .venv/bin/python -m vaidh.story --strategy adaptive --profile main --out state/demo   # connected story (PYTHONPATH=src)
 ```
 
-Common benchmark, from the data pack's `common/` folder:
+Common benchmark, from the data pack's `common/` folder, and any other case file in the same format:
 
 ```sh
 VAIDH_PROFILE=main python check.py --output proposed.json --agent <repo>/.venv/bin/python <repo>/agent.py
+VAIDH_PROFILE=main python check.py --cases my_cases.json --expected my_expected.json --output mine.json --agent <repo>/.venv/bin/python <repo>/agent.py
 ```
+
+Set the keys in `.env` or the environment. `VAIDH_PROFILE` picks the model; without it the development model is used.
 
 ## Reproduce the experiments
 
-`scripts/run_measured.py STAGE...` runs each cell once, skips finished cells and stops when a daily quota ends.
+`scripts/run_measured.py STAGE... [--profile alt] [--trials 1 2 3]` runs each cell once, skips finished cells and stops when a daily
+quota ends, so the same command continues later.
 
 | Requirement | Stage or command |
 |---|---|
 | 12 common cases and C10/C12 repeats, both systems (36 runs) | `common` |
-| Task 1: four orchestration approaches | `orchestration` |
-| Task 2: four memory strategies, two configurations, lesson transfer | `memory` |
-| Task 3: three investigation strategies, both retrieval profiles | `investigate score` |
+| 12 unseen cases by a separate author, both systems | `blind` |
+| Task 1: four orchestration approaches on five cases; the same plan with one or four workers | `orchestration parallelism` |
+| Task 2: four memory strategies; a second model with the memory fixed; lessons from failed jobs | `memory memory_model learn experience` |
+| Task 3: three investigation strategies, both retrieval profiles; what the reading adds, without a model | `investigate score retrieval` |
 | Task 4: three workflow strategies with failure and restart | `workflow` |
-| Task 5: optimise, then compare three prompt conditions on frozen cases | `optimise prompts` |
+| Task 5: optimise, then compare three prompt conditions on frozen cases, two rounds | `optimise prompts optimise2 prompts2` |
 | Task 5: four evaluators on frozen traces | `evaluators` |
 | Component ablation, reduced budget | `ablation budget` |
 | Tables | `.venv/bin/python experiments/summary.py` |
@@ -99,7 +112,8 @@ VAIDH_PROFILE=main python check.py --output proposed.json --agent <repo>/.venv/b
 Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
 
 **Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest. `results/progress.jsonl` records the commit of each cell.
-`post_fix` runs repeat a comparison after a fault was found in its final run; both are kept and never pooled.
+`post_fix` runs repeat a comparison after its first results led to a change, and `round2` a second time; all are kept and never pooled.
+The submitted version is `freeze-7`. The blind exam was sealed before that freeze and opened after it.
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
 ## State and reset

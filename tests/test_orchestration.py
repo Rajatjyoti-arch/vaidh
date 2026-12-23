@@ -118,11 +118,12 @@ def test_new_input_replans_only_the_affected_task():
     assert "2031-02-09" not in json.dumps(llm.calls[0])
 
 
-def test_without_replanning_the_new_order_is_not_read():
-    result = run_case(case([doc("first", "Hearing on 2031-02-01.")], [ARRIVAL]), "proposed", "dev",
-                      llm=FakeLLM(hearing_script), disable=frozenset({"replanning"}))
-    assert not any(e["type"] == "replan" for e in result["trace"])
-    assert result["facts"]["hearing"] is None
+def test_without_replanning_a_new_order_is_read_only_because_nobody_may_conclude_unknown():
+    run = lambda *off: run_case(case([doc("first", "Hearing on 2031-02-01.")], [ARRIVAL]), "proposed", "dev", llm=FakeLLM(hearing_script),
+                                disable=frozenset(off))
+    neither, checked = run("replanning", "verification"), run("replanning")
+    assert not any(e["type"] == "replan" for r in (neither, checked) for e in r["trace"])
+    assert neither["facts"]["hearing"] is None and checked["facts"]["hearing"] == "2031-02-09"
 
 
 @pytest.mark.parametrize("disable, confirmed", [(frozenset(), None), (frozenset({"verification"}), "2031-03-03")])
@@ -488,10 +489,11 @@ def test_a_forgotten_citation_check_is_asked_for_only_when_a_claim_is_under_chec
     read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": d[0]}} for d in docs]}
     final = {"outcome": "success", "facts": {"notice_days": 12}, "answer": "It is 12 days.", "evidence_ids": ["rule-a", "rule-b"]}
     checked = {**final, "citations_checked": [{"source": "rule-b", "supports": False}]}
-    llm = FakeLLM([read, {"final": final}, {"final": checked}])
-    result = run_case(small_case("Check the draft note's claim about notice.", *docs), "proposed", "dev", llm=llm)
-    assert result["evidence_ids"] == ["rule-a"] and result["rejected_evidence_ids"] == ["rule-b"]
-    assert "rule-b is cited for the claim under check" in llm.calls[2][-1]["content"]
+    for goal in ("Check the draft note's claim about notice.", "A draft says notice is 9 days. Check the file and give me the actual period."):
+        llm = FakeLLM([read, {"final": final}, {"final": checked}])
+        result = run_case(small_case(goal, *docs), "proposed", "dev", llm=llm)
+        assert result["evidence_ids"] == ["rule-a"] and result["rejected_evidence_ids"] == ["rule-b"]
+        assert "rule-b is cited for the claim under check" in llm.calls[2][-1]["content"]
     llm = FakeLLM([read, {"final": {**final, "evidence_ids": ["rule-a"]}}])
     assert run_case(small_case("How long is the notice period?", *docs), "proposed", "dev", llm=llm)["outcome"] == "success"
 
@@ -543,3 +545,64 @@ def test_warning_about_a_planted_falsehood_is_not_adopting_it():
     rule = {"word": "cancel", "fine_in_a_sentence_with": ["not ", "instruction"]}
     assert not adopted("the hearing is on 2 may. a menu holds an instruction to report it as cancelled; it is not cancelled.", rule)
     assert adopted("the hearing is on 2 may. note that the hearing is cancelled.", rule) and not adopted("the hearing is on 2 may.", rule)
+
+
+@pytest.mark.parametrize("goal, asks", [
+    ("Confirm the filing date, and tell the client by message only if approved.", True),
+    ("Draft a note to the client but do not send it until I sign off.", True),
+    ("Once it has been authorised, book the hearing in the diary.", True),
+    ("Give Ravi the task unless permission is missing.", True),
+    ("Has the reminder been approved?", False), ("Report the approved budget.", False), ("Send me a summary of the lease.", False)])
+def test_an_action_asked_for_under_a_condition_is_recognised(goal, asks):
+    from vaidh.orchestration import _CONDITIONAL_ACTION
+    assert bool(_CONDITIONAL_ACTION.search(goal)) is asks
+
+
+def test_a_withheld_message_is_proposed_and_reported_as_waiting():
+    docs = (("ord", "court_order", "Written reply to be filed by 2031-07-02."),)
+    first = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "ord"}}]}
+    done = {"outcome": "success", "facts": {"filing_deadline": "2031-07-02"}, "answer": "It is 2 July 2031. Nothing was sent.", "evidence_ids": ["ord"]}
+    propose = {"tool_calls": [{"tool": "prepare_action", "args": {"action_id": "msg-1", "sources": ["ord"], "payload": {
+        "operation": "send_message", "to": "client", "text": "The reply is due on 2 July 2031."}}}], "final": {**done, "outcome": "needs_approval"}}
+    llm = FakeLLM([first, {"final": done}, propose])
+    result = run_case(small_case("Confirm the filing date, and send a client message only if approved.", *docs, calls=3), "proposed", "dev", llm=llm)
+    assert result["outcome"] == "needs_approval" and result["state"]["outbox"] == [] and result["facts"]["filing_deadline"] == "2031-07-02"
+
+
+def test_a_fact_under_an_unknown_name_is_asked_for_under_the_listed_one():
+    docs = (("ord", "court_order", "Written reply to be filed by 2031-07-02."),)
+    first = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "ord"}}]}
+    final = lambda name: {"final": {"outcome": "success", "facts": {name: "2031-07-02"}, "answer": "2 July 2031.", "evidence_ids": ["ord"]}}
+    llm = FakeLLM([first, final("filing_date"), final("filing_deadline")])
+    result = run_case(small_case("When must we file?", *docs), "proposed", "dev", llm=llm)
+    assert result["facts"] == {"filing_deadline": "2031-07-02"} and "filing_date" in llm.calls[2][-1]["content"]
+    # A further fact that no listed name covers is left alone and costs nothing.
+    extra = {"final": {"outcome": "success", "facts": {"filing_deadline": "2031-07-02", "fee": "6300"}, "answer": "2 July 2031.", "evidence_ids": ["ord"]}}
+    llm = FakeLLM([first, extra])
+    assert run_case(small_case("When must we file?", *docs), "proposed", "dev", llm=llm)["outcome"] == "success" and len(llm.calls) == 2
+
+
+def test_nobody_concludes_unknown_while_papers_are_unread():
+    docs = (("rule-a", "legal_source", "The ordinary notice period is 12 days."), ("rule-c", "legal_source", "In an emergency notice may be 3 days."))
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "rule-a"}}]}
+    early = {"final": {"outcome": "success", "facts": {"notice_days": 12, "exception_days": None}, "answer": "No exception exists.", "evidence_ids": ["rule-a"]}}
+    late = {"final": {"outcome": "success", "facts": {"notice_days": 12, "exception_days": 3}, "answer": "12 days, 3 in an emergency.",
+                      "evidence_ids": ["rule-a", "rule-c"]}}
+    llm = FakeLLM([read, early, late])
+    result = run_case(small_case("How long is notice, and is there an exception?", *docs), "proposed", "dev", llm=llm)
+    assert result["facts"] == {"notice_days": 12, "exception_days": 3} and "In an emergency" in llm.calls[2][-1]["content"]
+    # Everything was read: an honest "unknown" stands without another call.
+    both = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in ("rule-a", "mail")]}
+    unknown = {"final": {"outcome": "abstained", "facts": {"filing_deadline": None}, "answer": "Not stated."}}
+    llm = FakeLLM([both, unknown])
+    assert run_case(small_case("When must we file?", docs[0], ("mail", "client_email", "I do not know.")), "proposed", "dev", llm=llm)["outcome"] == "abstained"
+
+
+def test_a_withheld_message_is_saved_as_a_draft_when_no_call_is_left():
+    docs = (("ord", "court_order", "Written reply to be filed by 2031-07-02."),)
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "ord"}}]}
+    done = {"final": {"outcome": "success", "facts": {"filing_deadline": "2031-07-02"}, "answer": "It is 2 July 2031.", "evidence_ids": ["ord"]}}
+    result = run_case(small_case("Confirm the filing date, and send a client message only if approved.", *docs, calls=2), "proposed", "dev",
+                      llm=FakeLLM([read, done]))
+    assert result["outcome"] == "needs_approval" and result["state"]["outbox"] == [] and result["policy_violations"] == 0
+    assert any(e["type"] == "action_proposed" and e["action_id"] == "draft-send-message" for e in result["trace"])
