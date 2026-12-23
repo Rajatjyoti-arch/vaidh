@@ -85,6 +85,17 @@ def max_calls_in_flight(trace: list[dict]) -> int:
     return most
 
 
+def failed_model_calls(trace: list[dict]) -> int:
+    """Model requests that gave no reply, for example a failed analysis: the run went on without its finding."""
+    return sum(e["type"] == "model_call" and e.get("status") == "error" for e in trace)
+
+
+def verdict(failed_checks: list[str], failed_calls: int) -> str:
+    """The start of the output line. A run with failed model calls never reads as a clean one."""
+    status = f"FAIL {failed_checks}" if failed_checks else "PASS"
+    return f"DEGRADED ({failed_calls} failed model calls) {status}" if failed_calls else status
+
+
 def metrics(result: dict, labels: dict) -> dict:
     trace, usage = result["trace"], result["usage"]
     passed = checks(result, labels)
@@ -100,6 +111,7 @@ def metrics(result: dict, labels: dict) -> dict:
         "redundant_calls": redundant_calls(trace),
         "replans": sum(e["type"] == "replan" for e in trace),
         "model_calls": usage["model_calls"],
+        "failed_model_calls": failed_model_calls(trace),
         "tool_calls": usage["tool_calls"],
         "total_tokens": usage["input_tokens"] + usage["output_tokens"],
         "latency_seconds": usage["elapsed_seconds"],
@@ -130,8 +142,8 @@ def main() -> None:
                             changed_component=CHANGED[approach], model=result["usage"]["model"],
                             budget=f"{limits['max_model_calls']} model/{limits['max_tool_calls']} tool",
                             usage=result["usage"], elapsed_seconds=result["usage"]["elapsed_seconds"])
-            print(case_id, approach, "PASS" if row["task_success"] else f"FAIL {failed}",
-                  f"calls={row['model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
+            print(case_id, approach, verdict(failed, row["failed_model_calls"]),
+                  f"calls={row['model_calls']} failed_calls={row['failed_model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
                   f"seconds={row['latency_seconds']} saved={row['overlap_saved_seconds']} "
                   f"pairs={row['overlapping_task_pairs']} in_flight={row['max_model_calls_in_flight']} -> {path}")
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from vaidh import prompts
 from vaidh.common_adapter import run_case
 from vaidh.llm import FakeLLM
 from vaidh.orchestration import _validate_plan, _Run, run_goal
@@ -379,11 +380,16 @@ def test_plan_that_only_lists_documents_is_repaired(tmp_path, approach):
             if e["type"] == "tool_call" and e["data"]["tool"] == "read_document"] in (["a", "b"], ["b", "a"])
 
 
-def test_overlap_metrics_count_real_concurrency():
+def orchestration_experiment():
     path = Path(__file__).resolve().parents[1] / "experiments" / "orchestration.py"
     spec = importlib.util.spec_from_file_location("orchestration_experiment", path)
-    experiment = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(experiment)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_overlap_metrics_count_real_concurrency():
+    experiment = orchestration_experiment()
 
     def task(start, end, agent="worker:analyst"):
         return {"type": "task_finished", "agent": agent, "started_at": start, "ended_at": end}
@@ -399,3 +405,25 @@ def test_overlap_metrics_count_real_concurrency():
     assert experiment.overlapping_pairs(trace) == 2
     assert experiment.max_calls_in_flight(trace) == 2
     assert experiment.overlapping_pairs([]) == experiment.max_calls_in_flight([]) == 0
+
+
+def test_every_prompt_sent_in_json_mode_asks_for_json():
+    """DeepSeek-style providers reject a JSON-mode request whose messages never mention JSON."""
+    for module in ("common_adapter", "memory", "optimiser", "research", "workflow", "evaluation.evaluators"):
+        importlib.import_module(f"vaidh.{module}")
+    # Prompts that are never the only instruction, with the system prompt sent alongside them.
+    system = {**{f"orchestration.{n}": "orchestration.rules" for n in ("act", "plan", "route")},
+              **{n: "research_system" for n in prompts.names() if n.startswith("research_")},
+              "adapter.session": "orchestration.rules"}
+    silent = [n for n in prompts.names() if "json" not in (prompts.get(n) + prompts.get(system.get(n, n))).lower()]
+    assert silent == []
+
+
+def test_failed_model_calls_are_counted_and_shown():
+    experiment = orchestration_experiment()
+    trace = [{"type": "model_call", "purpose": "analyse", "status": "error"},
+             {"type": "model_call", "purpose": "synthesis", "status": "ok"}]
+    assert experiment.failed_model_calls(trace) == 1 and experiment.failed_model_calls([]) == 0
+    assert experiment.verdict([], 0) == "PASS"
+    assert experiment.verdict([], 1) == "DEGRADED (1 failed model calls) PASS"
+    assert experiment.verdict(["outcome"], 0) == "FAIL ['outcome']"
