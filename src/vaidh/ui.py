@@ -66,11 +66,18 @@ def format_datetime(value: Any) -> str:
 
 # How answers read on this page. The measured runs keep the instructions they were measured with.
 STYLE = """
-How to write "summary": answer first, in the first sentence. Short, plain sentences with everyday words, one idea each.
-Never use a dash to join clauses, never a semicolon, and no detail packed into brackets. Name a paper the way a colleague
-would, such as "the court notice" or "the tenant's corrected reply": no ids, version codes or field names in any text.
-Leave out what was not asked, and say nothing about yourself, your rules or your sources in general. A brief has at most
-six numbered points of one or two sentences. Any other answer has at most five sentences."""
+How to write "summary". You are a sharp colleague at the next desk, not a form.
+Match the person. Read how the request is written and answer in kind: their language or mix of languages, their level of
+formality, their own words for things. A quick casual question gets a quick plain answer. A formal request, a brief, a review or
+a comparison gets a finished memo. Vary how you open and build sentences; never fall back on stock phrases.
+Shape. The first one or two sentences are the answer itself, without a heading. A short question ends there, or a few sentences
+later. A memo goes on in parts, each headed by its own line "## Title", with titles that say something about this case. Where
+two sides or several items are compared, use a table: every line starts and ends with "|", cells are separated by "|", the first
+line names the columns, and cells are short. Mark at most five decisive words, amounts or dates in the whole answer with **two stars**.
+Freedom is for wording and shape only. Facts, amounts, dates, names and who said what come from the papers. Always say whose
+account it is. Write that both sides agree only if a paper of each side says so. Say plainly what is not known.
+Never use a dash to join clauses, never a semicolon, and no ids, version codes or field names. Name a paper the way a colleague
+would, such as "the court notice" or "the tenant's corrected reply". Say nothing about yourself, your rules or your method."""
 
 # Greetings and questions about the assistant need no papers and no model.
 _SMALL_TALK = re.compile(r"(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening)|thanks?|thank (?:you|u)|ok(?:ay)?|who (?:are|r) (?:you|u)"
@@ -80,7 +87,8 @@ _HELLO = ("I am the assistant for this case. I can find a date or a fact, compar
 
 
 def make_llm(profile: str) -> Any:
-    return LLM(profile, max_tokens=4000, timeout=180)
+    # A little freedom in wording. Quotes are still looked up letter for letter, and the measured runs stay at zero.
+    return LLM(profile, max_tokens=4000, timeout=180, temperature=.4)
 
 
 # -- workspace ---------------------------------------------------------------------------------------

@@ -240,7 +240,9 @@ function answer(entry) {
     return out.replace(/\b(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d)[\d:+.Z-]*)?(?!\w)/g, (all, y, m, d, time) => { const day = new Date(Date.UTC(y, m - 1, d)); return isNaN(day) ? all : day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + (time ? `, ${time}` : ""); });
   };
   // The last word and its links stay on one line, so a link never stands alone.
-  const line = s => { const t = plain(s.text), at = t.lastIndexOf(" ") + 1; return s.cites.length && s.cites.length < 5 ? [t.slice(0, at), h("span", { class: "tail" }, t.slice(at), s.cites.map(chip)), verdict(s)] : [t, s.cites.map(chip), verdict(s)]; };
+  const rich = t => t.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? h("strong", {}, part) : part));
+  const table = rows => h("div", { class: "sides" }, h("table", {}, rows.map(r => { const cells = plain(r.text).replace(/^\||\|$/g, "").split("|"); return h("tr", {}, cells.map((c, i) => h(r.kind === "columns" ? "th" : "td", {}, rich(c.trim()), i === cells.length - 1 ? r.cites.map(chip) : null))); })));
+  const line = s => { const t = plain(s.text), at = t.lastIndexOf(" ") + 1; if (t.includes("**")) return [rich(t), s.cites.map(chip), verdict(s)]; return s.cites.length && s.cites.length < 5 ? [t.slice(0, at), h("span", { class: "tail" }, t.slice(at), s.cites.map(chip)), verdict(s)] : [t, s.cites.map(chip), verdict(s)]; };
   const verdict = s => [s.verdict ? [" ", h("span", { class: `verdict ${VERDICT[s.verdict]?.[1] || "wait"}`, title: s.why || "" }, VERDICT[s.verdict]?.[0] || s.verdict)] : null];
   const groups = new Map();
   for (const s of entry.statements || [{ section: "", number: null, text: entry.answer, cites: [] }]) {
@@ -251,7 +253,14 @@ function answer(entry) {
   for (const [name, all] of groups) {
     const rows = all.filter(r => !r.follows), rest = r => { const out = [line(r)]; for (let i = all.indexOf(r) + 1; all[i]?.follows; i++) out.push(" ", line(all[i])); return out; };
     const item = r => h("li", { "data-n": r.number ? String(r.number) : "" }, h("div", {}, rest(r)));
-    if (!name) { box.append(...rows.map(r => r.number ? h("ol", {}, item(r)) : h("p", {}, rest(r)))); continue; }
+    if (!name) {
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (r.kind === "title") box.append(h("h3", { class: "part" }, plain(r.text)));
+        else if (r.kind === "columns" || r.kind === "row") { const from = i; while (rows[i + 1]?.kind === "row") i++; box.append(table(rows.slice(from, i + 1))); } else box.append(r.number ? h("ol", {}, item(r)) : h("p", {}, rest(r)));
+      }
+      continue;
+    }
     const list = h("ol", {}, rows.map(item));
     if (FOLDED.has(name)) box.append(h("details", {}, h("summary", {}, `${name} (${rows.length})`), list));
     else box.append(h("h3", {}, name), list);

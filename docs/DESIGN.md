@@ -37,5 +37,9 @@ It respects the settings for less motion and more contrast.
 changed, use no model. Papers are sent in one steady order, so that the provider can reuse the start of the previous request; the
 page shows how many tokens were reused. A document is kept in memory, never on disk, and cleared when the person changes.
 
+**Voice.** The assistant answers in the manner it is asked: casual or formal, in English, Hindi or a mix. A quick question gets a
+quick answer, a formal request a memo with titles and a comparison table. It is free in wording and shape only. Facts come from
+the papers, and code still looks up every quote letter for letter.
+
 **Safety.** Text from documents, people and the model is only ever set as text, never parsed as HTML. The page may load only
 its own files, and the server refuses requests that did not come from it.

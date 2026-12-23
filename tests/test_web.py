@@ -460,3 +460,10 @@ def test_orchestration_runs_in_the_app_reads_only_and_shows_its_timing(client, m
     assert done["statements"][0]["cites"][0]["start"] is not None
     assert any("Planned 2 tasks" in x.get("step", {}).get("text", "") for x in lines)
     assert not at(client, other).json()["actions"] and not at(client, other).json()["todo"]
+
+
+def test_a_memo_has_titles_and_a_table_whose_rows_carry_quotes():
+    rows = split("It is **disputed**.\n\n## What was paid\n\n| Point | Aster | Horizon |\n|---|---|---|\n| Paid | INR 80,000 [a:v1] | INR 480,000. In full |\n\nNothing else.", {"a:v1"})
+    assert [(r["kind"], r["text"]) for r in rows] == [("text", "It is **disputed**."), ("title", "What was paid"), ("columns", "| Point | Aster | Horizon |"),
+                                                      ("row", "| Paid | INR 80,000 | INR 480,000. In full |"), ("text", "Nothing else.")]
+    assert rows[3]["refs"] == ["a:v1"] and rows[1]["refs"] == []
