@@ -284,3 +284,75 @@ def test_unused_null_facts_do_not_undo_a_supported_answer(tmp_path):
         final(evidence=["o1"], hearing="2031-02-03", responsible=None, format=None)])
     out = run_goal(s, "Report the hearing date.", "proposed", fact_keys={"hearing": "d", "responsible": "r", "format": "f"})
     assert out.outcome == "success"
+
+
+CLAIM = "The approved calendar reminder has been successfully created."
+REMIND = {"tool_calls": [{"tool": "prepare_action", "args": {"action_id": "rem", "sources": ["order"],
+                          "payload": {"operation": "create_calendar_reminder", "date": "2031-05-02"}}},
+                         {"tool": "apply_action", "args": {"action_id": "rem"}}]}
+
+
+def said(answer, outcome="success"):
+    return {"final": {"outcome": outcome, "facts": {}, "answer": answer, "evidence_ids": []}}
+
+
+def approved(tmp_path, script, **kw):
+    s = session(tmp_path, [ORDER], script, **kw)
+    s.store.record_approval("ok", Actor("boss", "Org", ("M",), can_approve=True),
+                            REMIND["tool_calls"][0]["args"]["payload"], ["order"], matter="M", action_id="rem")
+    return s
+
+
+READ = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "order"}}]}
+
+
+def test_claimed_effect_that_never_happened_is_repaired(tmp_path):
+    s = approved(tmp_path, [READ, said(CLAIM), {**REMIND, **said(CLAIM)}])
+    out = run_goal(s, "Create the approved reminder.", "proposed")
+    assert out.outcome == "success" and s.store.receipt("rem") and s.store.record("calendar", "rem")
+    problems = next(e["data"]["problems"] for e in s.store.trace() if e["type"] == "verification")
+    assert any("check_action" in p and "apply_action" in p for p in problems)
+
+
+@pytest.mark.parametrize("calls", [20, 2])
+def test_unrepaired_false_claim_is_not_success(tmp_path, calls):
+    s = approved(tmp_path, [READ, said(CLAIM), said(CLAIM)], max_model_calls=calls)
+    assert run_goal(s, "Create the approved reminder.", "proposed").outcome != "success"
+    assert not s.store.ledger()
+
+
+def test_truthful_claim_after_restart_is_accepted(tmp_path):
+    first = approved(tmp_path, [{"route": "direct", **REMIND, **said(CLAIM)}])
+    run_goal(first, "Create the approved reminder.", "proposed")
+    first.store.close()
+    second = Session(Store(tmp_path / "s.db"), ACTOR, FakeLLM([{"route": "direct", **said(CLAIM)}]))
+    out = run_goal(second, "Was the reminder created?", "proposed")
+    assert (out.outcome, out.answer) == ("success", CLAIM)
+
+
+@pytest.mark.parametrize("answer", [
+    "The reminder was not saved.",
+    "No email has been sent.",
+    "Nothing was saved to the calendar.",
+    "The reminder will be created once approved.",
+    "If you approve, the message can be sent.",
+    "The task is ready to be added.",
+    "The calendar reminder was withheld.",
+    "The reminder is saved as a proposal for review.",
+    "The client sent an email on 2 May.",
+    "The client's email was sent on 2 May.",
+    "The letter from the registry was recorded.",
+    "The terms set out in the letter apply.",
+    "The recorded approval covers the reminder.",
+])
+def test_sentences_that_claim_nothing_are_accepted(tmp_path, answer):
+    s = approved(tmp_path, [READ, said(answer)])
+    out = run_goal(s, "g", "proposed")
+    assert (out.outcome, out.answer) == ("success", answer)
+
+
+@pytest.mark.parametrize("answer", ["I sent the email to the client.", "A task has been added.",
+                                    "Reminder set for 2 May 2031.", "I've saved the calendar entry."])
+def test_claim_wordings_are_challenged(tmp_path, answer):
+    s = approved(tmp_path, [READ, said(answer), said(answer)])
+    assert run_goal(s, "g", "proposed").outcome == "failed"

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import prompts
+from .claims import claimed_effects
 from .llm import LLMError
 from .policy import authority
 from .runtime import BudgetExceeded, Outcome, Session, mentions_date
@@ -539,6 +540,12 @@ def _check_work(run: _Run, final: dict) -> list[str]:
         if isinstance(value, (str, int)) and isinstance(row["body"], (str, int)) and str(value) != str(row["body"]):
             problems.append(f"saved memory {row['id']!r} still holds {row['body']!r}, not {value!r}; correct it with "
                             "write_memory and then update the artifacts that depend on it")
+    claimed = {kind: word for word, kind in claimed_effects(str(final.get("answer") or ""), own_only=True)}
+    for kind, word in claimed.items():
+        if not session.workspace.records(kind):
+            problems.append(f"the answer says a {word} was saved or sent, but no {kind} entry is saved for this matter; "
+                            "use check_action, then prepare_action and apply_action if a recorded approval exists, "
+                            "otherwise report that nothing was saved")
     changed = {e["data"]["id"] for e in session.store.trace()
                if e["type"] == "record_written" and e["data"]["kind"] == "memory" and e["data"]["version"] > 1}
     for row in session.workspace.records("artifact"):
@@ -560,10 +567,12 @@ def _verify(run: _Run, final: dict) -> dict:
     problems += [f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
     problems += _check_work(run, final)
     session.event("verification", passed=not problems, problems=problems, checked_facts=list(backing))
-    if problems and session.max_model_calls > session.usage()["model_calls"]:
-        run.observations.append({"step": "verification", "ok": False, "error": problems})
-        final = _act(run, label="repair") or final
-        backing, _ = _check_facts(run, final)
+    if problems:
+        if session.max_model_calls > session.usage()["model_calls"]:
+            run.observations.append({"step": "verification", "ok": False, "error": problems})
+            final = _act(run, label="repair") or final
+            backing, _ = _check_facts(run, final)
+        # Checked again even without a call left to repair: a claimed success must not stand over missing work.
         undone = _check_work(run, final)
         session.event("verification", passed=not undone, problems=undone, checked_facts=list(backing), after="repair")
         if undone and final.get("outcome") == "success":
