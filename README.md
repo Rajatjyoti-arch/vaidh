@@ -97,7 +97,7 @@ VAIDH_PROFILE=main python check.py --output proposed.json --agent <repo>/.venv/b
 
 Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
 
-**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen (git tag `freeze-1`).
+**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest.
 `post_fix` runs repeat a comparison after a fault was found in its final run; both are kept and never pooled.
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
