@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -26,6 +27,7 @@ CASES = ("R01", "R02")
 MODEL_CALLS, TOOL_CALLS = 12, 80
 BUDGET = f"{MODEL_CALLS} model calls, {TOOL_CALLS} tool calls"
 # All strategies share the plain profile; retrieve_verify is repeated on metadata so only the profile changes.
+_NO_VERDICT = re.compile(r"^not (checked|verified)\b|so the passage was not checked$")
 MATRIX = [(s, "plain") for s in research.STRATEGIES] + [("retrieve_verify", "metadata")]
 
 
@@ -64,6 +66,8 @@ def operational_metrics(out: dict, session: Session, elapsed: float) -> dict:
         "model_calls": usage["model_calls"], "input_tokens": usage["input_tokens"],
         "output_tokens": usage["output_tokens"], "latency_seconds": round(elapsed, 2),
         "findings_accepted": (len(accepted), len(findings)),
+        # Left uncertain only because verification never reached them: not a judgement on the finding.
+        "findings_unchecked": sum(f["status"] == "uncertain" and bool(_NO_VERDICT.search(f["reason"])) for f in findings),
         "evidence_items_verified": sum(len(f["evidence"]) for f in accepted),
         "offsets_exact": (exact, len(spans)),
         "citation_links_resolved": (sum(c["resolved"] for c in out["citation_links"]), len(out["citation_links"])),
@@ -88,6 +92,8 @@ def run_cell(question_id: str, strategy: str, profile: str, args, llm) -> Path:
                     question=question_id, changed_component="strategy" if profile == "plain" else "retrieval_profile",
                     phase=args.phase, model=llm.model, budget=BUDGET, usage=session.usage(), elapsed_seconds=elapsed)
     print(f"{question_id} {strategy}/{profile}: {json.dumps(metrics)}\n  stop: {out['stop_reason']}\n  saved {path}")
+    if metrics["findings_unchecked"]:
+        print(f"  WARNING: {metrics['findings_unchecked']} findings got no verdict; they were not rejected")
     if not metrics["semantic_hits"][0]:
         print(f"  WARNING: lexical retrieval only, so profiles cannot differ ({retrieval.encoder_status()['reason']})")
     return path

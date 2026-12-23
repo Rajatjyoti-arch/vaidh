@@ -1,9 +1,10 @@
+import importlib.util
 import json
 import re
 
 import pytest
 
-from vaidh import config, data, research, retrieval
+from vaidh import config, data, prompts, research, retrieval
 from vaidh.llm import FakeLLM, LLMError
 from vaidh.policy import Actor
 from vaidh.runtime import Session
@@ -205,8 +206,6 @@ def test_judge_claims_cites_evidence_and_keeps_order(strategy):
 
 
 def test_runner_loads_only_listed_context_and_records_metrics(tmp_path, monkeypatch, capsys):
-    import importlib.util
-
     spec = importlib.util.spec_from_file_location("investigation", config.REPO_ROOT / "experiments/investigation.py")
     runner = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runner)
@@ -226,3 +225,89 @@ def test_runner_loads_only_listed_context_and_records_metrics(tmp_path, monkeypa
 def test_decorated_item_ids_still_reach_their_finding():
     assert [research._short_id(v) for v in ("P1", "ITEM P1", "item c12", "CLAIM Q3:", None)] == \
         ["P1", "P1", "C12", "Q3", "None"]
+
+
+def copies_the_example(bad_replies):
+    """`scripted`, but the first `bad_replies` verification replies name their items as an example id might."""
+    seen = []
+
+    def reply(messages):
+        out = scripted(messages)
+        prompt = messages[-1]["content"]
+        if "verdicts" in out:
+            seen.append(prompt)
+            if len(seen) <= bad_replies:
+                out = {**out, "verdicts": [{**v, "id": f"Z{n}"} for n, v in enumerate(out["verdicts"], 1)]}
+        return out
+    return reply, seen
+
+
+def mismatches(session):
+    return [e["data"] for e in session.store.trace() if e["type"] == "verdict_ids_mismatch"]
+
+
+def unchecked(out):
+    return sum(f["reason"].startswith("not checked") for f in out["findings"])
+
+
+@pytest.mark.parametrize("bad, calls, left_unchecked", [(0, 1, 0), (1, 2, 0), (2, 2, 1)])
+def test_wrong_verdict_ids_are_asked_again_once_and_never_guessed(bad, calls, left_unchecked):
+    reply, seen = copies_the_example(bad)
+    session = make_session(FakeLLM(reply))
+    out = research.investigate(session, "Does a certificate bar a claim?", "retrieve_verify")
+    assert len(seen) == calls and unchecked(out) == left_unchecked
+    assert seen[0].rstrip().endswith("copied exactly: F1")
+    assert [m["expected"] for m in mismatches(session)] == [["F1"]] * bad
+    assert [m["received"] for m in mismatches(session)] == [["Z1"]] * bad
+    assert [f["status"] for f in out["findings"] if f["id"] == "F1"] == ["uncertain" if left_unchecked else "accepted"]
+
+
+def test_no_second_request_without_a_call_left():
+    reply, seen = copies_the_example(9)
+    session = make_session(FakeLLM(reply), max_model_calls=2)
+    out = research.investigate(session, "Does a certificate bar a claim?", "retrieve_verify")
+    assert len(seen) == 1 and unchecked(out) == 1 and len(mismatches(session)) == 1
+
+
+def test_only_the_missing_item_is_asked_again():
+    asked = []
+
+    def reply(messages):
+        prompt = messages[-1]["content"]
+        out = scripted(messages)
+        if "Judge each claim" in prompt:
+            asked.append(re.findall(r"^CLAIM (Q\d+)", prompt, re.M))
+            if len(asked) == 1:
+                out["verdicts"][1]["id"] = "Q9"
+        return out
+    session = make_session(FakeLLM(reply))
+    out = research.judge_claims(session, [SAVED, "Fifth claim on limitation of appeals."], "retrieve_verify")
+    assert asked == [["Q1", "Q2"], ["Q2"]] and [o["verdict"] for o in out] == ["accepted", "accepted"]
+    assert mismatches(session)[0]["received"] == ["Q1", "Q9"]
+
+
+@pytest.mark.parametrize("bad, calls, verdict", [(0, 1, "accepted"), (1, 2, "accepted"), (2, 2, "uncertain")])
+def test_claim_verdicts_with_wrong_ids(bad, calls, verdict):
+    reply, seen = copies_the_example(bad)
+    session = make_session(FakeLLM(reply))
+    [row] = research.judge_claims(session, [SAVED], "retrieve_verify")
+    assert len(seen) == calls and row["verdict"] == verdict
+    assert row["reason"].startswith("not checked") is (verdict == "uncertain")
+
+
+def test_no_instruction_shows_an_item_id_to_copy():
+    for name in ("research_verify", "research_claims", "research_round", "research_reconcile"):
+        assert not re.search(r'"id":\s*"[A-Z]\d+"', prompts.get(name)), name
+
+
+def test_findings_without_a_verdict_are_counted_in_the_metrics():
+    spec = importlib.util.spec_from_file_location("investigation_metrics", config.REPO_ROOT / "experiments/investigation.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    reply, _ = copies_the_example(2)
+    session = make_session(FakeLLM(reply))
+    out = research.investigate(session, "Does a certificate bar a claim?", "retrieve_verify")
+    assert runner.operational_metrics(out, session, 1.0)["findings_unchecked"] == 1
+    session = make_session()
+    out = research.investigate(session, "Does a certificate bar a claim?", "retrieve_verify")
+    assert runner.operational_metrics(out, session, 1.0)["findings_unchecked"] == 0

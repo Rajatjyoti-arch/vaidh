@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Any
 
@@ -46,13 +47,13 @@ Return {"issues": [{"question": string, "search_query": string}]}""")
 prompts.register("research_round", """
 You are part way through an investigation. Use the new passages to add findings and to update the open issues.
 Return {"findings": [{"statement", "stance": "supports"|"opposes"|"qualifies"|"context", "evidence": ["S1"], "reason"}],
- "revise": [{"id": "F1", "statement": string, "stance": string, "because": string}],
+ "revise": [{"id": string, "statement": string, "stance": string, "because": string}],
  "issues": [{"question", "status": "open"|"answered"|"unanswerable", "search_query": string}],
  "follow_citations": [document_id], "read": [{"document_id", "query"}],
  "competing_interpretations": [{"interpretation", "evidence": ["S1"], "what_would_make_it_convincing"}],
  "missing_evidence": [string], "next_steps": [string], "expected_gain": "high"|"low", "why": string}
 "findings" holds only new claims that the cited sentences themselves say. Use "revise" to narrow or correct an
-earlier finding. Set "expected_gain" to "low" when another round is unlikely to change the conclusion, and say why.
+earlier finding; copy its "id" exactly from FINDINGS SO FAR. Set "expected_gain" to "low" when another round is unlikely to change the conclusion, and say why.
 Use "follow_citations" or "read" only when it would close an open issue. Be brief.""")
 
 prompts.register("research_challenge_plan", """
@@ -87,7 +88,8 @@ of facts or the outcome line while the statement presents a court's rule.
 "uncertain": only partly supported, context is insufficient, or it quotes another case whose standing here is unclear.
 "always", "never", "necessarily" and similar need the court to say it that universally. A client document
 establishes only that a party asserted something.
-Return {"verdicts": [{"id": "P1", "verdict": "accepted"|"rejected"|"uncertain", "reason": string}]}""")
+Return {"verdicts": [{"id": string, "verdict": "accepted"|"rejected"|"uncertain", "reason": string}]}
+Copy each verdict's "id" exactly from its ITEM line.""")
 
 prompts.register("research_conclude", """
 Also return "answer": 3 to 6 sentences answering the question using only items you accept (include those already
@@ -105,8 +107,8 @@ Judge each claim only against the passages listed under it.
 submission or an outcome line presented as a rule.
 "uncertain": the passages do not settle it either way.
 "always", "never", "necessarily" and similar need the court to say it that universally, with no passage limiting it.
-Return {"verdicts": [{"id": "Q1", "verdict", "evidence": ["S1"], "reason": string, "search_query": string}]}
-"search_query" is only for uncertain claims: what another search should look for.""")
+Return {"verdicts": [{"id": string, "verdict", "evidence": ["S1"], "reason": string, "search_query": string}]}
+Copy each verdict's "id" exactly from its CLAIM line. "search_query" is only for uncertain claims: what another search should look for.""")
 
 _ABSOLUTE = re.compile(r"\b(always|never|necessarily|invariably|automatically|every|all|any|cannot|conclusive(?:ly)?)\b", re.I)
 _OUTCOME = re.compile(r"\b(appeals?|petitions?|suits?)\b.{0,80}\b(allowed|dismissed|succeeds?|fails?|disposed)\b"
@@ -611,6 +613,36 @@ def _verdict_of(row: Any) -> tuple[str, str]:
     return verdict, str(row.get("reason") or "")
 
 
+def _ask_verdicts(work: _Work, purpose: str, instructions: list[str], ids: list[str],
+                  compose: Callable[[list[str], dict], str]) -> tuple[dict[str, dict], list[dict]]:
+    """Verdict rows by item id, and the replies. Items no reply named are asked once more; ids are never guessed."""
+    rows: dict[str, dict] = {}
+    replies: list[dict] = []
+    missing = ids
+    for attempt in (1, 2):
+        body = compose(missing, rows)
+        if missing:
+            body += f"\n\nReturn one verdict for each of these ids, copied exactly: {', '.join(missing)}"
+        try:
+            reply = work.ask(purpose, instructions, body, "verdicts")
+        except BudgetExceeded:
+            if attempt == 1:
+                raise
+            break  # keep what the first reply did settle
+        if not reply:
+            break
+        replies.append(reply)
+        got = {_short_id(r.get("id")): r for r in _list(reply.get("verdicts")) if isinstance(r, dict)}
+        rows.update({i: got[i] for i in missing if i in got})
+        left = [i for i in missing if i not in rows]
+        if missing and (left or set(got) - set(missing)):
+            work.s.event("verdict_ids_mismatch", expected=missing, received=list(got))
+        missing = left
+        if not missing or work.calls_left() <= 0:
+            break
+    return rows, replies
+
+
 def _verify(work: _Work, draft: _Draft, offered: dict | None) -> tuple[str, dict | None]:
     """Code checks, then entailment in batches. Returns the answer and the offered-passage verdict."""
     blocks: list[tuple[dict, str]] = []
@@ -627,6 +659,7 @@ def _verify(work: _Work, draft: _Draft, offered: dict | None) -> tuple[str, dict
             if not all(shown):
                 finding["reason"] = "surrounding text could not be read, so the passage was not checked"
                 continue
+            finding["reason"] = "not verified: budget exhausted"  # stands only if no verdict is reached
             flag = "\nNote: uses absolute wording." if _ABSOLUTE.search(finding["statement"]) else ""
             blocks.append((finding, f"ITEM {finding['id']}: {finding['statement']}{flag}\n" + "\n".join(shown)))
     del draft.findings[14:]
@@ -655,16 +688,21 @@ def _verify(work: _Work, draft: _Draft, offered: dict | None) -> tuple[str, dict
             break
         instructions = ["research_verify"] + (["research_conclude"] if last else []) \
             + (["research_offered"] if last and offered_block else [])
-        body = f"BACKGROUND QUESTION: {work.question}\n\n" + "\n\n".join(b for _, b in batch)
-        if last:
-            done = [f["statement"] for f in draft.findings if f["status"] == "accepted"]
-            body += ("\nAlready accepted: " + " | ".join(done) if done else "") + offered_block
-        reply = work.ask("verify", instructions, body, "verdicts") if work.calls_left() > 0 else None
-        rows = {_short_id(r.get("id")): r for r in _list((reply or {}).get("verdicts")) if isinstance(r, dict)}
+
+        def compose(ids: list[str], rows: dict) -> str:
+            body = f"BACKGROUND QUESTION: {work.question}\n\n" + "\n\n".join(b for f, b in batch if f["id"] in ids)
+            if last:
+                done = [f["statement"] for f in draft.findings
+                        if f["status"] == "accepted" or _verdict_of(rows.get(f["id"]))[0] == "accepted"]
+                body += ("\nAlready accepted: " + " | ".join(done) if done else "") + offered_block
+            return body
+
+        rows, replies = _ask_verdicts(work, "verify", instructions, [f["id"] for f, _ in batch], compose) \
+            if work.calls_left() > 0 else ({}, [])
         for finding, _ in batch:
             finding["status"], finding["reason"] = _verdict_of(rows.get(finding["id"]))
-        if last and reply:
-            answer = str(reply.get("answer") or "")
+        for reply in replies if last else []:  # a second reply, if any, is the later word
+            answer = str(reply.get("answer") or "") or answer
             said = reply.get("offered")
             if offered_block and isinstance(said, dict) and isinstance(said.get("supports"), bool):
                 offered_verdict = {"supports": said["supports"], "reason": str(said.get("reason") or "")}
@@ -899,11 +937,14 @@ def _entail(work: _Work, pending: dict[int, tuple[str, list[dict]]], results: di
     for at in range(0, len(numbers), 4):
         batch = numbers[at:at + 4]
         blocks = {n: _claim_block(work, n, *pending[n]) for n in batch}
-        body = "\n\n".join(blocks.values())
-        if work.matter_context:
-            body += f"\n\n<matter_context>\n{work.matter_context[:1500]}\n</matter_context>"
-        reply = work.ask("claims", ["research_claims"], body, "verdicts")
-        rows = {_short_id(r.get("id")): r for r in _list((reply or {}).get("verdicts")) if isinstance(r, dict)}
+
+        def compose(ids: list[str], _: dict) -> str:
+            body = "\n\n".join(b for n, b in blocks.items() if f"Q{n}" in ids)
+            if work.matter_context:
+                body += f"\n\n<matter_context>\n{work.matter_context[:1500]}\n</matter_context>"
+            return body
+
+        rows, _ = _ask_verdicts(work, "claims", ["research_claims"], [f"Q{n}" for n in batch], compose)
         for n in batch:
             row = rows.get(f"Q{n}")
             verdict, reason = _verdict_of(row)
