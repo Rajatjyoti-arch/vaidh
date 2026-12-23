@@ -12,7 +12,7 @@ notice what a change affects, and act only on exact, current approvals. Every ta
 
 ```mermaid
 flowchart TB
-    UI["Streamlit app"] --> S
+    UI["Web app"] --> S
     CLI["Benchmark adapter: agent.py, baseline.py"] --> S
     REPLAY["Story replay: vaidh.story"] --> S
     S["Session: one person, one request<br/>call budgets, tools, faults, trace"]
@@ -69,7 +69,7 @@ Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 ## Run it
 
 ```sh
-.venv/bin/streamlit run app.py                                             # the app, on this machine only
+.venv/bin/python app.py                                                     # the app, on this machine only: http://localhost:8501
 .venv/bin/python -m vaidh.story --strategy adaptive --profile main --out state/demo   # connected story (PYTHONPATH=src)
 ```
 
@@ -139,7 +139,7 @@ I led this project: its direction, its scope and the engineering decisions behin
 
 ## Reused work and AI assistance
 
-**Libraries and data:** NumPy, Streamlit, Sentence Transformers with the supplied `bge-m3` encoder, pytest and the supplied
+**Libraries and data:** NumPy, Starlette, Uvicorn, pypdf, the Inter and Source Serif fonts (SIL Open Font License), Sentence Transformers with the supplied `bge-m3` encoder, pytest and the supplied
 data pack. Published ideas are credited in [docs/INSPIRATION.md](docs/INSPIRATION.md); I did not copy source code from them.
 
 **AI assistance:** I used Claude Code for AI-assisted coding, and OpenAI Codex and Gemini (Antigravity) for code review.

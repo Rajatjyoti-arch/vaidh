@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAIDH</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="sprite">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.6-4.6"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4v13H7zM14 3.5v4h4M10 12h5M10 15.5h5"/></symbol>
+  <symbol id="i-court" viewBox="0 0 24 24"><path d="M4 9.5L12 4l8 5.5zM6 10v7M10 10v7M14 10v7M18 10v7M4 20h16"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.4-3.4 2.6-5 5.500-5s5.100 1.600 5.500 5M15.500 6a3 3 0 010 5.200M17 14.300c2 .6 3.200 2.200 3.500 4.700"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.500 11V8a3.500 3.500 0 017 0v3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="18" cy="12" r=".6"/></symbol>
+</svg>
+<header class="bar glass">
+  <nav aria-label="Breadcrumb"><ol id="crumbs"></ol></nav>
+  <button class="find" id="find"><svg><use href="#i-search"/></svg><span>Find or do</span><kbd>Ctrl K</kbd></button>
+  <button class="icon" id="lab" aria-label="How it was tested" title="How it was tested"><svg><use href="#i-chart"/></svg></button>
+  <button class="icon" id="more" aria-label="Demo controls" title="Demo controls" aria-haspopup="menu"><svg><use href="#i-dots"/></svg></button>
+  <button class="person" id="person" aria-haspopup="menu"></button>
+</header>
+<main id="desk">
+  <section class="panel glass" id="sources" aria-label="Sources"></section>
+  <section class="panel glass" id="assistant" aria-label="Assistant">
+    <div class="scroll" id="talk" tabindex="-1"></div>
+    <form id="ask" autocomplete="off">
+      <textarea id="question" rows="1" aria-label="Ask about this case, or give it a job" placeholder="Ask about this case, or give it a job"></textarea>
+      <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
+    </form>
+  </section>
+  <section class="panel glass" id="work" aria-label="Needs you"></section>
+</main>
+<main id="tested" class="glass panel" hidden></main>
+<svg id="thread" aria-hidden="true"><path/><circle r="3.500"/><circle r="3.500"/></svg>
+<div id="layer"></div>
+<div id="say" class="sr" aria-live="polite"></div>
+<noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

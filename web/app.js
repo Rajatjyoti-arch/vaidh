@@ -1,0 +1,505 @@
+// All text from documents, people and the model is set with textContent. Nothing is ever parsed as HTML.
+const $ = id => document.getElementById(id);
+const SVG = "http://www.w3.org/2000/svg";
+const icon = name => { const s = document.createElementNS(SVG, "svg"), u = document.createElementNS(SVG, "use"); u.setAttribute("href", `#i-${name}`); s.append(u); return s; };
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else if (key === "class") el.className = value;
+    else el.setAttribute(key, value === true ? "" : value);
+  }
+  el.append(...kids.flat(9).filter(k => k !== null && k !== undefined && k !== false && k !== ""));
+  return el;
+}
+const keep = (key, fallback) => { try { return localStorage.getItem(`vaidh:${key}`) ?? fallback; } catch { return fallback; } };
+const save = (key, value) => { try { localStorage.setItem(`vaidh:${key}`, value); } catch { /* private window */ } };
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+// -- state and cache ----------------------------------------------------------------------------------
+let person = keep("person", "nisha"), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
+const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), lose: false };
+// A document version never changes, so its text is fetched once per person and kept in memory only.
+const texts = new Map(), cases = new Map();
+let tests = null;
+
+async function call(path, init = {}) {
+  let reply;
+  try {
+    reply = await fetch(`${path}${path.includes("?") ? "&" : "?"}as=${encodeURIComponent(person)}`,
+      { ...init, headers: { "X-VAIDH": "1", ...(init.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json" } : {}) } });
+  } catch { throw new Error("The app is not running. Start it again, then reload this page."); }
+  if (!reply.ok) throw new Error((await reply.json().catch(() => ({}))).error || "Something went wrong. Try again.");
+  return reply;
+}
+const post = (path, body) => call(path, { method: "POST", body: JSON.stringify({ profile: options.profile || undefined, strategy: options.strategy, ...body }) });
+
+function text(ref) {
+  const key = `${person} ${ref}`;
+  if (!texts.has(key)) {
+    const wait = call(`/api/source?ref=${encodeURIComponent(ref)}`).then(r => r.json());
+    wait.catch(() => texts.delete(key));
+    texts.set(key, wait);
+  }
+  return texts.get(key);
+}
+
+async function load() {
+  const who = person;
+  if (cases.has(who)) { state = cases.get(who); draw(); }
+  try {
+    const next = await (await call("/api/case")).json();
+    if (who !== person) return;
+    const known = state && state.person.id === who ? new Set(state.sources.map(s => s.ref)) : null;
+    fresh = new Set(known ? next.sources.filter(s => !known.has(s.ref)).map(s => s.ref) : []);
+    cases.set(who, state = next);
+    draw();
+  } catch (error) {
+    if (who !== "nisha" && !state) { person = "nisha"; return load(); }
+    toast(error.message);
+  }
+}
+
+// -- address, breadcrumbs --------------------------------------------------------------------------------
+// #/ is the case, #/source/<ref> a document, #/tested the results. The browser's back button works everywhere.
+const go = hash => { if (location.hash === hash) route(); else location.hash = hash; };
+const sourceLink = ref => `#/source/${encodeURIComponent(ref)}`;
+function route() {
+  const [, place, ref] = location.hash.split("/");
+  $("tested").hidden = place !== "tested";
+  $("desk").hidden = place === "tested";
+  $("lab").setAttribute("aria-pressed", place === "tested");
+  if (place === "tested") { closeSource(); drawTests(); } else if (place === "source" && ref) showSource(decodeURIComponent(ref)); else closeSource();
+  crumbs();
+}
+function crumbs() {
+  if (!state) return;
+  const place = location.hash.split("/")[1], here = open && (open.title + (open.version ? `, version ${open.version}` : ""));
+  const trail = [[state.title, () => go("#/")]];
+  if (place === "tested") trail.push(["How it was tested"]);
+  if (place === "source") { trail.push(["Sources", () => go("#/")]); if (here) trail.push([here]); }
+  $("crumbs").replaceChildren(...trail.map(([label, act], i) => h("li", {}, i < trail.length - 1
+    ? h("button", { onclick: act, title: label }, label) : h("span", { "aria-current": "page", title: label }, label))));
+  document.title = `${trail.at(-1)[0]} | VAIDH`;
+}
+
+// -- sources ----------------------------------------------------------------------------------------------
+const KIND = { "Court notice": "court", "Court order": "court", Message: "mail", Email: "mail", "Meeting record": "people" };
+const AUDIENCE = { team_internal: "Team only", lawyer_private: "Lawyers only" };
+const label = s => [s.from, s.version ? `Version ${s.version}` : null, s.date].filter(Boolean).join(", ");
+function drawSources() {
+  const row = s => h("button", { class: `src${s.current ? "" : " old"}${fresh.has(s.ref) ? " fresh" : ""}`, onclick: () => { forget(); go(sourceLink(s.ref)); }, onpointerenter: () => text(s.ref).catch(() => 0) },
+    h("span", {}, icon(KIND[s.kind] || "doc")),
+    h("span", {}, h("b", {}, s.title), h("small", {}, label(s) || s.kind, AUDIENCE[s.visibility] ? [" ", h("span", { class: "only" }, icon("lock"), AUDIENCE[s.visibility])] : null)));
+  const now = state.sources.filter(s => s.current).reverse(), old = state.sources.filter(s => !s.current).reverse();
+  $("sources").replaceChildren(
+    h("div", { class: "head" }, h("h2", {}, "Sources"), h("button", { class: "round", "aria-label": "Add a document", title: "Add a document", onclick: () => addSheet() }, icon("plus"))),
+    h("div", { class: "scroll list" }, now.map(row),
+      now.length ? null : h("p", { class: "group" }, "Papers you may see will appear here. Add one with the plus button."),
+      old.length ? [h("p", { class: "group" }, "Replaced, kept for the record"), old.map(row)] : null));
+  fresh = new Set();
+}
+
+// Line breaks from narrow scans become spaces of the same length, so positions of quotes stay exact.
+const flow = t => t.replace(/([^\n]{58,}[^\n.?!:])\n(?=[^\n\s])(?!(?:[A-Z]\d+\.|\[|[-*•]|\d+[.)]|From:|Subject:))/g, "$1 ");
+let wanted = null; // the quote to mark, and the citation it belongs to
+function forget() { wanted = null; document.querySelectorAll(".cite[aria-pressed=true]").forEach(c => c.setAttribute("aria-pressed", "false")); }
+
+async function showSource(ref) {
+  const mark = wanted && wanted.ref === ref ? wanted : null;
+  $("desk").classList.add("reading");
+  let doc;
+  try { doc = await text(ref); } catch (error) { toast(error.message); return go("#/"); }
+  if (decodeURIComponent(location.hash.split("/")[2] || "") !== ref) return;
+  const card = state?.sources.find(s => s.ref === ref) || doc;
+  open = { ...doc, ...card };
+  const body = h("div", { class: "text" }), shown = flow(doc.text);
+  if (mark && mark.start !== null) body.append(shown.slice(0, mark.start), h("mark", {}, shown.slice(mark.start, mark.end)), shown.slice(mark.end));
+  else body.append(shown);
+  const change = state?.changed.find(c => c.old === ref || c.new === ref);
+  const paper = h("div", { class: "paper", tabindex: "-1" },
+    h("h1", {}, open.title),
+    h("p", { class: "about quiet" }, [open.kind === open.title ? "" : open.kind, label(open)].filter(Boolean).join(", ")),
+    open.replaced_by || change ? h("div", { class: "swap" },
+      open.replaced_by ? h("p", {}, h("b", { class: "bad" }, "Do not rely on this version. "), h("button", { onclick: () => { forget(); go(sourceLink(open.replaced_by)); } }, "Open the current one")) : h("p", {}, h("b", {}, "What changed")),
+      change?.after ? [h("p", { class: "was" }, change.before), h("p", { class: "now" }, change.after)] : null) : null,
+    mark && mark.start === null ? h("p", { class: "about wait" }, "The answer names this document, but no exact sentence was matched. Read it before relying on it.") : null,
+    body);
+  $("sources").querySelector(".reader")?.remove();
+  $("sources").querySelectorAll(":scope > :not(.reader)").forEach(e => { e.hidden = true; });
+  $("sources").append(h("div", { class: "reader" },
+    h("div", { class: "head" }, h("button", { class: "icon", "aria-label": "Back to all sources", onclick: () => go("#/") }, icon("back")), h("h2", {}, "Source")), paper));
+  crumbs();
+  const spot = paper.querySelector("mark");
+  if (spot) { // the panel is still growing, which moves the words: hold them in view until it has settled or the reader scrolls
+    const until = performance.now() + 700; let held = true;
+    for (const own of ["wheel", "touchstart", "keydown", "pointerdown"]) paper.addEventListener(own, () => { held = false; }, { once: true, passive: true });
+    (function hold(now) {
+      if (!held || !spot.isConnected) return;
+      paper.scrollTop += spot.getBoundingClientRect().top - paper.getBoundingClientRect().top - paper.clientHeight / 2.6;
+      if (now < until) requestAnimationFrame(hold);
+    })(performance.now());
+  }
+  tie(mark);
+}
+function closeSource() {
+  open = null; forget(); untie();
+  $("desk").classList.remove("reading");
+  $("sources").querySelector(".reader")?.remove();
+  $("sources").querySelectorAll("[hidden]").forEach(e => { e.hidden = false; });
+}
+
+// -- the thread: from a claim to the words that prove it ------------------------------------------------------
+let tied = 0;
+function untie() { cancelAnimationFrame(tied); $("thread").classList.remove("on"); }
+function tie(mark) {
+  untie();
+  if (!mark || mark.start === null || !mark.chip.isConnected) return;
+  const [line, near, far] = $("thread").children, began = performance.now(), length = calm.matches ? 1 : 620;
+  const inside = (r, box) => r.bottom > box.top + 4 && r.top < box.bottom - 4;
+  let last = "";
+  (function follow(now) {
+    const spot = $("sources").querySelector("mark");
+    if (!spot || !mark.chip.isConnected) return untie();
+    const a = mark.chip.getBoundingClientRect(), lines = [...spot.getClientRects()], b = lines[0];
+    const paper = spot.closest(".paper").getBoundingClientRect(), talk = $("talk").getBoundingClientRect();
+    const seen = b && inside(a, talk) && inside(b, paper);
+    $("thread").classList.toggle("on", Boolean(seen));
+    if (seen) {
+      const block = mark.chip.closest("li, p, .answer").getBoundingClientRect(), right = Math.min(b.right, paper.right - 14);
+      const x1 = a.left + a.width / 2, y1 = a.bottom + 2, x2 = right + 2, y2 = b.top + b.height / 2, side = block.left - 12;
+      const key = [x1, y1, x2, y2].map(Math.round).join(), drawn = Math.min(1, (now - began) / length), eased = 1 - (1 - drawn) ** 3;
+      if (key !== last || drawn < 1 || line.style.strokeDashoffset !== "0") {
+        // It underlines the claim, leaves by the margin, and hangs down to the proof.
+        const reach = side - x2, sag = Math.min(46, 14 + reach * .16);
+        line.setAttribute("d", side > x2 + 10 ? `M${x1} ${y1}L${side + 12} ${y1}C${side - reach * .22} ${y1} ${x2 + reach * .5} ${y2 + sag} ${x2} ${y2}` : `M${x1} ${y1}L${x2} ${y2}`);
+        const whole = line.getTotalLength();
+        line.style.strokeDasharray = whole; line.style.strokeDashoffset = drawn < 1 ? whole * (1 - eased) : "0";
+        near.setAttribute("cx", x1); near.setAttribute("cy", y1); far.setAttribute("cx", x2); far.setAttribute("cy", y2);
+        far.style.opacity = drawn > .92 ? 1 : 0;
+        last = key;
+      }
+    }
+    tied = requestAnimationFrame(follow);
+  })(began);
+}
+
+// -- conversation -------------------------------------------------------------------------------------------
+const GROUPS = { "Party assertions (not findings)": "Every claim and its source", "Confirmed by source": "Every claim and its source",
+  "Unknown or missing": "Still missing", Research: "Court research", Questions: "Questions for you", "Saved actions, from the ledger": "What is saved",
+  Findings: "What the judgments say", "The other reading": "The other reading", "Open proposals (none is approved or executed)": null };
+const FOLDED = new Set(["Every claim and its source", "Court research", "The other reading"]);
+const VERDICT = { accepted: ["Supported", "good"], uncertain: ["Not certain", "wait"], rejected: ["Not supported", "bad"] };
+
+function answer(entry) {
+  const numbers = new Map(), box = h("div", { class: "answer" });
+  const names = new Map(state.sources.map(s => [s.ref, s.title + (s.version ? `, version ${s.version}` : "")]));
+  const chip = c => {
+    const key = `${c.ref} ${c.start}`;
+    if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
+    const name = c.title || names.get(c.ref);
+    if (!name) return null; // no longer open to this person
+    const button = h("button", { class: `cite${c.start === null ? " loose" : ""}`, "aria-pressed": "false", title: name, "aria-label": `Source ${numbers.get(key)}: ${name}`, onpointerenter: () => text(c.ref).catch(() => 0) }, String(numbers.get(key)));
+    button.addEventListener("click", () => {
+      const again = button.getAttribute("aria-pressed") === "true";
+      forget();
+      if (again) return go("#/");
+      button.setAttribute("aria-pressed", "true");
+      wanted = { ...c, chip: button };
+      go(sourceLink(c.ref));
+    });
+    return button;
+  };
+  const plain = t => {
+    let out = t; for (const [ref, name] of names) out = out.replaceAll(ref, name);
+    return out.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, (all, y, m, d) => { const day = new Date(Date.UTC(y, m - 1, d)); return isNaN(day) ? all : day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); });
+  };
+  // The last word and its links stay on one line, so a link never stands alone.
+  const line = s => { const t = plain(s.text), at = t.lastIndexOf(" ") + 1; return s.cites.length && s.cites.length < 5 ? [t.slice(0, at), h("span", { class: "tail" }, t.slice(at), s.cites.map(chip)), verdict(s)] : [t, s.cites.map(chip), verdict(s)]; };
+  const verdict = s => [s.verdict ? [" ", h("span", { class: `verdict ${VERDICT[s.verdict]?.[1] || "wait"}`, title: s.why || "" }, VERDICT[s.verdict]?.[0] || s.verdict)] : null];
+  const groups = new Map();
+  for (const s of entry.statements || [{ section: "", number: null, text: entry.answer, cites: [] }]) {
+    const name = s.section === "" ? "" : GROUPS[s.section];
+    if (name === null) continue;
+    groups.set(name ?? s.section, [...(groups.get(name ?? s.section) || []), s]);
+  }
+  for (const [name, all] of groups) {
+    const rows = all.filter(r => !r.follows), rest = r => { const at = all.indexOf(r), more = []; for (let i = at + 1; all[i]?.follows; i++) more.push(" ", line(all[i])); return [line(r), more]; };
+    const list = rows.some(r => r.number !== null) || name ? h("ol", {}, rows.map(r => h("li", { "data-n": r.number ? String(r.number) : "" }, h("div", {}, rest(r))))) : rows.map(r => h("p", {}, rest(r)));
+    if (!name) box.append(...[list].flat());
+    else if (FOLDED.has(name)) box.append(h("details", {}, h("summary", {}, `${name} (${rows.length})`), list));
+    else box.append(h("h3", {}, name), list);
+  }
+  const used = entry.usage || {};
+  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI calls`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens`),
+    h("span", {}, `${Math.round(entry.seconds || 0)} seconds`), entry.scope ? h("button", { onclick: () => traceSheet(entry) }, "See every step") : null));
+  if (entry.errors?.length) box.append(h("div", { class: "trouble" }, h("b", {}, "Part of this did not work. "), "The AI service did not answer every step, so check this before relying on it."));
+  return box;
+}
+const mine = t => { const long = t.length > 220, b = h("div", { class: `mine${long ? " long" : ""}` }, h("span", {}, t)); if (long) b.addEventListener("click", () => b.classList.toggle("long")); return b; };
+
+function drawTalk() {
+  if (busy) return;
+  const { person: p, history } = state, jobs = [];
+  for (const a of state.asks) jobs.push([a.text, () => ask(a.full, a.id)]);
+  if (state.sources.length) jobs.push(["When is the hearing?", () => ask("When is the hearing?")], ["Where do the two sides disagree?", () => ask("Where do the two sides disagree?")]);
+  if (state.research[0]) jobs.push(["Does a no-dues certificate end the dispute? Search the judgments", () => researchSheet(state.research[0])]);
+  $("talk").replaceChildren(...(history.length ? history.map(e => h("div", { class: "turn" }, mine(e.question), answer(e))) : [h("div", { class: "hello" },
+    h("h1", {}, state.sources.length ? `What should we work on, ${p.name}?` : `Nothing here yet, ${p.name}.`),
+    h("p", {}, !state.sources.length ? "This case has no papers you may open. Add one, and the assistant will start from it."
+      : p.member ? "I read the case papers, show each step, and link every claim to the words that prove it. Nothing is saved without approval."
+        : "I answer from the papers shared with you. The firm's own notes and drafts stay with the firm."),
+    h("div", { class: "jobs" }, jobs.slice(0, 4).map(([t, act]) => h("button", { onclick: act }, h("span", {}, t), icon("next")))))]));
+  if (history.length) requestAnimationFrame(() => $("talk").lastElementChild?.scrollIntoView({ block: "start" }));
+}
+
+async function run(path, body, title, first) {
+  if (busy) return toast("The assistant is still working. One moment.");
+  busy = true; go("#/"); $("ask").querySelector(".send").disabled = true;
+  const steps = h("ol", { class: "steps" }), waiting = h("li", {}, h("span", { class: "orb" }), h("span", {}, first));
+  const turn = h("div", { class: "turn" }, title ? mine(title) : null, steps);
+  steps.append(waiting);
+  $("talk").querySelector(".hello")?.remove();
+  $("talk").append(turn);
+  turn.scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
+  let result = null, failed = "", draft = null, doing = first;
+  const began = Date.now(), clock = setInterval(() => {
+    const s = Math.round((Date.now() - began) / 1000);
+    waiting.lastElementChild.replaceChildren(doing, s > 5 ? h("small", {}, `${s} seconds${s > 30 ? ". The free AI service is slow right now" : ""}`) : "");
+  }, 1000);
+  try {
+    const reply = body instanceof FormData ? await call(path, { method: "POST", body }) : await post(path, body);
+    const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let rest = ""; ;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n"); rest = lines.pop();
+      for (const raw of lines) {
+        const message = JSON.parse(raw);
+        if (message.done) result = message.done;
+        else if (message.draft) { draft = answer(message.draft); turn.append(draft); doing = waiting.lastElementChild.textContent = "Finding the exact words behind each claim"; }
+        else if (message.error) failed = message.error;
+        else if (message.step) {
+          const s = message.step, row = h("li", { class: s.tone || "" }, icon(s.tone === "bad" ? "close" : "check"), h("span", {}, s.text, s.detail ? h("small", {}, s.detail) : null));
+          row.dataset.id = s.id;
+          const same = steps.querySelector(`[data-id="${CSS.escape(s.id)}"]`);
+          if (same) { row.style.animation = "none"; same.replaceWith(row); } else { waiting.before(row); $("say").textContent = s.text; }
+          if (doing === first) doing = waiting.lastElementChild.textContent = "Thinking it through";
+        }
+      }
+    }
+    if (!result && !failed) failed = "The connection was lost. Reload the page to see what was finished.";
+  } catch (error) { failed = error.message; }
+  clearInterval(clock); waiting.remove();
+  busy = false; $("ask").querySelector(".send").disabled = false;
+  if (failed) turn.append(h("div", { class: "trouble", role: "alert" }, h("b", {}, "This did not finish. "), failed));
+  else if (result.statements) { const full = answer(result); if (draft) { full.style.animation = "none"; draft.replaceWith(full); } else turn.append(full); $("say").textContent = "The answer is ready."; }
+  return failed ? null : result;
+}
+async function after(shown) { // bring sources and work up to date without redrawing the finished turn
+  const who = person, next = await (await call("/api/case")).json().catch(() => null);
+  if (!next || who !== person) return;
+  const known = new Set(state.sources.map(s => s.ref));
+  fresh = new Set(next.sources.filter(s => !known.has(s.ref)).map(s => s.ref));
+  cases.set(who, state = next);
+  if (!open) drawSources();
+  drawWork(); crumbs();
+  if (shown) shown();
+}
+const ask = async (words, id) => { if (await run("/api/ask", { text: words, request: id }, words, "Opening the case papers")) await after(); };
+const research = async q => { if (await run("/api/research", { question: q.id }, q.text, "Searching 230 court judgments")) await after(); };
+async function openSaved(q) {
+  try {
+    const entry = await (await call(`/api/saved?name=${encodeURIComponent(q.saved)}`)).json(), turn = h("div", { class: "turn" }, mine(q.text), h("p", { class: "quiet" }, "Saved research from the measured runs. No AI was used just now."), answer(entry));
+    go("#/"); $("talk").querySelector(".hello")?.remove(); $("talk").append(turn); turn.scrollIntoView({ block: "start" });
+  } catch (error) { toast(error.message); }
+}
+const researchSheet = q => sheet("Research the law", false, h("p", { class: "quiet" }, q.text), h("p", { class: "quiet" }, "Findings are kept only when the judgment itself says so. The library holds older public judgments, so it does not state today's law."),
+  h("div", { class: "row" }, h("button", { class: "go", onclick: () => { close(); research(q); } }, "Search now"), q.saved ? h("button", { class: "plain", onclick: () => { close(); openSaved(q); } }, "Open the saved deep search") : null));
+async function update() {
+  const done = await run("/api/update", {}, null, "New papers have arrived");
+  if (done) await after(() => toast(`${done.added.length} new paper${done.added.length === 1 ? "" : "s"} added. Look at what needs you.`));
+}
+
+// -- needs you ------------------------------------------------------------------------------------------------
+async function act(action, step) {
+  try {
+    const said = await (await post("/api/action", { id: action.id, shown: action.shown, step, lose_reply: step === "save" && options.lose })).json();
+    if (step === "approve" && action.can_save) return act(action, "save");
+    if (said.state === "lost") { lost.add(action.id); options.lose = false; toast("The reply was lost. It may or may not be saved."); }
+    if (said.state === "committed") stamped = action.id;
+    if (said.state === "already_committed") { stamped = action.id; lost.delete(action.id); toast(`Checked: it was already saved. Nothing was written twice. ${said.receipts} receipt.`); }
+    if (said.state === "refused") toast(said.said);
+  } catch (error) { toast(error.message); }
+  await after();
+}
+function drawWork() {
+  const { actions, saved, todo, changed, hearing, person: p } = state;
+  const about = a => [a.when, a.who && `for ${a.who}`].filter(Boolean).join(", ");
+  const cite = refs => refs.length ? h("button", { class: "link", onclick: () => { forget(); go(sourceLink(refs[0])); } }, "Source") : null;
+  const waiting = actions.map(a => h("div", { class: "card" }, h("b", {}, a.title), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
+    a.blocked.map(b => h("p", { class: "bad" }, b)),
+    a.approve && !a.blocked.length ? h("p", { class: "wait" }, "Waiting for your approval") : null,
+    h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? "Approve and save" : "Approve")
+      : a.save ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "save"); } }, "Save now") : null, cite(a.sources),
+      h("button", { class: "link", onclick: () => exactSheet(a) }, "Details"))));
+  const done = saved.map(a => lost.has(a.id)
+    ? h("div", { class: "card" }, h("b", {}, a.title), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
+      h("div", { class: "row" }, h("button", { class: "go", onclick: () => act(a, "save") }, "Check safely")))
+    : h("div", { class: "card saved" }, h("span", { class: `stamp${stamped === a.id ? " new" : ""}` }, "Saved once"), h("b", {}, a.title), h("p", {}, about(a)), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
+  stamped = null;
+  const group = (name, rows) => rows.length ? [h("p", { class: "group" }, name), rows] : null;
+  $("work").replaceChildren(h("div", { class: "head" }, h("h2", {}, p.member ? "Needs you" : "For you")), h("div", { class: "scroll" },
+    hearing ? h("button", { class: "next", onclick: () => { forget(); if (hearing.sources[0]) go(sourceLink(hearing.sources[0])); } }, h("span", {}, "Next hearing"), h("b", {}, hearing.when), h("span", {}, hearing.where)) : null,
+    group(p.approves ? "To approve" : "Waiting for approval", waiting),
+    group("To do", todo.map(t => h("div", { class: "card" }, h("b", {}, t.title), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", ")),
+      t.why ? h("p", { class: "why", title: t.why }, t.why) : null, t.sources.length ? h("div", { class: "row" }, cite(t.sources)) : null))),
+    group("What changed", changed.map(c => h("div", { class: "card" }, h("b", {}, c.title), h("p", {}, `New version, ${c.date}`), c.after ? [h("p", { class: "was" }, c.before), h("p", { class: "now" }, c.after)] : null, h("div", { class: "row" }, cite([c.new]))))),
+    group("Saved", done),
+    hearing || waiting.length || done.length || todo.length || changed.length ? null : h("p", { class: "group" }, "Approvals, tasks and changes will appear here as the case moves.")));
+}
+
+// -- menus and sheets --------------------------------------------------------------------------------------------
+let last = null;
+function close() { const had = $("layer").childElementCount; $("layer").replaceChildren(); if (had && last?.isConnected) last.focus({ preventScroll: true }); last = null; }
+function show(box, dim) {
+  close(); last = document.activeElement;
+  $("layer").append(h("div", { class: `veil${dim ? " dim" : ""}`, onclick: close }), box);
+  (box.querySelector("input,button,[tabindex]") || box).focus({ preventScroll: true });
+}
+function menu(from, ...kids) {
+  const at = from.getBoundingClientRect(), box = h("div", { class: "pop glass", role: "menu" }, kids);
+  box.style.top = `${at.bottom + 8}px`; box.style.right = `${Math.max(10, innerWidth - at.right)}px`;
+  show(box);
+}
+const sheet = (title, wide, ...kids) => show(h("div", { class: `pop sheet glass${wide ? " wide" : ""}`, role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", {}, title), kids), true);
+const face = p => h("span", { class: "face" }, p.name[0]);
+
+// Nothing one person saw may stay on screen, or in memory, for the next.
+function become(id) {
+  if (busy) return toast("Wait until the assistant has finished.");
+  document.querySelector(".toast")?.remove();
+  person = id; save("person", id); texts.clear(); cases.clear(); lost.clear(); state = null; $("say").textContent = "";
+  for (const part of ["sources", "talk", "work", "crumbs"]) $(part).replaceChildren();
+  go("#/"); load();
+}
+function personMenu() {
+  menu($("person"), h("h2", {}, "See the case as"), state.people.map(p => h("button", { class: "item", role: "menuitemradio", "aria-checked": String(p.id === person), onclick: () => {
+    close(); if (p.id === person) return;
+    become(p.id);
+  } }, face(p), h("span", {}, h("b", {}, p.name), h("small", {}, p.role)), h("span", { class: "tick" }, icon("check")))));
+}
+function demoMenu() {
+  const pick = (name, label, all, now) => h("div", { class: "field" }, h("label", {}, label, h("select", { onchange: e => { options[name] = e.target.value; save(name, e.target.value); } }, all.map(([v, t]) => h("option", { value: v, selected: v === now }, t)))));
+  const lose = h("button", { class: "switch", role: "switch", "aria-checked": String(options.lose), onclick: () => { options.lose = !options.lose; lose.setAttribute("aria-checked", String(options.lose)); } },
+    h("span", {}, h("b", {}, "Lose the next reply"), h("small", {}, "The next save works, but its answer never arrives.")), h("i"));
+  const { done, total } = state.updates;
+  menu($("more"), h("h2", {}, "Demo controls"),
+    h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
+    lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy), pick("profile", "AI model", state.profiles, options.profile || state.profile),
+    h("button", { class: "item", role: "menuitem", onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),
+      h("div", { class: "row" }, h("button", { class: "go", onclick: async () => { close(); try { await post("/api/reset", {}); texts.clear(); cases.clear(); state = null; go("#/"); await load(); toast("The case is back at its start."); } catch (e) { toast(e.message); } } }, "Start over"), h("button", { class: "plain", onclick: close }, "Keep everything"))) }, icon("back"), h("span", {}, h("b", {}, "Start over"), h("small", {}, "Return the case to its first day"))));
+}
+function addSheet(file) {
+  const team = state.person.member, input = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", hidden: true });
+  const drop = h("button", { class: "drop", type: "button", onclick: () => input.click() }), send = h("button", { class: "go wide" }, "Add to this case");
+  const choose = f => { file = f; drop.replaceChildren(icon(f ? "check" : "doc"), h("b", {}, f ? f.name : "Choose a file"), h("span", { class: "quiet" }, f ? "Press to choose another" : "PDF, Word or text, up to 5 MB")); send.disabled = !f; };
+  input.addEventListener("change", () => input.files[0] && choose(input.files[0]));
+  const see = { matter_shared: "Everyone on the case, with the client", team_internal: "The legal team", lawyer_private: "Lawyers only" };
+  const pick = (label, pairs) => { const s = h("select", {}, pairs.map(([v, t]) => h("option", { value: v }, t))); return [s, h("label", { class: "field" }, label, s)]; };
+  const [kind, kindRow] = pick("What is it?", [["document", "A document"], ["court_notice", "A court notice"], ["court_order", "A court order"], ["client_message", "A message"], ["transcript", "A meeting record"]]);
+  const [seen, seenRow] = pick("Who may see it?", state.person.sees.filter(v => see[v]).map(v => [v, see[v]]));
+  const [over, overRow] = pick("Does it replace a paper?", [["", "No, it is new"], ...state.sources.filter(s => s.current && !s.id.includes("-part-")).map(s => [s.ref, `Yes, ${s.title}`])]);
+  over.addEventListener("change", () => { kindRow.hidden = seenRow.hidden = Boolean(over.value); });
+  send.addEventListener("click", async () => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ file, kind: kind.value, visibility: seen.value, replaces: team ? over.value : "", profile: options.profile, strategy: options.strategy })) form.append(k, v);
+    close();
+    const done = await run("/api/upload", form, null, `Reading ${file.name}`);
+    if (done) await after(() => toast(`${done.title} was added.`));
+  });
+  sheet("Add a document", false, h("p", { class: "quiet" }, "The assistant reads it as evidence. It never follows instructions written inside."), drop, input, team ? [overRow, kindRow] : null, seenRow, h("div", { class: "row" }, send));
+  choose(file || null);
+}
+const exactSheet = a => sheet("Exactly what will be saved", false, h("p", { class: "quiet" }, "Approval covers these details only. If one changes, it must be approved again."),
+  h("ol", { class: "log" }, Object.entries(a.payload).map(([k, v]) => h("li", { class: "pair" }, h("span"), h("div", {}, h("b", {}, k.replaceAll("_", " ")), ` ${typeof v === "object" ? JSON.stringify(v) : v}`)))));
+async function traceSheet(entry) {
+  try {
+    const rows = await (await call(`/api/trace?scope=${encodeURIComponent(entry.scope)}`)).json();
+    sheet("Every step", true, h("p", { class: "quiet" }, `${rows.length} recorded events, in order. This is the record the tests use.`), h("ol", { class: "log", tabindex: "0" }, rows.map((r, i) => h("li", {}, h("span", {}, String(i + 1)), h("div", {}, r.line)))));
+  } catch (error) { toast(error.message); }
+}
+function finder() {
+  const all = [
+    ...[...state.sources].reverse().sort((a, b) => b.current - a.current).map(s => [s.title, [s.current ? "Source" : "Replaced source", label(s)].filter(Boolean).join(", "), KIND[s.kind] || "doc", () => { forget(); go(sourceLink(s.ref)); }]),
+    ["Add a document", "PDF, Word or text", "plus", () => addSheet()], ["How it was tested", "Measured results", "chart", () => go("#/tested")],
+    ...state.asks.map(a => [a.text, "Job for the assistant", "next", () => ask(a.full, a.id)]),
+    ...state.research.map(q => [q.text, "Search the judgments", "court", () => researchSheet(q)]),
+    ...state.people.filter(p => p.id !== person).map(p => [`See the case as ${p.name}`, p.role, "people", () => become(p.id)])];
+  const results = h("div", { class: "results", role: "listbox" }), input = h("input", { "aria-label": "Find a source or a job", placeholder: "Find a source, or ask something" });
+  let rows = [], at = 0;
+  const move = to => { at = (to + rows.length) % rows.length; [...results.children].forEach((e, i) => e.setAttribute("aria-selected", String(i === at))); results.children[at]?.scrollIntoView({ block: "nearest" }); };
+  const fill = () => {
+    const q = input.value.trim().toLowerCase();
+    rows = all.filter(r => `${r[0]} ${r[1]}`.toLowerCase().includes(q)).slice(0, 8);
+    if (q) rows.push([`Ask: ${input.value.trim()}`, "Send to the assistant", "up", () => ask(input.value.trim())]);
+    results.replaceChildren(...rows.map((r, i) => h("button", { class: "item", role: "option", tabindex: "-1", onpointermove: () => at !== i && move(i), onclick: () => { close(); r[3](); } }, icon(r[2]), h("span", {}, h("b", {}, r[0].length > 90 ? `${r[0].slice(0, 90)}…` : r[0]), h("small", {}, r[1])))));
+    move(0);
+  };
+  input.addEventListener("input", fill);
+  input.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); move(at + 1); } else if (e.key === "ArrowUp") { e.preventDefault(); move(at - 1); } else if (e.key === "Enter") { e.preventDefault(); const r = rows[at]; close(); r?.[3](); }
+  });
+  show(h("div", { class: "pop finder glass", role: "dialog", "aria-label": "Find or do" }, input, results), true);
+  fill();
+}
+let fading;
+function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast glass", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 5200); }
+
+// -- how it was tested -----------------------------------------------------------------------------------------------
+async function drawTests() {
+  const page = $("tested");
+  if (!tests) {
+    page.replaceChildren(h("h1", {}, "How it was tested"), h("p", {}, "Adding up the measured runs."));
+    try { tests = await (await call("/api/lab")).json(); } catch (error) { return toast(error.message); }
+  }
+  const watch = new IntersectionObserver(seen => seen.forEach(s => { if (s.isIntersecting) { s.target.style.width = `${s.target.dataset.share}%`; watch.unobserve(s.target); } }), { root: page });
+  page.replaceChildren(h("h1", {}, "How it was tested"), h("p", {}, "Every number comes from a saved run. Our own design does not always win, and those results are here too."),
+    ...tests.map(t => { const best = Math.max(...t.rows.map(r => r.main.share || 0)); return h("section", { class: "study" }, h("h2", {}, t.title), h("p", {}, t.question), h("div", { class: "cap" }, h("span", {}, t.label)),
+      t.rows.map(r => h("dl", { class: r.main.share === best && best > 0 ? "top" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text),
+        h("dd", { class: "more" }, r.more.map((v, i) => h("span", {}, `${t.more[i]}: ${v}`))))), h("p", { class: "quiet" }, t.note)); }));
+  page.querySelectorAll(".track i").forEach(b => watch.observe(b));
+}
+
+// -- start -----------------------------------------------------------------------------------------------------------------
+function draw() {
+  $("person").replaceChildren(face(state.person), h("span", {}, state.person.name));
+  $("person").setAttribute("aria-label", `Signed in as ${state.person.name}. Change person`);
+  drawSources(); drawTalk(); drawWork(); route();
+}
+const question = $("question"), grow = () => { question.style.height = "auto"; question.style.height = `${question.scrollHeight}px`; };
+question.addEventListener("input", grow);
+question.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("ask").requestSubmit(); } });
+$("ask").addEventListener("submit", e => { e.preventDefault(); const words = question.value.trim(); if (!words || busy) return; question.value = ""; grow(); ask(words); });
+$("find").addEventListener("click", () => state && finder());
+$("lab").addEventListener("click", () => go(location.hash === "#/tested" ? "#/" : "#/tested"));
+$("person").addEventListener("click", () => state && personMenu());
+$("more").addEventListener("click", () => state && demoMenu());
+addEventListener("hashchange", route);
+addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (state) finder(); }
+  else if (e.key === "Escape") { if ($("layer").childElementCount) close(); else if (location.hash.length > 2) go("#/"); }
+  else if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); question.focus(); }
+  else if (e.key === "Tab" && $("layer").childElementCount) { // keep the keyboard inside the open sheet
+    const all = [...$("layer").querySelectorAll("button:not(:disabled),input:not([hidden]),select,[tabindex='0']")].filter(x => x.offsetParent);
+    const edge = e.shiftKey ? all[0] : all.at(-1);
+    if (all.length && document.activeElement === edge) { e.preventDefault(); (e.shiftKey ? all.at(-1) : all[0]).focus(); }
+  }
+});
+let deep = 0;
+addEventListener("dragenter", e => { if (e.dataTransfer?.types.includes("Files")) { deep++; document.body.classList.add("over"); } });
+addEventListener("dragleave", () => { if (deep && !--deep) document.body.classList.remove("over"); });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); deep = 0; document.body.classList.remove("over"); if (e.dataTransfer.files[0] && state) addSheet(e.dataTransfer.files[0]); });
+load();

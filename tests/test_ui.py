@@ -1,184 +1,128 @@
-import json
-from pathlib import Path
+"""Helpers behind the web app."""
+from vaidh import config, ui
 
 import pytest
-from streamlit.testing.v1 import AppTest
 
-from vaidh import config, ui
-from vaidh.llm import FakeLLM, LLMError
-
-APP = str(Path(__file__).resolve().parents[1] / "app.py")
-PEOPLE = ("nisha", "arjun", "meera", "kavya", "dev", "farah")
 SECRET = "A-COUNSEL-739"  # lawyer_private fixture text
-DRAFT = "A-DRAFT-482"  # team_internal fixture text
-REPLY = {"summary": "PRIVATE-ANSWER-MARK", "material": [], "reasons": {}, "proposals": [], "affected": []}
 
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
-    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
-    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda messages: dict(REPLY)))
 
 
-def app(actor="nisha"):
-    at = AppTest.from_file(APP, default_timeout=60).run()
-    if actor != "nisha":
-        sign_in(at, actor)
-    return at
-
-
-def sign_in(at, actor):
-    at.sidebar.selectbox(key="actor").set_value(actor).run()
-    assert not at.exception
-
-
-def page(at):
-    """Every piece of text the page holds, including tables, JSON and select options."""
-    seen = []
-
-    def walk(node):
-        proto = getattr(node, "proto", None)
-        if proto is not None:
-            seen.append(str(proto))
-        if type(node).__name__ == "Dataframe":
-            seen.append(node.value.to_string())
-        for child in getattr(node, "children", {}).values():
-            walk(child)
-
-    walk(at._tree)
-    return "\n".join(seen)
-
-
-def button(at, start):
-    return next(b for b in at.button if (b.key or "").startswith(start) or b.label.startswith(start))
-
-
-def prepare():
+def test_today_ordering_replacements_and_dates():
     runner = ui.open_workspace()
-    session = ui._session(runner, ui.actor_of(runner, "dev"), None, "setup")
-    result = session.tool("prepare_action", action_id="demo-reminder",
-                          payload={"operation": "create_calendar_reminder", "matter": "A", "title": "PAYLOAD-MARK",
-                                   "owner": "nisha", "remind_at": "2026-04-19T10:00:00+05:30"},
-                          sources=[{"document_id": "matter-a-petition", "version": "v1"}])
-    assert result.ok, result.error
-    runner.store.close()
+    for event in ui.updates(runner):
+        for document in event["documents"]:
+            runner._add_document(document)
+    store, nisha = runner.store, ui.actor_of(runner, "nisha")
+    org = nisha.org
+    store.seed_record(
+        "proposal", "A:task:low-early",
+        {"kind": "task", "title": "LOW-TASK", "status": "open", "priority": "low", "owner": "dev", "due": "2026-04-01",
+         "reason": "later"},
+        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+    )
+    store.seed_record(
+        "proposal", "A:task:high-late",
+        {"kind": "task", "title": "HIGH-LATE", "status": "open", "priority": "high", "owner": "dev", "due": "2026-04-10",
+         "reason": "urgent"},
+        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+    )
+    store.seed_record(
+        "proposal", "A:task:high-early",
+        {"kind": "task", "title": "HIGH-EARLY", "status": "awaiting_approval", "priority": "high", "owner": "nisha",
+         "due": "2026-04-05", "reason": "sooner"},
+        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+    )
+    store.seed_record(
+        "proposal", "A:task:already-done",
+        {"kind": "task", "title": "DONE-TASK", "status": "done", "priority": "high", "owner": "dev", "due": "2026-04-01",
+         "reason": "finished"},
+        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+    )
+    store.seed_record(
+        "proposal", "A:clarification:unconfirmed-date-2026-05-01",
+        {"kind": "clarification", "title": "Unconfirmed date 2026-05-01 in email: not adopted.",
+         "status": "needs_clarification", "priority": "normal", "reason": "only a court notice sets a hearing date"},
+        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+    )
+    store.seed_record(
+        "memory", "agent:A:hearing",
+        {"key": "hearing-date", "statement": "The hearing is listed for 2026-04-28T10:30:00+05:30, Court 4.",
+         "kind": "court_confirmed", "asserted_by": "court", "datetime": "2026-04-28T10:30:00+05:30",
+         "location": "Court 4", "qualifications": [], "conflicts_with": [], "quotes": []},
+        org=org, matter="A", visibility="matter_shared",
+        sources=[{"document_id": "matter-a-court-notice", "version": "v2"}],
+    )
+    view = ui.today_view(store, nisha)
+    by_doc = {d["document"]: d for d in view["documents"]}
+    assert by_doc["matter-a-court-notice:v2"]["replaced"] == "matter-a-court-notice:v1 -> matter-a-court-notice:v2"
+    assert by_doc["matter-a-court-notice:v1"]["replaced"] == ""
+    assert all("+" not in d["arrived"] and "T" not in d["arrived"] and len(d["arrived"]) == 16
+               for d in view["documents"] if d["arrived"])
+    doc_ids = [d["document"] for d in view["documents"]]
+    assert doc_ids.index("matter-a-court-notice:v2") < doc_ids.index("matter-a-court-notice:v1")
+    titles = [p["title"] for p in view["proposals"]]
+    assert titles.index("HIGH-EARLY") < titles.index("HIGH-LATE") < titles.index("LOW-TASK")
+    assert "DONE-TASK" not in titles
+    assert any("Court 4" in h["location"] for h in view["hearings"])
+    assert any("2026-05-01" in u["label"] for u in view["unconfirmed_dates"])
+    store.close()
 
 
-def ledger():
+def test_source_view_hides_missing_and_restricted_equally():
     runner = ui.open_workspace()
-    rows = runner.store.ledger()
-    runner.store.close()
-    return rows
+    store = runner.store
+    nisha = ui.actor_of(runner, "nisha")
+    meera = ui.actor_of(runner, "meera")
+    farah = ui.actor_of(runner, "farah")
+    store.add_document("matter-a-internal-doc", "INTERNAL-DOC-TEXT", version="v1", org=nisha.org,
+                       matter="A", visibility="team_internal", kind="document")
+    src = [{"document_id": "matter-a-petition", "version": "v1"}]
+    for rid, key, vis, quote in (
+        ("A/shared-q", "shared-q", "matter_shared", "SHARED-QUOTE-MARK"),
+        ("A/internal-q", "internal-q", "team_internal", "INTERNAL-QUOTE-MARK"),
+        ("A/private-q", "private-q", "lawyer_private", "PRIVATE-QUOTE-MARK"),
+    ):
+        store.seed_record("memory", rid, {
+            "key": key, "statement": f"Stmt {key}", "kind": "assertion", "asserted_by": "party",
+            "qualifications": [], "conflicts_with": [],
+            "quotes": [{"document_id": "matter-a-petition", "version": "v1", "quote": quote}],
+        }, org=nisha.org, matter="A", visibility=vis, sources=src)
+    before = len(store.trace())
+    assert ui.source_view(store, meera, "matter-a-internal-doc:v1") is None
+    assert ui.source_view(store, meera, "does-not-exist:v1") is None
+    assert ui.source_view(store, farah, "matter-a-petition:v1") is None
+    assert len(store.trace()) == before
+    meera_doc = ui.source_view(store, meera, "matter-a-petition:v1")
+    assert meera_doc is not None and [q["quote"] for q in meera_doc["quotes"]] == ["SHARED-QUOTE-MARK"]
+    nisha_doc = ui.source_view(store, nisha, "matter-a-petition:v1")
+    assert {q["quote"] for q in nisha_doc["quotes"]} == {
+        "SHARED-QUOTE-MARK", "INTERNAL-QUOTE-MARK", "PRIVATE-QUOTE-MARK"
+    }
+    store.close()
 
 
-@pytest.mark.parametrize("actor", PEOPLE)
-def test_loads_for_everyone(actor):
-    at = app(actor)
-    assert not at.exception and not at.error
+def test_source_title_helper():
+    assert ui.source_title("matter-a-court-notice", "A", "v2") == "Court notice, version 2"
+    assert ui.source_title("matter-b-private-note", "b", "V1") == "Private note, version 1"
+    assert ui.source_title("matter-a-petition", "B", "v1") == "Matter a petition, version 1"
+    assert ui.source_title("matter-a-bank-update:v3", "A") == "Bank update, version 3"
+    assert ui.source_title("sc-012e230ed552c956", None, "clean_v1") == "Sc 012e230ed552c956, clean v1"
+    assert ui.source_title("matter-a-notice", "A", "") == "Notice"
+    assert ui.source_title("matter-a-", "A", "2") == "Matter a, version 2"
 
 
-def test_restricted_content_absent():
-    prepare()
-    at = app("nisha")
-    assert SECRET in page(at) and DRAFT in page(at) and "PAYLOAD-MARK" in page(at)
-    for actor in ("meera", "farah"):
-        sign_in(at, actor)
-        text = page(at)
-        for mark in (SECRET, DRAFT, "PAYLOAD-MARK", "demo-reminder", "Archive March", "Use R01"):
-            assert mark not in text, (actor, mark)
-    assert "matter-a-petition" not in text  # Farah has no matter A access at all
-
-
-def test_history_stays_with_its_person():
-    at = app("nisha")
-    at.text_area(key="ask_text_nisha").input("NISHA-QUESTION")
-    button(at, "Ask").click().run()
-    assert "PRIVATE-ANSWER-MARK" in page(at) and "NISHA-QUESTION" in page(at)
-    for actor in ("kavya", "meera", "farah"):
-        sign_in(at, actor)
-        assert "PRIVATE-ANSWER-MARK" not in page(at) and "NISHA-QUESTION" not in page(at), actor
-    sign_in(at, "nisha")
-    assert "PRIVATE-ANSWER-MARK" in page(at)
-
-
-def test_suggestion_click_and_model_error(monkeypatch):
-    def fail(messages):
-        raise LLMError("quota gone")
-
-    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(fail))
-    at = app("meera")
-    button(at, "suggest_meera_").click().run()
-    assert not at.exception and any("quota gone" in e.value for e in at.error)
-
-
-def test_approve_and_execute_once():
-    prepare()
-    at = app("dev")
-    assert not [b for b in at.button if (b.key or "").startswith(("approve_", "execute_"))]
-    sign_in(at, "nisha")
-    button(at, "execute_demo").click().run()  # not yet approved
-    assert ledger() == [] and any("no_approval" in i.value for i in at.info)
-    button(at, "approve_demo").click().run()
-    button(at, "execute_demo").click().run()
-    assert not at.exception and len(ledger()) == 1
-    assert any("committed: saved once" in i.value for i in at.info)
-
-
-def test_timeout_then_retry_has_one_effect():
-    prepare()
-    at = app("nisha")
-    button(at, "approve_demo").click().run()
-    at.toggle(key="timeout_nisha").set_value(True).run()
-    button(at, "execute_demo").click().run()
-    assert any("timeout" in i.value for i in at.info) and len(ledger()) == 1
-    button(at, "execute_demo").click().run()  # the switch stays on: a retry must not time out again
-    assert any("already_committed" in i.value for i in at.info) and len(ledger()) == 1
-
-
-def test_changed_action_cannot_be_approved_from_an_old_view():
-    prepare()
-    runner = ui.open_workspace()
-    with pytest.raises(ValueError):
-        ui.approve(runner.store, ui.actor_of(runner, "nisha"), "demo-reminder", "stale-digest")
-    assert runner.store.approvals() == []
-    runner.store.close()
-
-
-def test_updates_and_reset():
-    at = app("farah")
-    for _ in range(3):
-        button(at, "Deliver next update").click().run()
-        assert not at.exception and not at.error
-    assert button(at, "Deliver next update").disabled
-    assert "matter-a-court-notice" not in page(at)
-    sign_in(at, "nisha")
-    assert "matter-a-court-notice:v2" in page(at)
-    at.sidebar.checkbox(key="confirm_reset").check().run()
-    button(at, "Reset workspace").click().run()
-    assert not at.exception and "matter-a-court-notice" not in page(at)
-
-
-def test_saved_investigation_is_scoped(tmp_path):
-    folder = config.RESULTS_DIR / "raw" / "investigation" / "iterative-plain"
-    folder.mkdir(parents=True)
-    out = {"question": "Q", "strategy": "iterative", "profile": "plain", "answer": "SAVED-MARK", "stop_reason": "done",
-           "findings": [{"id": "F1", "statement": "s", "stance": "supports", "status": "rejected", "reason": "r",
-                         "evidence": [{"document_id": "sc-012e230ed552c956", "source_version": "clean_v1",
-                                       "start": 5252, "end": 5408, "text": "QUOTE-MARK"}]}],
-           "competing_interpretations": [], "missing_evidence": [], "revisions": []}
-    (folder / "R01.json").write_text(json.dumps({"actor_id": "kavya", "investigation": out, "usage": {}}))
-    for actor, visible in (("kavya", True), ("meera", False), ("farah", False)):
-        at = app(actor)
-        if visible:
-            at.selectbox(key=f"saved_{actor}").set_value("iterative-plain/R01.json").run()
-            assert "SAVED-MARK" in page(at) and "QUOTE-MARK" in page(at) and not at.exception
-        else:
-            assert "R01.json" not in page(at)
-
-
-def test_research_runs_with_suggestion():
-    at = app("kavya")
-    button(at, "use_kavya_R01").click().run()
-    button(at, "investigate_kavya").click().run()
-    assert not at.exception and "Stop reason" in page(at)
+def test_format_datetime_helper():
+    assert ui.format_datetime("2026-04-23T11:00:00+05:30") == "23 April 2026, 11:00 AM"
+    assert ui.format_datetime("2026-04-06T00:05:00Z") == "6 April 2026, 12:05 AM"
+    assert ui.format_datetime("2026-04-06T12:30:00+05:30") == "6 April 2026, 12:30 PM"
+    assert ui.format_datetime("2026-04-06 15:05") == "6 April 2026, 3:05 PM"
+    assert ui.format_datetime("2026-04-23") == "23 April 2026"
+    assert ui.format_datetime("next Tuesday") == "next Tuesday"
+    assert ui.format_datetime("2026-13-45T10:00:00") == "2026-13-45T10:00:00"
+    assert ui.format_datetime("2026-04-23T11:00:00+05:30 (tentative)") == "2026-04-23T11:00:00+05:30 (tentative)"
+    assert ui.format_datetime("") == ""
+    assert ui.format_datetime(None) == ""

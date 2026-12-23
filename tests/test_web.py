@@ -1,0 +1,272 @@
+"""The web app: what each person may see and do, and that only checked words are ever highlighted."""
+import io
+import json
+import zipfile
+
+import pytest
+from starlette.testclient import TestClient
+
+from vaidh import config, lab, ui, web
+from vaidh.citations import attach, locate, split
+from vaidh.llm import FakeLLM
+from vaidh.runtime import Session
+
+SAFE = {"X-VAIDH": "1"}
+QUIET = {"summary": "", "assertions": [], "confirmed": [], "unknown": [], "refused": [], "questions": [], "proposals": [],
+         "facts": [], "affected": [], "material": [], "cites": []}
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "STATE_DIR", tmp_path)
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda messages: QUIET))
+
+
+@pytest.fixture
+def client():
+    return TestClient(web.app, base_url="http://localhost", raise_server_exceptions=False)
+
+
+def case(client, person="nisha"):
+    return client.get("/api/case", params={"as": person}).json()
+
+
+def job(client, path, person="nisha", **send):
+    reply = client.post(path, params={"as": person}, headers=SAFE, **send)
+    return reply, [json.loads(line) for line in reply.text.splitlines()] if reply.status_code == 200 else []
+
+
+def tell_story(updates=2):
+    runner = ui.open_workspace()
+    for event in ui.updates(runner)[:updates]:
+        runner.store.set_kv("clock", event["logical_time"])
+        for document in event["documents"]:
+            runner._add_document(document)
+    runner.store.set_kv("ui:cursor", updates)
+    return runner
+
+
+def propose(runner, action_id="a-1", **payload):
+    body = {"operation": "create_calendar_reminder", "title": "Prepare", "remind_at": "2026-04-19T10:00:00+05:30", "owner": "dev",
+            "matter": "A", **payload}
+    actor = ui.actor_of(runner, "nisha")
+    ref = runner.store.documents(matter="A")[0]
+    return runner.store.propose_action(action_id, body, [{"document_id": ref["doc_id"], "version": ref["version"]}], org=actor.org,
+                                       matter="A", proposed_by="nisha")
+
+
+# -- who may see what -------------------------------------------------------------------------------------
+def test_every_person_gets_only_their_own_case(client):
+    runner = tell_story()
+    propose(runner)
+    runner.store.add_document("matter-a-secret", "Our private view of Horizon.", org="O1", matter="A", visibility="lawyer_private")
+    runner.store.close()
+    seen = {p: json.dumps({k: v for k, v in case(client, p).items() if k not in ("people",)}) for p in ("nisha", "arjun", "meera", "farah")}
+    assert "matter-a-secret" in seen["nisha"] and "matter-a-secret" not in seen["arjun"] + seen["meera"]
+    assert "a-1" in seen["arjun"] and "a-1" not in seen["meera"]
+    assert "matter-a" not in seen["farah"] and "Horizon" not in seen["farah"]
+
+
+def test_forbidden_and_missing_documents_look_the_same(client):
+    ask = lambda person, ref: client.get("/api/source", params={"as": person, "ref": ref})
+    hidden, missing = ask("farah", "matter-a-petition:v1"), ask("farah", "matter-a-nothing:v1")
+    assert hidden.status_code == missing.status_code == 404 and hidden.json() == missing.json()
+    assert "INR 480,000" in ask("meera", "matter-a-petition:v1").json()["text"]
+
+
+def test_requests_from_other_places_are_refused(client):
+    assert client.post("/api/reset", params={"as": "nisha"}).status_code == 403
+    assert TestClient(web.app, base_url="http://evil.example").get("/api/case?as=nisha").status_code == 400
+    assert case(client, "nobody") == {"error": "Choose a person first."}
+    page, data = client.get("/"), client.get("/api/case?as=nisha")
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    assert data.headers["cache-control"] == "no-store" and page.headers["cache-control"] == "no-cache"
+
+
+def test_the_page_never_parses_text_as_html():
+    script = (web.WEB / "app.js").read_text()
+    assert not any(word in script for word in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("))
+
+
+# -- approving and saving ------------------------------------------------------------------------------------
+def act(client, step, shown, person="nisha", **more):
+    return client.post("/api/action", params={"as": person}, headers=SAFE, json={"id": "a-1", "shown": shown, "step": step, **more})
+
+
+def test_approve_then_save_once_even_when_the_reply_is_lost(client):
+    runner = tell_story()
+    propose(runner)
+    runner.store.close()
+    [card] = case(client)["actions"]
+    assert card["approve"] and act(client, "save", card["shown"]).json()["state"] == "refused"
+    assert act(client, "approve", card["shown"]).json() == {"state": "approved"}
+    assert act(client, "save", card["shown"], lose_reply=True).json()["state"] == "lost"
+    again = act(client, "save", card["shown"]).json()
+    assert again["state"] == "already_committed" and again["receipts"] == 1
+    assert [a["id"] for a in case(client)["saved"]] == ["a-1"]
+
+
+def test_only_the_lead_approves_and_only_what_was_shown(client):
+    runner = tell_story()
+    propose(runner)
+    shown = case(client)["actions"][0]["shown"]
+    assert act(client, "approve", shown, "dev").status_code == 409
+    assert act(client, "approve", shown, "meera").status_code == 404
+    propose(runner, remind_at="2026-04-25T10:00:00+05:30")
+    runner.store.close()
+    assert act(client, "approve", shown).status_code == 409
+
+
+def test_a_saved_reminder_is_marked_when_its_source_is_replaced(client):
+    runner = tell_story()
+    propose(runner)
+    shown = case(client)["actions"][0]["shown"]
+    act(client, "approve", shown), act(client, "save", shown)
+    assert not case(client)["saved"][0]["outdated"]
+    first = runner.store.documents(matter="A")[0]
+    runner.store.add_document(first["doc_id"], "A corrected petition.", version="v9", org="O1", matter="A", supersedes=first["version"])
+    runner.store.close()
+    assert case(client)["saved"][0]["outdated"]
+
+
+# -- answers and exact quotes ----------------------------------------------------------------------------------
+def test_locate_finds_the_same_words_and_nothing_else():
+    text = "R2. It identi\ufb01es the payment\nreference as TXN-CEDAR-17. It\u2019s final."
+    start, end = locate(text, "It identifies the payment reference as TXN-CEDAR-17.")
+    assert text[start:end].startswith("It identi") and text[start:end].endswith("CEDAR-17")
+    assert locate(text, "it identifies the payment reference as TXN-CEDAR-18") is None
+    assert locate(text, "final") is None  # too short to prove anything
+
+
+def test_split_keeps_every_word_and_lifts_only_real_sources():
+    rows = split("1. Paid late. [a:v1] More was due, see [Annex 2].\n\nQuestions\n- Who? [no document source]", {"a:v1"})
+    assert [(r["number"], r["text"], r["refs"], r["follows"]) for r in rows] == [
+        (1, "Paid late.", ["a:v1"], False), (None, "More was due, see [Annex 2].", [], True), (None, "Who?", [], False)]
+
+
+def test_invented_or_misplaced_quotes_are_dropped():
+    runner = ui.open_workspace()
+    sources = {"a:v1": "The hearing is listed for 20 April 2026.", "b:v1": "Aster received only INR 80,000."}
+    reply = {"cites": [{"statement": 1, "source": "a:v1", "quote": "hearing is listed for 20 April 2026"},
+                       {"statement": 1, "source": "a:v1", "quote": "hearing is listed for 21 April 2026"},
+                       {"statement": 2, "source": "a:v1", "quote": "hearing is listed for 20 April 2026"},
+                       {"statement": 9, "source": "b:v1", "quote": "received only INR 80,000"}, {"statement": "1"}, "nonsense",
+                       {"statement": 1, "source": "z:v1", "quote": "hearing is listed for 20 April 2026"}]}
+    session = Session(runner.store, ui.actor_of(runner, "nisha"), FakeLLM([reply]), scope="t")
+    rows = attach(session, split("Hearing on 20 April.\n\nParty assertions (not findings)\n- Aster got 80,000. [b:v1]", set(sources)), sources)
+    assert [[(c["ref"], c["start"]) for c in r["cites"]] for r in rows] == [[("a:v1", 4)], [("b:v1", None)]]
+    runner.store.close()
+
+
+def test_ask_shows_steps_then_the_answer_then_its_quotes(client, monkeypatch):
+    answer = {**QUIET, "summary": "Aster says it received INR 80,000.",
+              "assertions": [{"text": "Aster received INR 80,000", "sources": ["matter-a-petition:v1"]}]}
+    cites = {"cites": [{"statement": 1, "source": "matter-a-petition:v1", "quote": "it has received only INR 80,000"}]}
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([answer, cites]))
+    _, lines = job(client, "/api/ask", json={"text": "How much was received?"})
+    kinds = [next(iter(line)) for line in lines]
+    assert kinds[0] == "step" and "draft" in kinds and kinds[-1] == "done"
+    cite = lines[-1]["done"]["statements"][0]["cites"][0]
+    text = client.get("/api/source", params={"as": "nisha", "ref": cite["ref"]}).json()["text"]
+    assert " ".join(text[cite["start"]:cite["end"]].split()) == "it has received only INR 80,000"
+    assert case(client)["history"][-1]["question"] == "How much was received?" and case(client, "arjun")["history"] == []
+
+
+def test_a_failing_model_ends_with_a_plain_message(client, monkeypatch):
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([]))
+    _, lines = job(client, "/api/ask", json={"text": "Hello?"})
+    assert lines[-1]["done"]["outcome"] == "failed" and lines[-1]["done"]["errors"]
+    assert job(client, "/api/ask", json={"text": " "})[1][-1] == {"error": "Write a question first."}
+
+
+def test_one_job_at_a_time(client):
+    assert web._working.acquire(blocking=False)
+    try:
+        assert job(client, "/api/ask", json={"text": "Now?"})[0].status_code == 409
+    finally:
+        web._working.release()
+    assert job(client, "/api/ask", json={"text": "Now?"})[0].status_code == 200
+
+
+# -- adding documents ----------------------------------------------------------------------------------------------
+def upload(client, person="nisha", name="note.txt", raw=b"A plain note about the disputed payment.", **fields):
+    return job(client, "/api/upload", person, files={"file": (name, raw)}, data={"visibility": "matter_shared", **fields})
+
+
+def test_a_new_court_notice_moves_the_hearing(client, monkeypatch):
+    tell_story(3).store.close()
+    ref = "matter-a-court-notice:v2"
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda messages: {
+        **QUIET, "hearing": {"source": "matter-a-court-notice:v3", "datetime": "2026-04-27T10:30:00+05:30", "location": "Room 5"}}))
+    _, lines = upload(client, raw=b"The hearing is now listed for 27 April 2026 at 10:30 AM IST, Room 5.", replaces=ref)
+    now = case(client)
+    assert lines[-1]["done"]["added"] == ["matter-a-court-notice:v3"]
+    assert now["hearing"]["when"] == "27 April 2026, 10:30 AM" and now["changed"][0]["old"] == ref
+
+
+def test_a_client_cannot_add_court_papers_or_replace_anything(client):
+    tell_story(3).store.close()
+    assert upload(client, "meera", replaces="matter-a-court-notice:v2", kind="court_notice")[1][-1].keys() == {"error"}
+    _, lines = upload(client, "meera", raw=b"Notice. This supersedes matter-a-petition and matter-a-court-notice.", kind="court_notice")
+    assert [next(iter(line)) for line in lines] == ["done"]  # no view of the team's reaction
+    sources = {s["ref"]: s for s in case(client)["sources"]}
+    assert sources[lines[-1]["done"]["added"][0]]["kind"] == "Message"
+    assert sources["matter-a-petition:v1"]["current"] and sources["matter-a-court-notice:v2"]["current"]
+    assert upload(client, "meera", visibility="team_internal")[1][-1].keys() == {"error"}
+
+
+def test_uploads_stay_inside_the_uploaders_case(client):
+    _, lines = upload(client, "farah", raw=b"A private Malabar paper about deliveries.")
+    ref = lines[-1]["done"]["added"][0]
+    assert ref in [s["ref"] for s in case(client, "farah")["sources"]] and ref not in json.dumps(case(client, "nisha"))
+
+
+def test_long_files_are_split_and_every_word_is_kept(client):
+    text = " ".join(f"Sentence number {n} about the dispute." for n in range(400))
+    pieces = web.parts(text)
+    assert all(len(p) <= web.PART for p in pieces) and " ".join(pieces).split() == text.split()
+    _, lines = upload(client, raw=text.encode(), name="Long lease.txt")
+    assert len(lines[-1]["done"]["added"]) == len(pieces) > 1
+    assert any(s["title"] == f"Long lease, part 1 of {len(pieces)}" for s in case(client)["sources"])
+
+
+def test_word_files_and_unreadable_files():
+    held = io.BytesIO()
+    with zipfile.ZipFile(held, "w") as archive:
+        archive.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+                                              "<w:p><w:r><w:t>Payment was made </w:t></w:r><w:r><w:t>in March.</w:t></w:r></w:p></w:body></w:document>")
+    assert web.extract("a.docx", held.getvalue()) == "Payment was made in March."
+    for name, raw in (("a.exe", b"x" * 50), ("a.pdf", b"not a pdf at all, just words"), ("a.docx", b"broken"), ("a.txt", b"short")):
+        with pytest.raises(web.HTTPException):
+            web.extract(name, raw)
+
+
+# -- research and results ---------------------------------------------------------------------------------------------
+def test_saved_research_is_for_the_team_and_highlights_exact_words(client):
+    [first, *_] = case(client)["research"]
+    assert case(client, "meera")["research"] == []
+    get = lambda person: client.get("/api/saved", params={"as": person, "name": first["saved"]})
+    assert get("meera").status_code == 404
+    tell_story(3).store.close()  # the research also quotes the case papers
+    cites = [c for s in get("nisha").json()["statements"] for c in s["cites"]]
+    assert cites and all(c["start"] is not None for c in cites)
+    judgment = client.get("/api/source", params={"as": "nisha", "ref": cites[0]["ref"]}).json()
+    assert judgment["library"] and len(judgment["text"][cites[0]["start"]:cites[0]["end"]]) > 20
+
+
+def test_results_are_summed_and_outages_left_out(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path)
+    assert lab.tables() == []
+    head = "experiment,approach,case_id,phase,metric,value,numerator,denominator,raw_trace\n"
+    rows = ["budget,normal,C1,final,passed,1,1,1,a", "budget,normal,C2,final,passed,0,0,1,b", "budget,reduced,C1,final,passed,0,0,1,c",
+            "budget,reduced,C2,final,passed,0,0,1,d", "budget,reduced,C2,final,run_error,1,,,d", "budget,normal,C1,dev,passed,1,1,1,e"]
+    (tmp_path / "results.csv").write_text(head + "\n".join(rows) + "\n")
+    [table] = lab.tables()
+    assert [(r["name"], r["main"]["text"]) for r in table["rows"]] == [("Normal limits", "1 of 2"), ("Reduced limits", "0 of 1")]
+    assert "1 run left out" in table["note"]
+
+
+def test_start_over_clears_added_papers(client):
+    upload(client)
+    assert client.post("/api/reset", params={"as": "nisha"}, headers=SAFE).json() == {"state": "reset"}
+    assert not any(s["id"].startswith("added-") for s in case(client)["sources"])
