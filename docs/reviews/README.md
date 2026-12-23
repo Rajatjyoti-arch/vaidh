@@ -8,8 +8,9 @@
 | `audit-codex-ponytail.md`, `audit-agy-ponytail.md` | [ponytail](https://github.com/DietrichGebert/ponytail) quality audit | see below |
 | `audit-fix-verification.md` | Both reviewers check the fixes themselves | 8 gaps confirmed and fixed, one of them caused by a first fix |
 
-Every finding was checked against the code first. Each confirmed defect has a test in `tests/test_audit.py` that failed
-before the fix.
+Every finding was checked against the code first. The privacy, approval, date, scoring and outage defects have tests in
+`tests/test_audit.py` that failed before the fix. A few small hardening changes have no test of their own: escaping of quoted
+text, exclusive creation of result files, version-aware replanning and the reminder limit.
 
 ## The most important one
 
