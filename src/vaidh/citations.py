@@ -12,10 +12,9 @@ from . import prompts
 from .llm import LLMError
 from .runtime import BudgetExceeded, Session, fence
 
-# Section titles written by workflow.py, and how a reader sees them. None: shown elsewhere on the page.
-SECTIONS = {"Party assertions (not findings)": "What each side says, not proved", "Confirmed by source": "Confirmed",
-            "Unknown or missing": "Still missing", "Research": "Court research", "Questions": "Questions for you",
-            "Open proposals (none is approved or executed)": None, "Saved actions, from the ledger": "Saved actions"}
+# Section titles written by workflow.py. The page decides what to call them.
+SECTIONS = {"Party assertions (not findings)", "Confirmed by source", "Unknown or missing", "Research", "Findings", "Missing evidence",
+            "Suggested checks", "Questions", "Open proposals (none is approved or executed)", "Saved actions, from the ledger"}
 _CLAIMS = ("", "Party assertions (not findings)", "Confirmed by source")
 _TYPOGRAPHY = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "‑": "-"})
 

@@ -118,11 +118,12 @@ class Store:
 
     # -- documents ------------------------------------------------------------------------
     def add_document(self, doc_id: str, text: str, *, version: str = "v1", org: str, matter: str,
-                     visibility: str = "matter_shared", kind: str = "document", supersedes: str | None = None) -> dict:
+                     visibility: str = "matter_shared", kind: str = "document", supersedes: str | None = None,
+                     read_wording: bool = True) -> dict:
         """Insert a version and mark what it supersedes.
 
         `supersedes` is trusted metadata naming an earlier version of the same document. Wording such as
-        "supersedes d1" counts only when the new source is at least as authoritative as the old one.
+        "supersedes d1" counts only when the new source is at least as authoritative as the old one, and never with read_wording off.
         """
         with self.transaction():
             added = self.db.execute(
@@ -133,7 +134,7 @@ class Store:
             if not added:
                 return self.document(doc_id, version)
             replaced = [(doc_id, supersedes)] if supersedes else []
-            for named in re.findall(r"supersed(?:es|ing)\s+([\w-]+)", text, re.I):
+            for named in re.findall(r"supersed(?:es|ing)\s+([\w-]+)", text, re.I) if read_wording else ():
                 for old in self.documents(org=org, matter=matter):
                     # A more private document must not mark a shared one, which would reveal that it exists.
                     if (old["doc_id"] == named and named != doc_id and authority(kind) >= authority(old["kind"])

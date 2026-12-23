@@ -76,8 +76,8 @@ def tables() -> list[dict]:
 def _tables(stamp: tuple) -> list[dict]:
     out = [t] if (t := _common()) else []
     table = config.RESULTS_DIR / "results.csv"
-    with open(table, newline="") if table.exists() else open("/dev/null") as handle:
-        rows = [r for r in csv.DictReader(handle) if r["phase"] in ("final", "post_fix")]
+    held = table.read_text().splitlines() if table.exists() else []
+    rows = [r for r in csv.DictReader(held) if r["phase"] in ("final", "post_fix")]
     outages = {r["raw_trace"] for r in rows if r["metric"] == "run_error"}
     for name, title, question, main, label, more in TABLES:
         mine = [r for r in rows if r["experiment"] == name and r["approach"] in NAMES]

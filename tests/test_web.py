@@ -1,6 +1,8 @@
 """The web app: what each person may see and do, and that only checked words are ever highlighted."""
 import io
 import json
+import threading
+import time
 import zipfile
 
 import pytest
@@ -81,6 +83,19 @@ def test_requests_from_other_places_are_refused(client):
     page, data = client.get("/"), client.get("/api/case?as=nisha")
     assert "default-src 'self'" in page.headers["content-security-policy"]
     assert data.headers["cache-control"] == "no-store" and page.headers["cache-control"] == "no-cache"
+
+
+def test_only_the_lead_may_start_the_case_over(client):
+    upload(client)
+    for person in ("dev", "meera", "farah"):
+        assert client.post("/api/reset", params={"as": person}, headers=SAFE).status_code == 403
+    assert any(s["id"].startswith("added-") for s in case(client)["sources"])
+
+
+def test_oversized_and_unmeasured_uploads_are_refused_before_reading(client):
+    headers = {**SAFE, "content-length": str(web.MAX_UPLOAD * 40)}
+    assert client.post("/api/upload", params={"as": "nisha"}, headers=headers, content=b"x").status_code == 413
+    assert client.post("/api/upload", params={"as": "nisha"}, headers=SAFE, content=iter([b"x"])).status_code == 413
 
 
 def test_the_page_never_parses_text_as_html():
@@ -213,6 +228,35 @@ def test_a_client_cannot_add_court_papers_or_replace_anything(client):
     assert sources[lines[-1]["done"]["added"][0]]["kind"] == "Message"
     assert sources["matter-a-petition:v1"]["current"] and sources["matter-a-court-notice:v2"]["current"]
     assert upload(client, "meera", visibility="team_internal")[1][-1].keys() == {"error"}
+
+
+def test_words_in_a_file_never_replace_another_paper(client):
+    tell_story(3).store.close()
+    for person, kind in (("meera", "client_message"), ("nisha", "court_notice")):
+        upload(client, person, raw=b"This message supersedes matter-a-informal-date and superseding matter-a-court-notice.", kind=kind)
+    current = {s["ref"]: s["current"] for s in case(client)["sources"]}
+    assert current["matter-a-informal-date:v1"] and current["matter-a-court-notice:v2"]
+
+
+def test_the_lock_is_freed_when_nobody_reads_the_reply(client):
+    done = threading.Event()
+    web.stream("nisha", lambda runner, actor, tell: done.set() or {})  # the reply is dropped, as after a lost connection
+    assert done.wait(5)
+    for _ in range(100):
+        if not web._working.locked():
+            break
+        time.sleep(.02)
+    assert not web._working.locked()
+
+
+def test_findings_inside_an_answer_show_their_verdict_and_judgment(client):
+    known = next(iter(ui.data.judgments()))
+    rows = [{"section": "Findings", "text": f"A certificate is no bar (accepted; {known}, sc-unknown)", "cites": []},
+            {"section": "Questions", "text": "Who knows (accepted; x)", "cites": []}]
+    ui._name_judgments(rows)
+    assert rows[0]["text"] == "A certificate is no bar" and rows[0]["verdict"] == "accepted"
+    assert [c["ref"] for c in rows[0]["cites"]] == [f"{known}:clean_v1"] and rows[0]["cites"][0]["start"] is None
+    assert rows[1]["text"].endswith("(accepted; x)")
 
 
 def test_uploads_stay_inside_the_uploaders_case(client):

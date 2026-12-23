@@ -21,7 +21,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 let person = keep("person", "nisha"), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
 const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), lose: false };
 // A document version never changes, so its text is fetched once per person and kept in memory only.
-const texts = new Map(), cases = new Map();
+const texts = new Map();
 let tests = null;
 
 async function call(path, init = {}) {
@@ -47,13 +47,13 @@ function text(ref) {
 
 async function load() {
   const who = person;
-  if (cases.has(who)) { state = cases.get(who); draw(); }
   try {
     const next = await (await call("/api/case")).json();
     if (who !== person) return;
     const known = state && state.person.id === who ? new Set(state.sources.map(s => s.ref)) : null;
     fresh = new Set(known ? next.sources.filter(s => !known.has(s.ref)).map(s => s.ref) : []);
-    cases.set(who, state = next);
+    state = next;
+    if (!state.profiles.some(([id]) => id === options.profile)) options.profile = "";
     draw();
   } catch (error) {
     if (who !== "nisha" && !state) { person = "nisha"; return load(); }
@@ -105,12 +105,17 @@ const flow = t => t.replace(/([^\n]{58,}[^\n.?!:])\n(?=[^\n\s])(?!(?:[A-Z]\d+\.|
 let wanted = null; // the quote to mark, and the citation it belongs to
 function forget() { wanted = null; document.querySelectorAll(".cite[aria-pressed=true]").forEach(c => c.setAttribute("aria-pressed", "false")); }
 
+let opener = null; // where the reader was, so closing a source returns there
 async function showSource(ref) {
-  const mark = wanted && wanted.ref === ref ? wanted : null;
+  const mark = wanted && wanted.ref === ref ? wanted : null, who = person;
+  if (!open) opener = document.activeElement;
   $("desk").classList.add("reading");
   let doc;
-  try { doc = await text(ref); } catch (error) { toast(error.message); return go("#/"); }
-  if (decodeURIComponent(location.hash.split("/")[2] || "") !== ref) return;
+  try { doc = await text(ref); } catch (error) {
+    if (who === person) { toast(error.message); history.replaceState(null, "", "#/"); route(); } // Back must not lead here again
+    return;
+  }
+  if (who !== person || decodeURIComponent(location.hash.split("/")[2] || "") !== ref) return;
   const card = state?.sources.find(s => s.ref === ref) || doc;
   open = { ...doc, ...card };
   const body = h("div", { class: "text" }), shown = flow(doc.text);
@@ -129,7 +134,7 @@ async function showSource(ref) {
   $("sources").querySelectorAll(":scope > :not(.reader)").forEach(e => { e.hidden = true; });
   $("sources").append(h("div", { class: "reader" },
     h("div", { class: "head" }, h("button", { class: "icon", "aria-label": "Back to all sources", onclick: () => go("#/") }, icon("back")), h("h2", {}, "Source")), paper));
-  crumbs();
+  crumbs(); paper.focus({ preventScroll: true });
   const spot = paper.querySelector("mark");
   if (spot) { // the panel is still growing, which moves the words: hold them in view until it has settled or the reader scrolls
     const until = performance.now() + 700; let held = true;
@@ -147,46 +152,49 @@ function closeSource() {
   $("desk").classList.remove("reading");
   $("sources").querySelector(".reader")?.remove();
   $("sources").querySelectorAll("[hidden]").forEach(e => { e.hidden = false; });
+  if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
+  opener = null;
 }
 
 // -- the thread: from a claim to the words that prove it ------------------------------------------------------
-let tied = 0;
-function untie() { cancelAnimationFrame(tied); $("thread").classList.remove("on"); }
+let untie = () => {};
 function tie(mark) {
   untie();
   if (!mark || mark.start === null || !mark.chip.isConnected) return;
-  const [line, near, far] = $("thread").children, began = performance.now(), length = calm.matches ? 1 : 620;
+  const [line, near, far] = $("thread").children, stop = new AbortController(), length = calm.matches ? 1 : 620;
   const inside = (r, box) => r.bottom > box.top + 4 && r.top < box.bottom - 4;
-  let last = "";
-  (function follow(now) {
-    const spot = $("sources").querySelector("mark");
+  let frame = 0, began = performance.now();
+  const place = now => {
+    const spot = $("sources").querySelector("mark"), drawn = Math.min(1, (now - began) / length);
     if (!spot || !mark.chip.isConnected) return untie();
-    const a = mark.chip.getBoundingClientRect(), lines = [...spot.getClientRects()], b = lines[0];
-    const paper = spot.closest(".paper").getBoundingClientRect(), talk = $("talk").getBoundingClientRect();
-    const seen = b && inside(a, talk) && inside(b, paper);
+    const a = mark.chip.getBoundingClientRect(), b = spot.getClientRects()[0];
+    const paper = spot.closest(".paper").getBoundingClientRect(), seen = b && inside(a, $("talk").getBoundingClientRect()) && inside(b, paper);
     $("thread").classList.toggle("on", Boolean(seen));
     if (seen) {
       const block = mark.chip.closest("li, p, .answer").getBoundingClientRect(), right = Math.min(b.right, paper.right - 14);
       const x1 = a.left + a.width / 2, y1 = a.bottom + 2, x2 = right + 2, y2 = b.top + b.height / 2, side = block.left - 12;
-      const key = [x1, y1, x2, y2].map(Math.round).join(), drawn = Math.min(1, (now - began) / length), eased = 1 - (1 - drawn) ** 3;
-      if (key !== last || drawn < 1 || line.style.strokeDashoffset !== "0") {
-        // It underlines the claim, leaves by the margin, and hangs down to the proof.
-        const reach = side - x2, sag = Math.min(46, 14 + reach * .16);
-        line.setAttribute("d", side > x2 + 10 ? `M${x1} ${y1}L${side + 12} ${y1}C${side - reach * .22} ${y1} ${x2 + reach * .5} ${y2 + sag} ${x2} ${y2}` : `M${x1} ${y1}L${x2} ${y2}`);
-        const whole = line.getTotalLength();
-        line.style.strokeDasharray = whole; line.style.strokeDashoffset = drawn < 1 ? whole * (1 - eased) : "0";
-        near.setAttribute("cx", x1); near.setAttribute("cy", y1); far.setAttribute("cx", x2); far.setAttribute("cy", y2);
-        far.style.opacity = drawn > .92 ? 1 : 0;
-        last = key;
-      }
+      // It underlines the claim, leaves by the margin, and hangs down to the proof.
+      const reach = side - x2, sag = Math.min(46, 14 + reach * .16);
+      line.setAttribute("d", side > x2 + 10 ? `M${x1} ${y1}L${side + 12} ${y1}C${side - reach * .22} ${y1} ${x2 + reach * .5} ${y2 + sag} ${x2} ${y2}` : `M${x1} ${y1}L${x2} ${y2}`);
+      const whole = line.getTotalLength();
+      line.style.strokeDasharray = whole; line.style.strokeDashoffset = whole * (1 - drawn) ** 3;
+      near.setAttribute("cx", x1); near.setAttribute("cy", y1); far.setAttribute("cx", x2); far.setAttribute("cy", y2);
+      far.style.opacity = drawn > .92 ? 1 : 0;
     }
-    tied = requestAnimationFrame(follow);
-  })(began);
+    if (drawn < 1) again();
+  };
+  const again = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); };
+  // Drawn once, then moved only when something on the page moves.
+  const watch = new ResizeObserver(again);
+  watch.observe($("sources")); watch.observe($("talk"));
+  document.addEventListener("scroll", again, { capture: true, passive: true, signal: stop.signal });
+  untie = () => { cancelAnimationFrame(frame); watch.disconnect(); stop.abort(); $("thread").classList.remove("on"); untie = () => {}; };
+  again();
 }
 
 // -- conversation -------------------------------------------------------------------------------------------
 const GROUPS = { "Party assertions (not findings)": "Every claim and its source", "Confirmed by source": "Every claim and its source",
-  "Unknown or missing": "Still missing", Research: "Court research", Questions: "Questions for you", "Saved actions, from the ledger": "What is saved",
+  "Unknown or missing": "Still missing", "Missing evidence": "Still missing", Research: "Court research", "Suggested checks": "Suggested checks", Questions: "Questions for you", "Saved actions, from the ledger": "What is saved",
   Findings: "What the judgments say", "The other reading": "The other reading", "Open proposals (none is approved or executed)": null };
 const FOLDED = new Set(["Every claim and its source", "Court research", "The other reading"]);
 const VERDICT = { accepted: ["Supported", "good"], uncertain: ["Not certain", "wait"], rejected: ["Not supported", "bad"] };
@@ -195,11 +203,11 @@ function answer(entry) {
   const numbers = new Map(), box = h("div", { class: "answer" });
   const names = new Map(state.sources.map(s => [s.ref, s.title + (s.version ? `, version ${s.version}` : "")]));
   const chip = c => {
-    const key = `${c.ref} ${c.start}`;
-    if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
-    const name = c.title || names.get(c.ref);
+    const key = `${c.ref} ${c.start}`, name = c.title || names.get(c.ref);
     if (!name) return null; // no longer open to this person
-    const button = h("button", { class: `cite${c.start === null ? " loose" : ""}`, "aria-pressed": "false", title: name, "aria-label": `Source ${numbers.get(key)}: ${name}`, onpointerenter: () => text(c.ref).catch(() => 0) }, String(numbers.get(key)));
+    if (!numbers.has(key)) numbers.set(key, numbers.size + 1);
+    const how = c.start === null ? "named, no exact sentence matched" : "exact words";
+    const button = h("button", { class: `cite${c.start === null ? " loose" : ""}`, "aria-pressed": "false", title: `${name}: ${how}`, "aria-label": `Source ${numbers.get(key)}: ${name}, ${how}`, onpointerenter: () => text(c.ref).catch(() => 0) }, String(numbers.get(key)));
     button.addEventListener("click", () => {
       const again = button.getAttribute("aria-pressed") === "true";
       forget();
@@ -211,8 +219,8 @@ function answer(entry) {
     return button;
   };
   const plain = t => {
-    let out = t; for (const [ref, name] of names) out = out.replaceAll(ref, name);
-    return out.replace(/\b(\d{4})-(\d\d)-(\d\d)\b/g, (all, y, m, d) => { const day = new Date(Date.UTC(y, m - 1, d)); return isNaN(day) ? all : day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }); });
+    let out = t; for (const ref of [...names.keys()].sort((a, b) => b.length - a.length)) out = out.replaceAll(ref, names.get(ref));
+    return out.replace(/\b(\d{4})-(\d\d)-(\d\d)(?:T(\d\d:\d\d)[\d:+.Z-]*)?(?!\w)/g, (all, y, m, d, time) => { const day = new Date(Date.UTC(y, m - 1, d)); return isNaN(day) ? all : day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) + (time ? `, ${time}` : ""); });
   };
   // The last word and its links stay on one line, so a link never stands alone.
   const line = s => { const t = plain(s.text), at = t.lastIndexOf(" ") + 1; return s.cites.length && s.cites.length < 5 ? [t.slice(0, at), h("span", { class: "tail" }, t.slice(at), s.cites.map(chip)), verdict(s)] : [t, s.cites.map(chip), verdict(s)]; };
@@ -302,7 +310,7 @@ async function after(shown) { // bring sources and work up to date without redra
   if (!next || who !== person) return;
   const known = new Set(state.sources.map(s => s.ref));
   fresh = new Set(next.sources.filter(s => !known.has(s.ref)).map(s => s.ref));
-  cases.set(who, state = next);
+  state = next;
   if (!open) drawSources();
   drawWork(); crumbs();
   if (shown) shown();
@@ -310,8 +318,11 @@ async function after(shown) { // bring sources and work up to date without redra
 const ask = async (words, id) => { if (await run("/api/ask", { text: words, request: id }, words, "Opening the case papers")) await after(); };
 const research = async q => { if (await run("/api/research", { question: q.id }, q.text, "Searching 230 court judgments")) await after(); };
 async function openSaved(q) {
+  const who = person;
   try {
-    const entry = await (await call(`/api/saved?name=${encodeURIComponent(q.saved)}`)).json(), turn = h("div", { class: "turn" }, mine(q.text), h("p", { class: "quiet" }, "Saved research from the measured runs. No AI was used just now."), answer(entry));
+    const entry = await (await call(`/api/saved?name=${encodeURIComponent(q.saved)}`)).json();
+    if (who !== person) return;
+    const turn = h("div", { class: "turn" }, mine(q.text), h("p", { class: "quiet" }, "Saved research from the measured runs. No AI was used just now."), answer(entry));
     go("#/"); $("talk").querySelector(".hello")?.remove(); $("talk").append(turn); turn.scrollIntoView({ block: "start" });
   } catch (error) { toast(error.message); }
 }
@@ -319,6 +330,7 @@ const researchSheet = q => sheet("Research the law", false, h("p", { class: "qui
   h("div", { class: "row" }, h("button", { class: "go", onclick: () => { close(); research(q); } }, "Search now"), q.saved ? h("button", { class: "plain", onclick: () => { close(); openSaved(q); } }, "Open the saved deep search") : null));
 async function update() {
   const done = await run("/api/update", {}, null, "New papers have arrived");
+  if (done?.errors.length) return after(() => toast("New papers arrived, but the AI service did not answer, so they were not fully reviewed."));
   if (done) await after(() => toast(`${done.added.length} new paper${done.added.length === 1 ? "" : "s"} added. Look at what needs you.`));
 }
 
@@ -369,7 +381,7 @@ function menu(from, ...kids) {
   box.addEventListener("toggle", e => { if (e.newState === "closed") box.remove(); });
   $("layer").replaceChildren(box);
   box.showPopover({ source: from });
-  box.querySelector("button")?.focus({ focusVisible: false });
+  box.querySelector("button:not(:disabled), select")?.focus();
 }
 function dialog(name, look, ...kids) {
   const box = h("dialog", { class: `pop glass ${look}`, "aria-label": name, closedby: "any" }, kids);
@@ -386,7 +398,7 @@ const face = p => h("span", { class: "face" }, p.name[0]);
 function become(id) {
   if (busy) return toast("Wait until the assistant has finished.");
   document.querySelector(".toast")?.remove();
-  person = id; save("person", id); texts.clear(); cases.clear(); lost.clear(); state = null; $("say").textContent = "";
+  person = id; save("person", id); texts.clear(); lost.clear(); options.lose = false; opener = null; state = null; $("say").textContent = "";
   for (const part of ["sources", "talk", "work", "crumbs"]) $(part).replaceChildren();
   go("#/"); load();
 }
@@ -399,13 +411,13 @@ function personMenu() {
 function demoMenu() {
   const pick = (name, label, all, now) => h("div", { class: "field" }, h("label", {}, label, h("select", { onchange: e => { options[name] = e.target.value; save(name, e.target.value); } }, all.map(([v, t]) => h("option", { value: v, selected: v === now }, t)))));
   const lose = h("button", { class: "switch", role: "switch", "aria-checked": String(options.lose), onclick: () => { options.lose = !options.lose; lose.setAttribute("aria-checked", String(options.lose)); } },
-    h("span", {}, h("b", {}, "Lose the next reply"), h("small", {}, "The next save works, but its answer never arrives.")), h("i"));
+    h("span", {}, h("b", {}, "Lose the next reply"), h("small", {}, "The save works but its answer never arrives. Shows that a retry never saves twice.")), h("i"));
   const { done, total } = state.updates;
   menu($("more"), h("h2", {}, "Demo controls"),
     h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
     lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy), pick("profile", "AI model", state.profiles, options.profile || state.profile),
-    h("button", { class: "item", role: "menuitem", onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),
-      h("div", { class: "row" }, h("button", { class: "go", onclick: async () => { close(); try { await post("/api/reset", {}); texts.clear(); cases.clear(); state = null; go("#/"); await load(); toast("The case is back at its start."); } catch (e) { toast(e.message); } } }, "Start over"), h("button", { class: "plain", onclick: close }, "Keep everything"))) }, icon("back"), h("span", {}, h("b", {}, "Start over"), h("small", {}, "Return the case to its first day"))));
+    h("button", { class: "item", role: "menuitem", disabled: !state.person.approves, onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),
+      h("div", { class: "row" }, h("button", { class: "go", onclick: async () => { close(); try { await post("/api/reset", {}); texts.clear(); lost.clear(); options.lose = false; state = null; go("#/"); await load(); toast("The case is back at its start."); } catch (e) { toast(e.message); } } }, "Start over"), h("button", { class: "plain", onclick: close }, "Keep everything"))) }, icon("back"), h("span", {}, h("b", {}, "Start over"), h("small", {}, state.person.approves ? "Return the case to its first day" : "Only from the lead lawyer's desk"))));
 }
 function addSheet(file) {
   const team = state.person.member, input = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md", hidden: true });
@@ -429,11 +441,11 @@ function addSheet(file) {
   choose(file || null);
 }
 const exactSheet = a => sheet("Exactly what will be saved", false, h("p", { class: "quiet" }, "Approval covers these details only. If one changes, it must be approved again."),
-  h("ol", { class: "log" }, Object.entries(a.payload).map(([k, v]) => h("li", { class: "pair" }, h("span"), h("div", {}, h("b", {}, k.replaceAll("_", " ")), ` ${typeof v === "object" ? JSON.stringify(v) : v}`)))));
+  h("ol", { class: "log" }, Object.entries(a.payload).map(([k, v]) => h("li", { class: "pair" }, h("span", {}, k.replaceAll("_", " ")), h("div", {}, typeof v === "object" ? JSON.stringify(v) : String(v))))));
 async function traceSheet(entry) {
   try {
     const rows = await (await call(`/api/trace?scope=${encodeURIComponent(entry.scope)}`)).json();
-    sheet("Every step", true, h("p", { class: "quiet" }, `${rows.length} recorded events, in order. This is the record the tests use.`), h("ol", { class: "log", tabindex: "0" }, rows.map((r, i) => h("li", {}, h("span", {}, String(i + 1)), h("div", {}, r.line)))));
+    sheet("Every step", true, h("p", { class: "quiet" }, `${rows.length} recorded events, in order. This is the record the tests use.`), h("ol", { class: "log", tabindex: "0" }, rows.map((r, i) => h("li", {}, h("span", {}, String(i + 1)), h("div", {}, r)))));
   } catch (error) { toast(error.message); }
 }
 function finder() {
@@ -480,8 +492,8 @@ async function drawTests() {
 
 // -- start -----------------------------------------------------------------------------------------------------------------
 function draw() {
-  $("person").replaceChildren(face(state.person), h("span", {}, state.person.name));
-  $("person").setAttribute("aria-label", `Signed in as ${state.person.name}. Change person`);
+  $("person").replaceChildren(face(state.person), h("span", {}, h("small", {}, "Viewing as "), state.person.name));
+  $("person").setAttribute("aria-label", `Viewing as ${state.person.name}. Change person`);
   drawSources(); drawTalk(); drawWork(); route();
 }
 const question = $("question"), grow = () => { question.style.height = "auto"; question.style.height = `${question.scrollHeight}px`; };
@@ -496,7 +508,7 @@ addEventListener("hashchange", route);
 addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (state) finder(); }
   else if (e.key === "Escape" && !$("layer").childElementCount && location.hash.length > 2) go("#/");
-  else if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); question.focus(); }
+  else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !$("desk").hidden && !$("layer").childElementCount && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); question.focus(); }
 });
 let deep = 0;
 addEventListener("dragenter", e => { if (e.dataTransfer?.types.includes("Files")) { deep++; document.body.classList.add("over"); } });

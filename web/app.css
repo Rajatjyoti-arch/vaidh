@@ -46,7 +46,8 @@ ol,ul{list-style:none}
 .find svg{width:17px;height:17px}.find:hover{background:#fff}
 kbd{font:500 0.75rem var(--sans);color:var(--soft);background:rgb(20 50 38/.07);border-radius:6px;padding:2px 6px}
 .icon{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;color:var(--soft)}
-.icon:hover,.icon[aria-pressed=true]{background:var(--fill);color:var(--ink)}
+.icon:hover{background:var(--fill);color:var(--ink)}.find[aria-pressed=true]{background:#fff;color:var(--ink)}
+.person small{font-size:.8125rem;font-weight:450;color:var(--soft)}
 .person{display:flex;align-items:center;gap:9px;height:36px;padding:0 12px 0 4px;border-radius:18px;background:var(--fill);font-weight:560}
 .person:hover{background:#fff}
 .face{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:620;font-size:0.8125rem;flex:none}
@@ -80,6 +81,7 @@ kbd{font:500 0.75rem var(--sans);color:var(--soft);background:rgb(20 50 38/.07);
 .reader{position:absolute;inset:0;display:flex;flex-direction:column;animation:in-left .5s var(--settle)}
 .paper{margin:0 10px 10px;border-radius:14px;background:#fffefb;flex:1;min-height:0;overflow:auto;padding:26px clamp(20px,3vw,44px) 60px;
   box-shadow:0 1px 2px rgb(20 50 38/.14),0 8px 26px -14px rgb(20 50 38/.35);overscroll-behavior:contain}
+.paper:focus-visible{outline-offset:-2px}
 .paper h1{font:600 1.5rem/1.2 var(--sans);letter-spacing:-.022em;text-wrap:balance}
 .paper .about{margin:6px 0 20px}
 .text{font:400 1.0625rem/1.68 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;max-width:68ch}
@@ -184,7 +186,7 @@ select{appearance:none;border:0;border-radius:12px;padding:9px 36px 9px 12px;fon
 .finder .results{border-top:1px solid var(--line);padding-top:6px;margin-top:4px;max-height:46vh;overflow:auto}
 .log{max-height:56vh;overflow:auto;margin-top:14px;border-radius:14px;background:#fffefb;padding:6px 16px}
 .log li{padding:8px 0;font-size:0.875rem;overflow-wrap:anywhere;display:grid;grid-template-columns:34px 1fr;font-variant-numeric:tabular-nums}
-.log li+li{border-top:1px solid var(--line)}.log li span{color:var(--soft)}
+.log li+li{border-top:1px solid var(--line)}.log li span{color:var(--soft)}.log .pair{grid-template-columns:120px 1fr}
 .sheet .quiet+.quiet{margin-top:10px}.sheet>.row{margin-top:18px}
 .toast{position:fixed;z-index:8;left:50%;top:70px;translate:-50% 0;border-radius:16px;padding:11px 18px;--glass:rgb(20 40 32/.9);color:#fff;font-weight:530;animation:fall .45s var(--spring);max-width:min(560px,90vw);box-shadow:var(--shadow)}
 body.over:after{content:"Drop to add to this case";position:fixed;inset:10px;z-index:9;display:grid;place-items:center;border-radius:24px;font-size:1.625rem;font-weight:640;letter-spacing:-.02em;color:var(--accent);background:rgb(240 250 245/.86);box-shadow:inset 0 0 0 3px var(--accent)}

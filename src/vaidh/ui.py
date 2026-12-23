@@ -154,33 +154,8 @@ def model_errors(store: Store, scope: str) -> list[str]:
 
 # -- ask ---------------------------------------------------------------------------------------------
 def source_view(store: Store, actor: Actor, ref: str) -> dict | None:
-    """One document the actor may read, with saved quotes they may read; None if missing or denied."""
-    if not isinstance(ref, str) or not ref.strip():
-        return None
-    target = ref.strip()
-    doc = next((d for d in Workspace(store, actor).documents() if f"{d['doc_id']}:{d['version']}" == target), None)
-    if doc is None:
-        return None
-    quotes, seen = [], set()
-    for row in records(store, actor, "memory"):
-        if isinstance(row["body"], dict) and row["body"].get("deleted"):
-            continue
-        body = _fact_row(row)["body"]
-        entries = [(row["status"], body)] + [("superseded", p) for p in body["previous"] if isinstance(p, dict)]
-        for status, item in entries:
-            qs = item.get("quotes") if isinstance(item.get("quotes"), list) else []
-            stmt = str(item.get("statement") or "")
-            who = str(item.get("asserted_by") or body["asserted_by"])
-            for entry in _quote_entries(qs, {target}):
-                if entry["source"] == target and (stmt, entry["quote"]) not in seen:
-                    seen.add((stmt, entry["quote"]))
-                    quotes.append({"fact_id": row["id"], "topic": body["key"].replace("-", " "),
-                                   "statement": stmt, "asserted_by": who, "status": status, "quote": entry["quote"]})
-    return {
-        "ref": target, "doc_id": doc["doc_id"], "matter": doc["matter"], "version": doc["version"], "status": doc["status"],
-        "kind": doc["kind"], "visibility": doc["visibility"], "date": (doc.get("arrived_at") or "").replace("T", " ")[:16],
-        "superseded_by": doc.get("superseded_by") or "", "text": doc["text"], "quotes": quotes,
-    }
+    """One document the actor may read. None when it is missing or denied, without saying which."""
+    return next((d for d in Workspace(store, actor).documents() if f"{d['doc_id']}:{d['version']}" == ref), None)
 
 
 def suggestions(runner: StoryRunner, actor_id: str) -> list[dict]:
@@ -189,6 +164,15 @@ def suggestions(runner: StoryRunner, actor_id: str) -> list[dict]:
 
 def history(store: Store, actor_id: str) -> list[dict]:
     return store.kv(f"ui:history:{actor_id}", [])
+
+
+def _name_judgments(statements: list[dict]) -> None:
+    """A research finding inside an answer ends in "(verdict; judgment ids)": show the verdict and name the judgments."""
+    for s in statements:
+        if s["section"] == "Findings" and (tail := re.search(r" \((accepted|rejected|uncertain); ([^()]*)\)$", s["text"])):
+            s.update(text=s["text"][:tail.start()], verdict=tail.group(1), cites=[
+                {"ref": f"{i}:clean_v1", "title": data.judgments()[i]["title"], "start": None, "end": None}
+                for i in tail.group(2).split(", ") if i in data.judgments()])
 
 
 def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell: Callable[[dict], None] = lambda _: None) -> dict:
@@ -211,6 +195,7 @@ def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell:
             tell({"question": request["text"], "answer": outcome.answer, "statements": copy.deepcopy(statements)})
             wanted = {r for s in statements for r in s["refs"]} or {r for r in outcome.evidence_ids if r in readable}
             citations.attach(session, statements, {r: t for r, t in readable.items() if r in wanted})
+        _name_judgments(statements)
     finally:
         _remember_scope(store, actor_id, scope, start)
     entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope,
@@ -298,26 +283,10 @@ def _fact_row(row: dict) -> dict:
     return {**row, "body": body, "_plain": False}
 
 
-def today_view(store: Store, actor: Actor) -> dict:
-    """Read-only summary for the signed-in person, strictly through Workspace and Store.may_see_action."""
-    ws = Workspace(store, actor)
-    docs = ws.documents()
-    visible_status = {f"{d['doc_id']}:{d['version']}": d["status"] for d in docs}
+def agenda(store: Store, actor: Actor) -> dict:
+    """Open proposals by priority and date, and hearings confirmed by a current court paper, for this person."""
+    visible_status = {f"{d['doc_id']}:{d['version']}": d["status"] for d in Workspace(store, actor).documents()}
     visible_refs = set(visible_status)
-
-    replaced_by_new: dict[str, list[str]] = {}
-    for d in docs:
-        newer = d.get("superseded_by")
-        if newer and newer in visible_refs:
-            replaced_by_new.setdefault(newer, []).append(f"{d['doc_id']}:{d['version']}")
-
-    changes = []
-    for d in sorted(docs, key=lambda r: r.get("seq", 0), reverse=True):
-        ref = f"{d['doc_id']}:{d['version']}"
-        replaced = ", ".join(f"{old} -> {ref}" for old in replaced_by_new.get(ref, ()))
-        arrived = (d.get("arrived_at") or "").replace("T", " ")[:16]
-        changes.append({"document": ref, "status": d["status"], "kind": d["kind"],
-                        "arrived": arrived, "replaced": replaced})
 
     priority_rank = {"high": 0, "normal": 1, "low": 2}
     active_proposals = [r for r in records(store, actor, "proposal") if r["status"] == "active" and isinstance(r["body"], dict)]
@@ -345,28 +314,13 @@ def today_view(store: Store, actor: Actor) -> dict:
         p["id"],
     ))
 
-    pending_actions = []
-    for a in actions(store, actor, "pending"):
-        decision = store.check_action(a["action_id"], actor)
-        payload = a.get("payload") or {}
-        pending_actions.append({
-            "action_id": a["action_id"],
-            "operation": str(payload.get("operation") or ""),
-            "title": str(payload.get("title") or a["action_id"]),
-            "proposed_by": str(a.get("proposed_by") or ""),
-            "when": str(payload.get("remind_at") or payload.get("due") or ""),
-            "sources": _source_labels(a.get("sources"), allowed=visible_refs),
-            "reasons": list(decision.reasons),
-        })
-
-    hearings, unconfirmed = [], []
+    hearings = []
     for r in records(store, actor, "memory"):
         if r["status"] != "active" or (isinstance(r["body"], dict) and r["body"].get("deleted")):
             continue
         body = _fact_row(r)["body"]
-        key_l, stmt_l = body["key"].lower(), body["statement"].lower()
         refs = _source_labels(r.get("sources"), body["quotes"], allowed=visible_refs)
-        is_hearing = "hearing" in key_l or bool(body.get("datetime"))
+        is_hearing = "hearing" in body["key"].lower() or bool(body.get("datetime"))
         if body["kind"] == "court_confirmed" and is_hearing:
             raw_refs = [_ref_str(s) for s in (r.get("sources") or [])]
             current_ok = bool(raw_refs) and all(ref in visible_status and visible_status[ref] == "current" for ref in raw_refs)
@@ -374,47 +328,8 @@ def today_view(store: Store, actor: Actor) -> dict:
                 hearings.append({"id": r["id"], "statement": body["statement"],
                                  "datetime": str(body.get("datetime") or ""),
                                  "location": str(body.get("location") or ""), "sources": refs})
-            else:
-                unconfirmed.append({"label": f"{body['statement']} (source not current)", "sources": refs})
-        elif is_hearing or "unconfirmed" in key_l or "unconfirmed" in stmt_l:
-            unconfirmed.append({"label": body["statement"], "sources": refs})
 
-    for r in active_proposals:
-        title = str(r["body"].get("title") or "")
-        if "unconfirmed-date" in r["id"] or "unconfirmed" in title.lower():
-            unconfirmed.append({"label": title or r["id"],
-                                "sources": _source_labels(r.get("sources"), allowed=visible_refs)})
-
-    reminders = []
-    for r in records(store, actor, "calendar"):
-        if r["status"] != "active":
-            continue
-        body = r["body"] if isinstance(r["body"], dict) else {"title": str(r["body"])}
-        reminders.append({
-            "id": r["id"],
-            "title": str(body.get("title") or r["id"]),
-            "remind_at": str(body.get("remind_at") or ""),
-            "owner": str(body.get("owner") or ""),
-            "hearing_at": str(body.get("hearing_at") or ""),
-            "location": str(body.get("location") or ""),
-            "sources": _source_labels(r.get("sources"), allowed=visible_refs),
-        })
-
-    return {"documents": changes, "proposals": proposals, "actions": pending_actions,
-            "hearings": hearings, "reminders": reminders, "unconfirmed_dates": unconfirmed}
-
-
-def _quote_entries(quotes: list, allowed: set[str]) -> list[dict]:
-    out = []
-    for item in quotes:
-        if isinstance(item, dict) and item.get("quote"):
-            ref = _ref_str(item)
-            if ref and ref not in allowed:
-                continue
-            out.append({"quote": str(item["quote"]), "source": ref or ""})
-        elif isinstance(item, str) and item.strip():
-            out.append({"quote": item.strip(), "source": ""})
-    return out
+    return {"proposals": proposals, "hearings": hearings}
 
 
 # -- matter ------------------------------------------------------------------------------------------
@@ -488,7 +403,6 @@ def run_research(runner: StoryRunner, actor_id: str, question: str, strategy: st
     finally:
         _remember_scope(store, actor_id, scope, start)
     result = {"investigation": out, "usage": session.usage(), "errors": model_errors(store, scope)}
-    store.set_kv(f"ui:research:{actor_id}", result)
     return result
 
 
@@ -528,7 +442,7 @@ def as_entry(out: dict, store: Store, actor: Actor) -> dict:
              for i in out.get("competing_interpretations", [])]
     rows += [row("Unknown or missing", str(m)) for m in out.get("missing_evidence", [])]
     return {"question": out["question"], "answer": out.get("answer", ""), "outcome": "research", "statements": rows,
-            "sources": [], "stopped": out.get("stop_reason", "")}
+            "sources": []}
 
 
 def saved_investigations(runner: StoryRunner, actor: Actor) -> dict[str, dict]:
@@ -543,8 +457,3 @@ def saved_investigations(runner: StoryRunner, actor: Actor) -> dict[str, dict]:
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return out
-
-
-def case_title(document_id: str) -> str:
-    record = data.judgments().get(document_id)
-    return record["title"] if record else "client document"

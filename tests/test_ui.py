@@ -11,7 +11,7 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "STATE_DIR", tmp_path / "state")
 
 
-def test_today_ordering_replacements_and_dates():
+def test_agenda_order_and_confirmed_hearing():
     runner = ui.open_workspace()
     for event in ui.updates(runner):
         for document in event["documents"]:
@@ -56,19 +56,12 @@ def test_today_ordering_replacements_and_dates():
         org=org, matter="A", visibility="matter_shared",
         sources=[{"document_id": "matter-a-court-notice", "version": "v2"}],
     )
-    view = ui.today_view(store, nisha)
-    by_doc = {d["document"]: d for d in view["documents"]}
-    assert by_doc["matter-a-court-notice:v2"]["replaced"] == "matter-a-court-notice:v1 -> matter-a-court-notice:v2"
-    assert by_doc["matter-a-court-notice:v1"]["replaced"] == ""
-    assert all("+" not in d["arrived"] and "T" not in d["arrived"] and len(d["arrived"]) == 16
-               for d in view["documents"] if d["arrived"])
-    doc_ids = [d["document"] for d in view["documents"]]
-    assert doc_ids.index("matter-a-court-notice:v2") < doc_ids.index("matter-a-court-notice:v1")
+    view = ui.agenda(store, nisha)
     titles = [p["title"] for p in view["proposals"]]
     assert titles.index("HIGH-EARLY") < titles.index("HIGH-LATE") < titles.index("LOW-TASK")
     assert "DONE-TASK" not in titles
     assert any("Court 4" in h["location"] for h in view["hearings"])
-    assert any("2026-05-01" in u["label"] for u in view["unconfirmed_dates"])
+    assert not any("2026-05-01" in h["datetime"] for h in view["hearings"])
     store.close()
 
 
@@ -80,28 +73,12 @@ def test_source_view_hides_missing_and_restricted_equally():
     farah = ui.actor_of(runner, "farah")
     store.add_document("matter-a-internal-doc", "INTERNAL-DOC-TEXT", version="v1", org=nisha.org,
                        matter="A", visibility="team_internal", kind="document")
-    src = [{"document_id": "matter-a-petition", "version": "v1"}]
-    for rid, key, vis, quote in (
-        ("A/shared-q", "shared-q", "matter_shared", "SHARED-QUOTE-MARK"),
-        ("A/internal-q", "internal-q", "team_internal", "INTERNAL-QUOTE-MARK"),
-        ("A/private-q", "private-q", "lawyer_private", "PRIVATE-QUOTE-MARK"),
-    ):
-        store.seed_record("memory", rid, {
-            "key": key, "statement": f"Stmt {key}", "kind": "assertion", "asserted_by": "party",
-            "qualifications": [], "conflicts_with": [],
-            "quotes": [{"document_id": "matter-a-petition", "version": "v1", "quote": quote}],
-        }, org=nisha.org, matter="A", visibility=vis, sources=src)
     before = len(store.trace())
     assert ui.source_view(store, meera, "matter-a-internal-doc:v1") is None
     assert ui.source_view(store, meera, "does-not-exist:v1") is None
     assert ui.source_view(store, farah, "matter-a-petition:v1") is None
     assert len(store.trace()) == before
-    meera_doc = ui.source_view(store, meera, "matter-a-petition:v1")
-    assert meera_doc is not None and [q["quote"] for q in meera_doc["quotes"]] == ["SHARED-QUOTE-MARK"]
-    nisha_doc = ui.source_view(store, nisha, "matter-a-petition:v1")
-    assert {q["quote"] for q in nisha_doc["quotes"]} == {
-        "SHARED-QUOTE-MARK", "INTERNAL-QUOTE-MARK", "PRIVATE-QUOTE-MARK"
-    }
+    assert "INR 480,000" in ui.source_view(store, meera, "matter-a-petition:v1")["text"]
     store.close()
 
 

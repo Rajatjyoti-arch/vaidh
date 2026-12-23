@@ -88,6 +88,10 @@ def _cards(store: Store, actor: Actor) -> list[dict]:
     return cards
 
 
+def _names(cards: list[dict]) -> dict[str, str]:
+    return {c["ref"]: c["title"] + (f", version {c['version']}" if c["version"] else "") for c in cards}
+
+
 def _plain(text: str, names: dict[str, str]) -> str:
     """Record ids and ISO dates inside our own sentences, in words. Never used on document text."""
     for ref in sorted(names, key=len, reverse=True):
@@ -112,7 +116,7 @@ def _change(old: str, new: str) -> tuple[str, str] | None:
     return best
 
 
-def _action(store: Store, actor: Actor, action: dict, people: dict) -> dict:
+def _action(store: Store, actor: Actor, action: dict, people: dict, names: dict) -> dict:
     payload, decision = action["payload"], store.check_action(action["action_id"], actor)
     who = str(payload.get("owner") or payload.get("recipient") or payload.get("to") or "")
     reasons = [r for r in decision.reasons if r != "no_approval" or not actor.can_approve]
@@ -127,7 +131,7 @@ def _action(store: Store, actor: Actor, action: dict, people: dict) -> dict:
             "can_save": actor.can_execute, "outdated": bool(store.stale_sources(action["sources"])),
             "blocked": [REASONS.get(r, r) for r in reasons if r not in ("no_approval",) and not r.startswith("source_not_current:")]
             + (["It needs approval from the lead lawyer."] if "no_approval" in reasons else [])
-            + ([f"A source was replaced: {', '.join(stale)}."] if stale else [])}
+            + ([f"A source was replaced: {', '.join(names.get(s, 'a paper') for s in stale)}."] if stale else [])}
 
 
 def _best_saved(runner: Any, actor: Actor, question: str) -> str | None:
@@ -141,9 +145,9 @@ def case(runner: Any, actor: Actor) -> dict:
     """Everything the page shows, for this person only."""
     store, people = runner.store, runner.people
     cards = _cards(store, actor)
-    names = {c["ref"]: c["title"] + (f", version {c['version']}" if c["version"] else "") for c in cards}
+    names = _names(cards)
     texts = {f"{d['doc_id']}:{d['version']}": d["text"] for d in Workspace(store, actor).documents()}
-    view = ui.today_view(store, actor)
+    view = ui.agenda(store, actor)
     heading = next((m.group(1) for t in texts.values() if (m := re.search(r"^Matter: (.{5,80}?)(?:\.|$)", t, re.M))), None)
     changed = []
     for card in cards:
@@ -153,7 +157,7 @@ def case(runner: Any, actor: Actor) -> dict:
             changed.append({"title": newer["title"], "date": newer["date"], "old": card["ref"], "new": newer["ref"],
                             "before": pair[0] if pair else "", "after": pair[1] if pair else ""})
     saved = {r["action_id"] for r in ui.ledger(store, actor)}
-    waiting = [_action(store, actor, a, people) for a in ui.actions(store, actor, "pending")]
+    waiting = [_action(store, actor, a, people, names) for a in ui.actions(store, actor, "pending")]
     asked = {a["title"] for a in waiting}
     todo = [{"id": p["id"], "title": _plain(p["title"], names), "who": people.get(p["owner"], {}).get("name", p["owner"]),
              "due": _day(p["due"]) if p["due"] else "", "why": _plain(p["reason"], names), "sources": p["sources"],
@@ -164,17 +168,17 @@ def case(runner: Any, actor: Actor) -> dict:
               "text": next(s for s in re.split(r"(?<=[.?])\s", re.sub(r"^(?:I'm|I am|This is)\b[^.?]*[.?]\s+", "", r["text"])))}
              for r in ui.suggestions(runner, actor.actor_id)][:1]
     return {
-        "person": {"id": actor.actor_id, "name": actor.name, "role": actor.role, "member": member,
+        "person": {"id": actor.actor_id, "name": actor.name, "member": member,
                    "sees": list(actor.visibility), "approves": actor.can_approve},
         "people": [{"id": p["actor_id"], "name": p["name"], "role": p["role"]} for p in people.values()],
-        "title": heading or f"Matter {people[actor.actor_id]['matter']}", "today": _day(store.kv("clock")),
+        "title": heading or f"Matter {people[actor.actor_id]['matter']}",
         "sources": cards, "history": ui.history(store, actor.actor_id),
         "asks": first, "research": [{"id": q["question_id"], "text": q["question"], "saved": _best_saved(runner, actor, q["question_id"])}
                                     for q in ui.research_questions(actor)],
         "hearing": next(({"when": ui.format_datetime(h["datetime"]), "where": h["location"], "sources": h["sources"]}
                          for h in view["hearings"] if h["datetime"]), None),
         "actions": waiting,
-        "saved": [_action(store, actor, a, people) for a in ui.actions(store, actor, "committed") if a["action_id"] in saved],
+        "saved": [_action(store, actor, a, people, names) for a in ui.actions(store, actor, "committed") if a["action_id"] in saved],
         "todo": todo, "changed": changed[::-1],
         "updates": {"done": ui.delivered(store), "total": len(ui.updates(runner))},
         "profiles": [(name, p.model) for name, p in config.PROFILES.items()
@@ -250,14 +254,13 @@ def stream(person: str, job: Callable[[Any, Actor, Callable[[dict], None]], dict
     try:
         with opened(person) as (runner, actor):
             last = ui._last_seq(runner.store)
-        thread = threading.Thread(target=work, daemon=True)
+        threading.Thread(target=work, daemon=True).start()  # here, so that the lock is freed even if nobody reads the reply
     except BaseException:
         _working.release()
         raise
 
     def lines() -> Iterator[str]:
         nonlocal last
-        thread.start()
         seen: dict = {}
         with opened(person) as (runner, actor):
             message: dict = {}
@@ -266,7 +269,7 @@ def stream(person: str, job: Callable[[Any, Actor, Callable[[dict], None]], dict
                     message = results.get(timeout=.25)
                 except queue.Empty:
                     message = {}
-                names = {c["ref"]: c["title"] for c in _cards(runner.store, actor)}
+                names = _names(_cards(runner.store, actor))
                 for row in runner.store.trace():
                     if row["seq"] > last:
                         last = row["seq"]
@@ -340,7 +343,7 @@ def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibili
         version = f"v{1 + max(int(d['version'][1:]) for d in held if re.fullmatch(r'v\d+', d['version']))}"
         # A new version keeps the kind and audience of the old one, so it cannot reveal or confirm more.
         store.add_document(old["id"], text, version=version, org=actor.org, matter=matter, visibility=previous["visibility"],
-                           kind=previous["kind"], supersedes=previous["version"])
+                           kind=previous["kind"], supersedes=previous["version"], read_wording=False)
         changes.append({"document_id": old["id"], "version": version})
     else:
         base = f"added-{store.kv('ui:added', 0) + 1}-{re.sub(r'[^a-z0-9]+', '-', title.lower()).strip('-')[:40] or 'document'}"
@@ -348,7 +351,8 @@ def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibili
         for number, piece in enumerate(pieces, 1):
             doc_id = f"{base}-part-{number}" if len(pieces) > 1 else base
             store.set_kv(f"ui:title:{doc_id}", f"{title}, part {number} of {len(pieces)}" if len(pieces) > 1 else title)
-            store.add_document(doc_id, piece, org=actor.org, matter=matter, visibility=visibility, kind=kind)
+            # Only the form can replace a paper, never words inside an added file.
+            store.add_document(doc_id, piece, org=actor.org, matter=matter, visibility=visibility, kind=kind, read_wording=False)
             changes.append({"document_id": doc_id, "version": "v1"})
     observer = actor if member else next((ui.actor_of(runner, i) for i, p in runner.people.items()
                                           if p["may_approve_story_sandbox_actions"] and matter in p["allowed_matters"]), None)
@@ -389,7 +393,7 @@ def get_source(request: Request) -> JSONResponse:
 def get_trace(request: Request) -> JSONResponse:
     with opened(_person(request)) as (runner, actor):
         rows = ui.timeline(runner.store, actor.actor_id, request.query_params.get("scope", ""))
-        return JSONResponse([{"seq": r["seq"], "type": r["type"], "line": ui.describe(r)} for r in rows])
+        return JSONResponse([ui.describe(r) for r in rows])
 
 
 def get_saved(request: Request) -> JSONResponse:
@@ -498,8 +502,9 @@ def post_reset(request: Request) -> JSONResponse:
     if not _working.acquire(blocking=False):
         raise HTTPException(409, "The assistant is still working. Start over when it has finished.")
     try:
-        with opened(_person(request)):
-            pass
+        with opened(_person(request)) as (_, actor):
+            if not actor.can_approve:  # it erases everyone's work on the case
+                raise HTTPException(403, "Only the lead lawyer can start the case over.")
         ui.open_workspace(reset=True).store.close()
     finally:
         _working.release()
@@ -515,8 +520,12 @@ class Guard:
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        if scope["method"] not in ("GET", "HEAD") and (b"x-vaidh", b"1") not in scope["headers"]:
-            return await JSONResponse({"error": "Use the app's own page."}, 403)(scope, receive, send)
+        if scope["method"] not in ("GET", "HEAD"):
+            if (b"x-vaidh", b"1") not in scope["headers"]:
+                return await JSONResponse({"error": "Use the app's own page."}, 403)(scope, receive, send)
+            size = dict(scope["headers"]).get(b"content-length", b"")  # refused before a single byte is read
+            if not size.isdigit() or int(size) > MAX_UPLOAD + 10_000:
+                return await JSONResponse({"error": "This file is larger than 5 MB."}, 413)(scope, receive, send)
 
         async def guarded(message: dict) -> None:
             if message["type"] == "http.response.start":
