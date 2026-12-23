@@ -64,23 +64,24 @@ async function load() {
 }
 
 // -- address, breadcrumbs --------------------------------------------------------------------------------
-// #/cases is the shelf, #/ the open case, #/source/<ref> a document, #/tested the results. The browser's back button works everywhere.
+// #/home is the shelf, #/ the open case, #/source/<ref> a document, #/tested the results. The browser's back button works everywhere.
 const go = hash => { if (location.hash === hash) route(); else location.hash = hash; };
 const sourceLink = ref => `#/source/${encodeURIComponent(ref)}`;
 function route() {
   const [, place, ref] = location.hash.split("/");
-  $("tested").hidden = place !== "tested"; $("cases").hidden = place !== "cases";
-  $("desk").hidden = $("add").hidden = place === "tested" || place === "cases";
-  for (const [id, on] of [["lab", place === "tested"], ["shelf", place === "cases"]]) $(id).toggleAttribute("data-on", on);
-  document.querySelectorAll("#sources [data-case]").forEach(e => e.toggleAttribute("data-on", e.dataset.case === at && place !== "tested" && place !== "cases"));
-  if (place === "tested") { closeSource(); drawTests(); } else if (place === "cases") { closeSource(); drawCases(); } else if (place === "source" && ref) showSource(decodeURIComponent(ref)); else closeSource();
+  $("tested").hidden = place !== "tested"; $("home").hidden = place !== "home";
+  $("desk").hidden = $("add").hidden = place === "tested" || place === "home";
+  for (const [id, on] of [["lab", place === "tested"], ["shelf", place === "home"]]) $(id).toggleAttribute("data-on", on);
+  document.querySelectorAll("#sources [data-case]").forEach(e => e.toggleAttribute("data-on", e.dataset.case === at && place !== "tested" && place !== "home"));
+  if (place === "tested") { closeSource(); drawTests(); } else if (place === "home") { closeSource(); drawHome(); } else if (place === "source" && ref) showSource(decodeURIComponent(ref)); else closeSource();
   crumbs();
 }
+const greeting = () => { const hour = new Date().getHours(); return `Good ${hour < 5 || hour > 16 ? "evening" : hour < 12 ? "morning" : "afternoon"}, ${state.person.name}`; };
 function crumbs() {
   if (!state) return;
   const place = location.hash.split("/")[1], name = open && (open.title + (open.version ? `, version ${open.version}` : ""));
-  const trail = place === "tested" ? ["How it was tested"] : place === "cases" ? ["Cases"] : ["Cases", state.title, ...(place === "source" && name ? [name] : [])];
-  $("crumbs").replaceChildren(...trail.map((step, i) => h("li", {}, h("a", i < trail.length - 1 ? { href: i ? "#/" : "#/cases", title: step } : { "aria-current": "page", title: step }, step))));
+  const trail = place === "tested" ? ["How it was tested"] : place === "home" ? [greeting()] : ["Home", state.title, ...(place === "source" && name ? [name] : [])];
+  $("crumbs").replaceChildren(...trail.map((step, i) => h("li", {}, h("a", i < trail.length - 1 ? { href: i ? "#/" : "#/home", title: step } : { "aria-current": "page", title: step }, step))));
   $("crumbs").classList.toggle("only", trail.length === 1);
   document.title = `${trail.at(-1)} | Vaidh`;
 }
@@ -111,7 +112,7 @@ function drawSources() {
     part("sources", `Sources (${now.length})`, [now.map(row), now.length ? null : h("p", { class: "none" }, "Papers you may see will appear here."),
       old.length ? h("details", { open: old.some(s => fresh.has(s.ref) || reading(s)) }, h("summary", {}, `Replaced (${old.length})`), old.map(row)) : null], fresh.size > 0),
     asked.length ? part("asked", "Questions", asked.map(([q, i]) => h("button", { class: "nav", title: q, onclick: () => { go("#/"); drawTalk(i); } }, icon("dot"), h("span", {}, q)))) : null),
-    ...others.slice(0, 6).map(volume), ...(others.length > 6 ? [h("a", { class: "nav", href: "#/cases" }, icon("dots"), h("span", {}, `${others.length - 6} more on the shelf`))] : []),
+    ...others.slice(0, 6).map(volume), ...(others.length > 6 ? [h("a", { class: "nav", href: "#/home" }, icon("dots"), h("span", {}, `${others.length - 6} more on the shelf`))] : []),
     ...(state.person.member ? [h("button", { class: "nav quietly", onclick: caseSheet }, icon("plus"), h("span", {}, "New case"))] : []));
   fresh = new Set();
 }
@@ -430,7 +431,7 @@ const sheet = (title, wide, ...kids) => dialog(title, `sheet${wide ? " wide" : "
 const face = p => h("i", { class: "face" }, p.name[0]);
 
 // Nothing one person saw may stay on screen, or in memory, for the next.
-const become = id => { if (!busy) { save("person", id); } move(id, ""); };
+const become = id => { if (!busy) { save("person", id); } move(id, "", "#/home"); };
 function move(id, where, next = "#/") {
   if (busy) return toast("Wait until the assistant has finished.");
   document.querySelector(".toast")?.remove();
@@ -534,14 +535,23 @@ let fading;
 function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 3500 + words.length * 60); }
 
 // -- the shelf: every case is a notebook of its own --------------------------------------------------------------------
+// What matters today, over all the cases of this person.
+function news() {
+  const enter = c => h("button", { onclick: () => (c.id === at ? go("#/") : move(person, c.id)) }, c.title), lines = [];
+  for (const c of state.cases) {
+    if (c.waiting) lines.push([`${c.waiting} action${c.waiting === 1 ? " waits" : "s wait"} for ${state.person.approves ? "your" : "the lead lawyer's"} approval in `, enter(c), ". "]);
+    if (c.hearing) lines.push([c.waiting ? "Its next hearing is on " : [enter(c), " is heard on "], `${c.hearing}. `]);
+  }
+  return lines.length ? lines : "Nothing waits for you today.";
+}
 let arrived = false;
-function drawCases() {
+function drawHome() {
   if (!state) return;
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const all = state.cases.map((c, i) => {
     const facts = [count(c.papers, "paper"), c.questions && count(c.questions, "question"), c.hearing && `Hearing ${c.hearing}`, c.sample && "Sample case"].filter(Boolean);
     const vol = h("button", { class: "vol", "aria-label": [c.title, ...facts, c.waiting && `${c.waiting} waiting for approval`].filter(Boolean).join(", "), onclick: () => openVolume(vol, c) },
-      h("span", { class: "spine" }, h("b", {}, c.title), h("i", {}, String(i + 1))),
+      h("span", { class: `spine${c.title.length > 26 ? " long" : ""}` }, h("b", {}, c.title), h("i", {}, String(i + 1))),
       h("span", { class: "inside" }, h("span", { class: "leaf" }, h("b", {}, c.title), h("small", {}, count(c.papers, "paper"))), h("span", { class: "cover" }, h("b", {}, c.title), h("span", {}, facts.map(f => h("small", {}, f)), c.waiting ? h("small", { class: "due" }, `${c.waiting} waiting for approval`) : null))),
       c.waiting ? h("span", { class: "ribbon" }) : null);
     vol.style.setProperty("--cloth", cloth(c)); vol.style.setProperty("--thick", `${50 + Math.min(c.papers, 12) * 6}px`); vol.style.setProperty("--tall", `${[100, 94, 97, 92, 98][i % 5]}%`);
@@ -552,10 +562,10 @@ function drawCases() {
   // One volume is always turned out. Pointing at another, or reaching it by keyboard, turns that one instead.
   const turn = vol => all.forEach(v => v.classList.toggle("on", v === vol && !v.classList.contains("blank")));
   for (const vol of all) if (!vol.classList.contains("blank")) for (const cue of ["pointerenter", "focus"]) vol.addEventListener(cue, () => turn(vol));
-  const room = Math.max(2, Math.floor(($("cases").clientWidth - 400) / 92)), racks = [];
+  const room = Math.max(2, Math.floor(($("home").clientWidth - 400) / 92)), racks = [];
   for (let i = 0; i < all.length; i += room) racks.push(h("div", { class: "rack" }, all.slice(i, i + room)));
   all.forEach((v, i) => v.style.setProperty("--wait", `${i * 70}ms`));
-  $("cases").replaceChildren(h("p", { class: "lead" }, "Each case is a volume of its own. The assistant reads only the one you open, and nothing passes from one to another."), h("div", { class: arrived ? "library" : "library arrive" }, racks));
+  $("home").replaceChildren(h("p", { class: "lead" }, news()), h("h2", { class: "over" }, state.cases.length > 1 ? "Your cases" : "Your case"), h("div", { class: arrived ? "library" : "library arrive" }, racks));
   arrived = true;
   turn(all[Math.max(0, state.cases.findIndex(c => c.id === at))]);
 }
@@ -616,5 +626,5 @@ addEventListener("dragenter", e => { if (e.dataTransfer?.types.includes("Files")
 addEventListener("dragleave", () => { if (deep && !--deep) document.body.classList.remove("over"); });
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); deep = 0; document.body.classList.remove("over"); if (e.dataTransfer.files[0] && state) addSheet(e.dataTransfer.files[0]); });
-if (!location.hash) location.replace("#/cases");
+if (!location.hash) location.replace("#/home");
 load();

@@ -25,7 +25,7 @@ ol,ul{list-style:none}
 #side{--ink:#f4f2ee;--soft:#a39f96;--fill:#2a2826;--line:#2a2826;--line-2:#4a4742;color-scheme:dark;background:#0f0e0d;color:var(--ink);display:flex;flex-direction:column;min-height:0;padding:20px 12px 12px;--mark:#4a4327}
 #side :focus-visible{outline-color:#fff}
 .brand{display:flex;align-items:center;justify-content:space-between;padding:0 4px 16px 12px}
-.brand span{font:400 1.5rem/1 var(--serif);letter-spacing:-.01em}
+.brand a{color:inherit;text-decoration:none;font:400 1.5rem/1 var(--serif);letter-spacing:-.01em}
 .nav{display:flex;align-items:center;gap:12px;width:100%;min-height:34px;padding:6px 12px;border-radius:6px;text-align:left;text-decoration:none;color:#d9d6d0;font-size:.875rem}
 .nav:hover{background:#1d1c1a;color:#fff}.nav[data-on]{background:var(--fill);color:#fff}
 .nav svg{width:16px;height:16px;color:var(--soft)}.nav:hover svg,.nav[data-on] svg{color:inherit}
@@ -189,9 +189,10 @@ body.over:after{content:"Drop to add to this case";position:fixed;inset:0;z-inde
 #thread.on{opacity:1}#thread path{stroke:var(--thread);stroke-width:1.5}#thread circle{fill:var(--thread);stroke:none}
 
 /* the shelf: bound volumes, as thick as their papers */
-#cases{padding:0 28px 40px}.lead{color:var(--soft);max-width:78ch}
-.library{padding-top:26px}
-.rack{position:relative;display:flex;align-items:flex-end;gap:5px;height:clamp(360px,58vh,580px);padding:0 14px;border-bottom:8px solid #fff}
+#home{padding:0 28px 40px}.lead{color:var(--soft);font-size:1.0625rem;max-width:72ch;text-wrap:pretty}.lead button{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line-2);text-decoration-thickness:1px;text-underline-offset:4px}.lead button:hover{text-decoration-color:currentColor}
+.over{font-size:.9375rem;font-weight:550;margin-top:34px}
+.library{padding-top:16px}
+.rack{position:relative;display:flex;align-items:flex-end;gap:5px;height:clamp(350px,55vh,560px);padding:0 14px;border-bottom:8px solid #fff}
 .rack:after{content:"";position:absolute;inset:calc(100% + 8px) 0 auto;height:26px;background:linear-gradient(rgb(18 17 15/.2),rgb(18 17 15/.05) 3px,transparent);pointer-events:none}
 .rack+.rack{margin-top:56px}
 .vol{--cream:#f4ecdc;--open:300px;position:relative;display:flex;flex:none;width:var(--thick);height:var(--tall);color:var(--cream);text-align:left;perspective:1500px;transition:width .55s var(--ease),rotate .45s var(--ease),margin .45s var(--ease)}
@@ -200,6 +201,7 @@ body.over:after{content:"Drop to add to this case";position:fixed;inset:0;z-inde
   background:linear-gradient(90deg,rgb(0 0 0/.3),rgb(255 255 255/.12) 22%,rgb(255 255 255/.03) 60%,rgb(0 0 0/.26)),var(--cloth)}
 .spine:before,.spine:after{content:"";position:absolute;inset-inline:0;height:4px;border-block:1px solid rgb(244 236 220/.5)}.spine:before{top:16px}.spine:after{bottom:48px}
 .spine b{writing-mode:vertical-rl;font:400 1.125rem/1.2 var(--serif);max-height:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spine.long b{font-size:1rem;max-height:calc(100% - 26px)}
 .spine i{font:400 .875rem/1 var(--serif)}
 .inside{position:relative;flex:none;width:var(--open);height:100%;transform:rotateY(88deg);transform-origin:0 50%;opacity:0;visibility:hidden;transition:transform .55s var(--ease),opacity .2s,visibility .55s;transform-style:preserve-3d}
 .on .inside{transform:none;opacity:1;visibility:visible}
@@ -249,7 +251,7 @@ th{font-weight:400;color:var(--soft);text-align:right;vertical-align:bottom}td{t
 @keyframes pulse{50%{opacity:.2}}
 @keyframes marker{from{background-size:0 100%}}
 @keyframes tick{from{stroke-dashoffset:22}to{stroke-dashoffset:0}}
-@media (max-width:74em){body{grid-template-columns:224px minmax(0,1fr)}#desk{grid-template-columns:minmax(0,1fr) 268px}#page>header,#desk,#tested,#cases{padding-inline:18px}}
+@media (max-width:74em){body{grid-template-columns:224px minmax(0,1fr)}#desk{grid-template-columns:minmax(0,1fr) 268px}#page>header,#desk,#tested,#home{padding-inline:18px}}
 @media (max-width:56em){body{display:block;height:auto;overflow:auto}#side{max-height:46vh}#desk,#desk:has(#reader:not([hidden])){display:flex;flex-direction:column}#assistant{min-height:76vh;order:-1}#reader{min-height:60vh}#thread{display:none}#crumbs [aria-current]{font-size:1.25rem}#talk,#ask{padding-inline:18px}#where,#how span{display:none}.study dl{grid-template-columns:120px 1fr 60px}}
 @media (max-width:56em){.rack{overflow-x:auto;overflow-y:hidden}.vol{--open:200px}.cover b{font-size:1.375rem}}
 @media (prefers-reduced-motion:reduce){*,:before,:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}

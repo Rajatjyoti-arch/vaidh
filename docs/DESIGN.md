@@ -5,7 +5,8 @@ and earlier questions, then the other cases. What belongs to the whole app stand
 The page beside it is warm grey with white cards: the assistant, and what needs you. Opening a source places it next to the
 answer, so a claim and its proof are read together.
 
-**Cases are volumes on a shelf.** The first page is a shelf of cloth-bound volumes, as in any law office. A volume is as thick as
+**Home is a shelf of volumes.** It greets the person, says in one sentence what waits and what is heard next over all their cases,
+and shows each case as a cloth-bound volume, as in any law office. A volume is as thick as
 its papers, keeps its colour in the index, and has a red ribbon when something waits for approval. Pointing at one turns it to
 show its cover, and pressing it opens the cover. A case has its own papers, questions, memory and work list, and the assistant is
 given that case alone. Two invented sample cases show this; the supplied case is unchanged.
