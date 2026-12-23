@@ -40,14 +40,18 @@ REASONS = {"no_approval": "It needs approval first.", "actor_may_not_execute": "
            "action_cancelled": "It was cancelled.", "no_source": "It has no source document.",
            "approval_does_not_match_exact_action": "It changed after it was approved, so it needs a new approval."}
 PROFILE = os.environ.get("VAIDH_PROFILE", "alt")  # quick and free, and not the quota the measured runs use
+_opening = threading.Lock()  # opening may build the workspace, and starting over rebuilds it: never both at once
 _working = threading.Lock()  # one job at a time: the workspace has one clock and one work list
 
 
 # -- the case --------------------------------------------------------------------------------------------
 @contextmanager
 def opened(person: str | None) -> Iterator[tuple[Any, Actor]]:
-    runner = ui.open_workspace()
+    with _opening:
+        runner = ui.open_workspace()
     try:
+        if not person:  # the first visit opens at the lead's desk
+            person = next(i for i, p in runner.people.items() if p["may_approve_story_sandbox_actions"])
         if person not in runner.people:
             raise HTTPException(404, "Choose a person first.")
         yield runner, ui.actor_of(runner, person)
@@ -66,7 +70,7 @@ def _name(store: Store, doc: dict) -> str:
     if subject:
         return subject.group(1).strip()
     if doc["kind"] == "document" and (heading := re.match(r"([A-Z][A-Z&. ]{2,40}) [-\u2013\u2014] ([A-Z ]{3,30}?)(?: V\d+)?\s*\n", doc["text"])):  # "PARTY NAME - PETITION"
-        return f"{heading.group(1).title()} {heading.group(2).lower()}"
+        return f"{heading.group(1).split()[0].title()} {heading.group(2).lower()}"  # "Party petition" fits the index
     return ui.source_title(doc["doc_id"], doc["matter"])
 
 
@@ -119,7 +123,8 @@ def _change(old: str, new: str) -> tuple[str, str] | None:
 def _action(store: Store, actor: Actor, action: dict, people: dict, names: dict) -> dict:
     payload, decision = action["payload"], store.check_action(action["action_id"], actor)
     who = str(payload.get("owner") or payload.get("recipient") or payload.get("to") or "")
-    reasons = [r for r in decision.reasons if r != "no_approval" or not actor.can_approve]
+    needs = {"no_approval", "approval_does_not_match_exact_action"} & set(decision.reasons)
+    reasons = [r for r in decision.reasons if r not in needs or not actor.can_approve]
     stale = [r.partition(":")[2] for r in reasons if r.startswith("source_not_current:")]
     return {"id": action["action_id"], "shown": ui.digest(action), "title": str(payload.get("title") or "Untitled action"),
             "does": {"create_calendar_reminder": "Reminder", "create_task": "Task", "send_message": "Message"}.get(
@@ -127,7 +132,7 @@ def _action(store: Store, actor: Actor, action: dict, people: dict, names: dict)
             "when": ui.format_datetime(payload.get("remind_at") or payload.get("due") or payload.get("at") or ""),
             "who": people.get(who, {}).get("name", who), "payload": payload,
             "sources": [f"{s['document_id']}:{s['version']}" for s in action["sources"]],
-            "approve": actor.can_approve and "no_approval" in decision.reasons, "save": decision.allowed,
+            "approve": actor.can_approve and bool(needs), "changed": "approval_does_not_match_exact_action" in needs, "save": decision.allowed,
             "can_save": actor.can_execute, "outdated": bool(store.stale_sources(action["sources"])),
             "blocked": [REASONS.get(r, r) for r in reasons if r not in ("no_approval",) and not r.startswith("source_not_current:")]
             + (["It needs approval from the lead lawyer."] if "no_approval" in reasons else [])
@@ -173,7 +178,7 @@ def case(runner: Any, actor: Actor) -> dict:
         "people": [{"id": p["actor_id"], "name": p["name"], "role": p["role"]} for p in people.values()],
         "title": heading or f"Matter {people[actor.actor_id]['matter']}",
         "sources": cards, "history": ui.history(store, actor.actor_id),
-        "asks": first, "research": [{"id": q["question_id"], "text": q["question"], "saved": _best_saved(runner, actor, q["question_id"])}
+        "asks": first, "research": [{"id": q["question_id"], "text": q["question"], "short": re.split(r"(?<=[.?])\s", q["question"], maxsplit=1)[0], "saved": _best_saved(runner, actor, q["question_id"])}
                                     for q in ui.research_questions(actor)],
         "hearing": next(({"when": ui.format_datetime(h["datetime"]), "where": h["location"], "sources": h["sources"]}
                          for h in view["hearings"] if h["datetime"]), None),
@@ -288,7 +293,10 @@ def extract(name: str, raw: bytes) -> str:
     try:
         if suffix == ".pdf":
             from pypdf import PdfReader
-            text = "\n\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(raw)).pages[:60])
+            pages = PdfReader(io.BytesIO(raw)).pages
+            if len(pages) > 60:
+                raise HTTPException(400, "This PDF has more than 60 pages. Split it and add the part you need.")
+            text = "\n\n".join(page.extract_text() or "" for page in pages)
         elif suffix == ".docx":
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
                 if archive.getinfo("word/document.xml").file_size > 20_000_000:
@@ -356,9 +364,9 @@ def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibili
             changes.append({"document_id": doc_id, "version": "v1"})
     observer = actor if member else next((ui.actor_of(runner, i) for i, p in runner.people.items()
                                           if p["may_approve_story_sandbox_actions"] and matter in p["allowed_matters"]), None)
-    if observer:
-        ui.observe(runner, observer, changes, strategy, ui.make_llm(profile), "upload")
-    return {"added": [f"{c['document_id']}:{c['version']}" for c in changes], "title": old["title"] if old else title}
+    errors = ui.observe(runner, observer, changes, strategy, ui.make_llm(profile), "upload")[1] if observer else []
+    return {"added": [f"{c['document_id']}:{c['version']}" for c in changes], "title": old["title"] if old else title,
+            "errors": errors if member else []}
 
 
 # -- requests ------------------------------------------------------------------------------------------------
@@ -505,7 +513,8 @@ def post_reset(request: Request) -> JSONResponse:
         with opened(_person(request)) as (_, actor):
             if not actor.can_approve:  # it erases everyone's work on the case
                 raise HTTPException(403, "Only the lead lawyer can start the case over.")
-        ui.open_workspace(reset=True).store.close()
+        with _opening:
+            ui.open_workspace(reset=True).store.close()
     finally:
         _working.release()
     return JSONResponse({"state": "reset"})

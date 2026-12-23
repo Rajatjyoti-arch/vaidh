@@ -66,7 +66,7 @@ def format_datetime(value: Any) -> str:
 STYLE = """
 How to write "summary": answer first, in the first sentence. Short, plain sentences with everyday words, one idea each.
 Never use a dash to join clauses, never a semicolon, and no detail packed into brackets. Name a paper the way a colleague
-would, such as "the court notice" or "Horizon's corrected response": no ids, version codes or field names in any text.
+would, such as "the court notice" or "the tenant's corrected reply": no ids, version codes or field names in any text.
 Leave out what was not asked, and say nothing about yourself, your rules or your sources in general. A brief has at most
 six numbered points of one or two sentences. Any other answer has at most five sentences."""
 
@@ -207,7 +207,7 @@ def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell:
     if same := next((e for e in reversed(history(store, actor_id)) if e.get("state") == state and e["question"] == request["text"]), None):
         return _keep(store, actor_id, {**same, "again": True, "usage": None})  # nothing has changed, so neither has the answer
     session = _session(runner, actor_of(runner, actor_id), llm, scope)
-    start, began = _last_seq(store), time.time()
+    start, began, decided = _last_seq(store), time.time(), _decisions(store)
     try:
         outcome = workflow.handle_request(session, request)
         readable = {f"{d['doc_id']}:{d['version']}": d["text"] for d in session.workspace.documents()}
@@ -223,7 +223,8 @@ def ask(runner: StoryRunner, actor_id: str, request: str | dict, llm: Any, tell:
              "statements": statements, "sources": outcome.evidence_ids, "usage": session.usage(), "seconds": round(time.time() - began, 1),
              "errors": model_errors(store, scope), "reused_tokens": sum(
                  r["data"].get("reused_tokens", 0) for r in store.trace() if r["type"] == "model_call" and r["data"].get("scope") == scope)}
-    if outcome.outcome != "failed" and not entry["errors"]:
+    # Someone may approve or save while the answer is written. Such an answer is not kept for reuse.
+    if outcome.outcome != "failed" and not entry["errors"] and decided == _decisions(store):
         entry["state"] = _case_state(store, actor_of(runner, actor_id), llm)
     return _keep(store, actor_id, entry)
 
@@ -238,13 +239,18 @@ def _keep(store: Store, actor_id: str, entry: dict) -> dict:
     return entry
 
 
+def _decisions(store: Store) -> tuple[int, int]:
+    return len(store.approvals()), len(store.ledger())
+
+
 def _case_state(store: Store, actor: Actor, llm: Any) -> str:
     """Changes whenever a paper, record or action this person may see changes, or the model does."""
     ws = Workspace(store, actor)
     seen = [[d["doc_id"], d["version"], d["status"]] for d in ws.documents()]
     seen += [[k, r["id"], r["version"], r["status"]] for k in ("memory", "proposal", "artifact", "task", "calendar") for r in ws.records(k, status=None)]
-    seen += [[a["action_id"], a["status"], digest(a)] for a in store.actions() if store.may_see_action(a, actor)]
-    return payload_hash({"seen": seen, "model": getattr(llm, "model", "")})
+    seen += [[a["action_id"], a["status"], digest(a), store.check_action(a["action_id"], actor).reasons]
+             for a in store.actions() if store.may_see_action(a, actor)]
+    return payload_hash({"seen": seen, "clock": store.kv("clock"), "model": getattr(llm, "model", "")})
 
 
 # -- updates -----------------------------------------------------------------------------------------

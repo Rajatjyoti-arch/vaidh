@@ -80,6 +80,7 @@ def test_requests_from_other_places_are_refused(client):
     assert client.post("/api/reset", params={"as": "nisha"}).status_code == 403
     assert TestClient(web.app, base_url="http://evil.example").get("/api/case?as=nisha").status_code == 400
     assert case(client, "nobody") == {"error": "Choose a person first."}
+    assert client.get("/api/case").json()["person"]["approves"]  # a first visit opens at the lead's desk
     page, data = client.get("/"), client.get("/api/case?as=nisha")
     assert "default-src 'self'" in page.headers["content-security-policy"]
     assert data.headers["cache-control"] == "no-store" and page.headers["cache-control"] == "no-cache"
@@ -340,3 +341,64 @@ def test_requests_start_alike_so_the_provider_can_reuse_them(client, monkeypatch
     one, two = ("".join(m["content"] for m in messages) for messages in (seen[0], seen[-1]))
     alike = next(i for i, (a, b) in enumerate(zip(one, two)) if a != b)
     assert alike > .85 * len(one) and "What about the bank statement?" in one[alike - 40:]
+
+
+# -- points raised by the outside review -------------------------------------------------------------------------------------
+def test_a_changed_action_can_be_approved_again(client):
+    runner = tell_story()
+    propose(runner)
+    act(client, "approve", case(client)["actions"][0]["shown"])
+    propose(runner, remind_at="2026-04-25T10:00:00+05:30")
+    runner.store.close()
+    [card] = case(client)["actions"]
+    assert card["approve"] and card["changed"] and not card["blocked"] and not card["save"]
+    act(client, "approve", card["shown"])
+    assert case(client)["actions"][0]["save"]
+    assert not case(client, "dev")["actions"][0]["approve"]
+
+
+def test_quotes_are_whole_words_and_names_are_not_sentence_ends():
+    assert locate("The unpaid amount remains", "paid amount") is None
+    assert [r["text"] for r in split("In Aster v. Horizon the claim by Aster Pvt. Ltd. is open. It is due.", set())] == [
+        "In Aster v. Horizon the claim by Aster Pvt. Ltd. is open.", "It is due."]
+
+
+def test_an_approval_or_a_new_day_makes_an_answer_old():
+    runner = tell_story()
+    propose(runner)
+    nisha, seen = ui.actor_of(runner, "nisha"), []
+    seen.append(ui._case_state(runner.store, nisha, None))
+    ui.approve(runner.store, nisha, "a-1", ui.digest(runner.store.action("a-1")))
+    seen.append(ui._case_state(runner.store, nisha, None))
+    runner.store.set_kv("clock", "2026-05-01T09:00:00+05:30")
+    seen.append(ui._case_state(runner.store, nisha, None))
+    runner.store.close()
+    assert len(set(seen)) == 3
+
+
+def test_reading_while_the_case_starts_over_never_fails(client):
+    failed = []
+
+    def read():
+        for _ in range(12):
+            failed.extend([1] if client.get("/api/case", params={"as": "nisha"}).status_code != 200 else [])
+    readers = [threading.Thread(target=read) for _ in range(3)]
+    for reader in readers:
+        reader.start()
+    for _ in range(5):
+        assert client.post("/api/reset", params={"as": "nisha"}, headers=SAFE).status_code == 200
+    for reader in readers:
+        reader.join()
+    assert not failed
+
+
+def test_a_very_long_pdf_is_refused_not_cut(monkeypatch):
+    import pypdf
+    monkeypatch.setattr(pypdf, "PdfReader", lambda file: type("Pdf", (), {"pages": [None] * 61})())
+    with pytest.raises(web.HTTPException, match="60 pages"):
+        web.extract("long.pdf", b"x")
+
+
+def test_an_unreviewed_upload_says_so_to_the_team_only(client, monkeypatch):
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([]))
+    assert upload(client)[1][-1]["done"]["errors"] and not upload(client, "meera")[1][-1]["done"]["errors"]

@@ -15,6 +15,7 @@ from .runtime import BudgetExceeded, Session, fence
 # Section titles written by workflow.py. The page decides what to call them.
 SECTIONS = {"Party assertions (not findings)", "Confirmed by source", "Unknown or missing", "Research", "Findings", "Missing evidence",
             "Suggested checks", "Questions", "Open proposals (none is approved or executed)", "Saved actions, from the ledger"}
+_ABBREVIATED = re.compile(r"(?:^|[\s(])(?:v|vs|Pvt|Ltd|Co|Corp|Inc|Mr|Mrs|Ms|Dr|Smt|Shri|No|Nos|Rs|Art|Sec|Ors|Anr|St|[A-Z])\.$")
 _CLAIMS = ("", "Party assertions (not findings)", "Confirmed by source")
 _TYPOGRAPHY = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "‑": "-"})
 
@@ -44,7 +45,13 @@ def split(answer: str, refs: set[str]) -> list[dict]:
         text = re.sub(r"^(?:\d+[.)]|[-*•])\s+", "", line)
         # The summary is prose: each sentence is a claim of its own, so each can carry its own quotes.
         pieces = re.split(r"(?<=[\w)%][.?!])\s+(?=[A-Z])|(?<=\])\s+(?=[A-Z])", text) if section == "" else [text]
-        for place, piece in enumerate(pieces):
+        whole: list[str] = []
+        for piece in pieces:  # "Aster v. Horizon" and "Aster Pvt. Ltd." are not sentence ends
+            if whole and _ABBREVIATED.search(whole[-1]):
+                whole[-1] += " " + piece
+            else:
+                whole.append(piece)
+        for place, piece in enumerate(whole):
             named: list[str] = []
 
             def lift(tag: re.Match) -> str:  # "[id:v1, id:v2]" names sources; any other bracket is the writer's own
@@ -77,8 +84,8 @@ def locate(text: str, quote: str) -> tuple[int, int] | None:
     """Where the quoted words stand in the source, or None when they do not."""
     body, where = _fold(text)
     words = _fold(quote)[0].strip(" .…\"'")
-    at = body.find(words) if len(words) >= 8 else -1
-    return (where[at], where[at + len(words) - 1] + 1) if at >= 0 else None
+    found = re.search(rf"(?<!\w){re.escape(words)}(?!\w)", body) if len(words) >= 8 else None  # whole words only
+    return (where[found.start()], where[found.end() - 1] + 1) if found else None
 
 
 def attach(session: Session, statements: list[dict], sources: dict[str, str]) -> list[dict]:

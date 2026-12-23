@@ -11,21 +11,6 @@
 <script src="app.js" type="module"></script>
 </head>
 <body>
-<svg id="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <defs>
-    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--w2)"/><stop offset="1" stop-color="var(--w1)"/></linearGradient>
-    <linearGradient id="g2" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="var(--w1)"/><stop offset="1" stop-color="var(--w5)"/></linearGradient>
-    <linearGradient id="g3" x1="0" y1="1" x2="1" y2="0"><stop stop-color="var(--w3)"/><stop offset="1" stop-color="var(--w4)"/></linearGradient>
-    <linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--w0)"/><stop offset="1" stop-color="var(--w2)"/></linearGradient>
-  </defs>
-  <rect width="1600" height="1000" fill="url(#g4)"/>
-  <path fill="url(#g1)" d="M-50 330C220 120 430 520 760 400S1250 60 1650 210V620C1330 470 1130 760 800 790S230 560-50 760Z"/>
-  <path fill="url(#g3)" d="M-50 640C190 520 380 830 690 780S1180 420 1650 520V760C1290 660 1090 960 720 960S180 760-50 900Z"/>
-  <path fill="url(#g2)" d="M-50 850C260 740 470 1000 800 940S1310 720 1650 800V1050H-50Z"/>
-  <path fill="url(#g2)" opacity=".85" d="M900-50C980 120 1170 170 1330 110S1560-10 1650 40V-50Z"/>
-  <circle cx="1290" cy="330" r="92" fill="url(#g3)"/>
-  <circle cx="330" cy="180" r="58" fill="url(#g2)"/>
-</svg>
 <svg width="0" height="0" aria-hidden="true" class="sprite">
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
@@ -41,29 +26,41 @@
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.500 11V8a3.500 3.500 0 017 0v3"/></symbol>
   <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="6" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="18" cy="12" r=".6"/></symbol>
+  <symbol id="i-case" viewBox="0 0 24 24"><path d="M4 7.500h6l2 2h8v9.500H4z"/></symbol>
+  <symbol id="i-dot" viewBox="0 0 24 24"><rect x="10.500" y="10.500" width="3" height="3" fill="currentColor" stroke="none"/></symbol>
 </svg>
-<header class="bar glass">
-  <nav aria-label="Breadcrumb"><ol id="crumbs"></ol></nav>
-  <button class="find" id="find"><svg><use href="#i-search"/></svg><span>Find or do</span><kbd>Ctrl K</kbd></button>
-  <button class="find" id="lab" title="How it was tested"><svg><use href="#i-chart"/></svg><span>Results</span></button>
-  <button class="find" id="more" aria-haspopup="menu"><svg><use href="#i-dots"/></svg><span>Demo</span></button>
-  <button class="person" id="person" aria-haspopup="menu"></button>
-</header>
-<main id="desk">
-  <section class="panel glass" id="sources" aria-label="Sources"></section>
-  <section class="panel glass" id="assistant" aria-label="Assistant">
-    <div class="scroll" id="talk" tabindex="-1"></div>
-    <form id="ask" autocomplete="off">
-      <div class="write">
-        <textarea id="question" rows="1" aria-label="Ask about this case, or give it a job" placeholder="Ask about this case, or give it a job"></textarea>
-        <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
-      </div>
-    </form>
-  </section>
-  <section class="panel glass" id="work" aria-label="Needs you"></section>
-</main>
-<main id="tested" class="glass panel" hidden></main>
-<svg id="thread" aria-hidden="true"><path/><circle r="3.500"/><circle r="3.500"/></svg>
+<aside id="side" aria-label="Navigation">
+  <div class="brand"><span>Vaidh</span><button class="icon" id="find" aria-label="Find or do" title="Find or do (Ctrl K)"><svg><use href="#i-search"/></svg></button></div>
+  <nav aria-label="Main">
+    <button class="nav" id="new"><svg><use href="#i-plus"/></svg>New question</button>
+    <a class="nav" id="case" href="#/"><svg><use href="#i-case"/></svg>Case</a>
+    <a class="nav" id="lab" href="#/tested"><svg><use href="#i-chart"/></svg>Results</a>
+    <button class="nav" id="more" aria-haspopup="menu"><svg><use href="#i-dots"/></svg>Demo controls</button>
+  </nav>
+  <div class="scroll" id="sources"></div>
+  <button class="nav" id="person" aria-haspopup="menu"></button>
+</aside>
+<div id="page">
+  <header>
+    <nav aria-label="Breadcrumb"><ol id="crumbs"></ol></nav>
+    <button class="go" id="add">Add a document</button>
+  </header>
+  <main id="desk">
+    <section id="reader" class="card" aria-label="Source" hidden></section>
+    <section id="assistant" class="card" aria-label="Assistant">
+      <div class="scroll" id="talk" tabindex="-1"></div>
+      <form id="ask" autocomplete="off">
+        <div class="write">
+          <textarea id="question" rows="1" aria-label="Ask about this case, or give it a job" placeholder="Ask about this case, or give it a job"></textarea>
+          <button class="send" aria-label="Send"><svg><use href="#i-up"/></svg></button>
+        </div>
+      </form>
+    </section>
+    <section id="work" class="scroll" aria-label="Needs you"></section>
+  </main>
+  <main id="tested" class="scroll" hidden></main>
+</div>
+<svg id="thread" aria-hidden="true"><path/><circle r="2.5"/><circle r="2.5"/></svg>
 <div id="layer"></div>
 <div id="say" class="sr" aria-live="polite"></div>
 <noscript>This page needs JavaScript.</noscript>

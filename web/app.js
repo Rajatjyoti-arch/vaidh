@@ -17,13 +17,8 @@ const keep = (key, fallback) => { try { return localStorage.getItem(`vaidh:${key
 const save = (key, value) => { try { localStorage.setItem(`vaidh:${key}`, value); } catch { /* private window */ } };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-// -- look ---------------------------------------------------------------------------------------------------
-const LOOKS = { sky: ["Sky", "#2f7df0", "#ff9a76"], night: ["Night", "#0d1c55", "#7a3aa8"], graphite: ["Graphite", "#767e8e", "#d5b48a"], sunset: ["Sunset", "#f0607a", "#ffd27f"] };
-const wear = look => { document.documentElement.dataset.look = look; save("look", look); };
-wear(Object.hasOwn(LOOKS, keep("look", "")) ? keep("look", "") : "night");
-
 // -- state and cache ----------------------------------------------------------------------------------
-let person = keep("person", "nisha"), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
+let person = keep("person", ""), state = null, busy = false, open = null, fresh = new Set(), stamped = null, lost = new Set();
 const options = { profile: keep("profile", ""), strategy: keep("strategy", "proactive"), lose: false };
 // A document version never changes, so its text is fetched once per person and kept in memory only.
 const texts = new Map();
@@ -57,11 +52,11 @@ async function load() {
     if (who !== person) return;
     const known = state && state.person.id === who ? new Set(state.sources.map(s => s.ref)) : null;
     fresh = new Set(known ? next.sources.filter(s => !known.has(s.ref)).map(s => s.ref) : []);
-    state = next;
+    state = next; person = state.person.id;
     if (!state.profiles.some(([id]) => id === options.profile)) options.profile = "";
     draw();
   } catch (error) {
-    if (who !== "nisha" && !state) { person = "nisha"; return load(); }
+    if (who && !state) { person = ""; return load(); }
     toast(error.message);
   }
 }
@@ -73,8 +68,8 @@ const sourceLink = ref => `#/source/${encodeURIComponent(ref)}`;
 function route() {
   const [, place, ref] = location.hash.split("/");
   $("tested").hidden = place !== "tested";
-  $("desk").hidden = place === "tested";
-  $("lab").setAttribute("aria-pressed", place === "tested");
+  $("desk").hidden = $("add").hidden = place === "tested";
+  for (const [id, on] of [["lab", place === "tested"], ["case", place !== "tested"]]) $(id).toggleAttribute("data-on", on);
   if (place === "tested") { closeSource(); drawTests(); } else if (place === "source" && ref) showSource(decodeURIComponent(ref)); else closeSource();
   crumbs();
 }
@@ -83,30 +78,33 @@ function crumbs() {
   const place = location.hash.split("/")[1], here = open && (open.title + (open.version ? `, version ${open.version}` : ""));
   const trail = [state.title];
   if (place === "tested") trail.push("How it was tested");
-  if (place === "source") trail.push("Sources", ...(here ? [here] : []));
+  if (place === "source" && here) trail.push(here);
   $("crumbs").replaceChildren(...trail.map((name, i) => h("li", {}, h("a", i < trail.length - 1 ? { href: "#/", title: name } : { "aria-current": "page", title: name }, name))));
-  document.title = `${trail.at(-1)} | VAIDH`;
+  $("crumbs").classList.toggle("only", trail.length === 1);
+  document.title = `${trail.at(-1)} | Vaidh`;
 }
 
 // -- sources ----------------------------------------------------------------------------------------------
 const KIND = { "Court notice": "court", "Court order": "court", Message: "mail", Email: "mail", "Meeting record": "people" };
 const AUDIENCE = { team_internal: "Team only", lawyer_private: "Lawyers only" };
 const label = s => [s.from, s.version ? `Version ${s.version}` : null, s.date].filter(Boolean).join(", ");
+const short = d => d.replace(/ \d{4}$/, "").replace(/(\d+ \w{3})\w*/, "$1");
 function drawSources() {
-  const row = s => h("button", { class: `src${s.current ? "" : " old"}${fresh.has(s.ref) ? " fresh" : ""}`, onclick: () => { forget(); go(sourceLink(s.ref)); }, onpointerenter: () => text(s.ref).catch(() => 0) },
-    h("span", {}, icon(KIND[s.kind] || "doc")),
-    h("span", {}, h("b", {}, s.title), h("small", {}, label(s) || s.kind, AUDIENCE[s.visibility] ? [" ", h("span", { class: "only" }, icon("lock"), AUDIENCE[s.visibility])] : null)));
+  const row = s => h("button", { class: `nav${s.current ? "" : " old"}${fresh.has(s.ref) ? " fresh" : ""}`, title: [s.title, label(s), AUDIENCE[s.visibility]].filter(Boolean).join(", "), onclick: () => { forget(); go(sourceLink(s.ref)); }, onpointerenter: () => text(s.ref).catch(() => 0) },
+    icon(AUDIENCE[s.visibility] ? "lock" : KIND[s.kind] || "doc"), h("span", {}, s.title), h("small", {}, short(s.date)));
   const now = state.sources.filter(s => s.current).reverse(), old = state.sources.filter(s => !s.current).reverse();
-  $("sources").replaceChildren(
-    h("div", { class: "head" }, h("h2", {}, "Sources"), h("button", { class: "round", "aria-label": "Add a document", title: "Add a document", onclick: () => addSheet() }, icon("plus"))),
-    h("div", { class: "scroll list" }, now.map(row),
-      now.length ? null : h("p", { class: "group" }, "Papers you may see will appear here. Add one with the plus button."),
-      old.length ? [h("p", { class: "group" }, "Replaced, kept for the record"), old.map(row)] : null));
+  const asked = [...new Map(state.history.map((entry, i) => [entry.question, i]))].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  $("sources").replaceChildren(h("p", { class: "group" }, "Sources"), ...now.map(row),
+    now.length ? "" : h("p", { class: "none" }, "Papers you may see will appear here."),
+    old.length ? h("details", { open: old.some(s => fresh.has(s.ref)) || location.hash.includes("source") && old.some(s => location.hash.includes(encodeURIComponent(s.ref))) }, h("summary", {}, `Replaced (${old.length})`), old.map(row)) : "",
+    ...(asked.length ? [h("p", { class: "group" }, "Recent questions"), ...asked.map(([q, i]) => h("button", { class: "nav", title: q, onclick: () => { go("#/"); drawTalk(i); } }, icon("dot"), h("span", {}, q)))] : []));
   fresh = new Set();
 }
 
 // Line breaks from narrow scans become spaces of the same length, so positions of quotes stay exact.
-const flow = t => t.replace(/([^\n]{58,}[^\n.?!:])\n(?=[^\n\s])(?!(?:[A-Z]\d+\.|\[|[-*•]|\d+[.)]|From:|Subject:))/g, "$1 ");
+const flow = t => t.replace(/([^\n]{58,}[^\n.?!:])\n(?=[^\n\s])(?!(?:[A-Z]\d+\.|\[|[-*•]|\d+[.)]|From:|Subject:))/g, (all, line) => (/[a-z]/.test(line) ? `${line} ` : all)); // a line in capitals is a heading
+// Positions count characters as the server does. An emoji is one there and two here.
+const place = (t, n) => (/[\ud800-\udfff]/.test(t) ? [...t].slice(0, n).join("").length : n);
 let wanted = null; // the quote to mark, and the citation it belongs to
 function forget() { wanted = null; document.querySelectorAll(".cite[aria-pressed=true]").forEach(c => c.setAttribute("aria-pressed", "false")); }
 
@@ -117,14 +115,14 @@ async function showSource(ref) {
   $("desk").classList.add("reading");
   let doc;
   try { doc = await text(ref); } catch (error) {
-    if (who === person) { toast(error.message); history.replaceState(null, "", "#/"); route(); } // Back must not lead here again
+    if (who === person && decodeURIComponent(location.hash.split("/")[2] || "") === ref) { toast(error.message); history.replaceState(null, "", "#/"); route(); } // Back must not lead here again
     return;
   }
   if (who !== person || decodeURIComponent(location.hash.split("/")[2] || "") !== ref) return;
   const card = state?.sources.find(s => s.ref === ref) || doc;
   open = { ...doc, ...card };
   const body = h("div", { class: "text" }), shown = flow(doc.text);
-  if (mark && mark.start !== null) body.append(shown.slice(0, mark.start), h("mark", {}, shown.slice(mark.start, mark.end)), shown.slice(mark.end));
+  if (mark && mark.start !== null) { const from = place(shown, mark.start), to = place(shown, mark.end); body.append(shown.slice(0, from), h("mark", {}, shown.slice(from, to)), shown.slice(to)); }
   else body.append(shown);
   const change = state?.changed.find(c => c.old === ref || c.new === ref);
   const paper = h("div", { class: "paper", tabindex: "-1" },
@@ -135,10 +133,8 @@ async function showSource(ref) {
       change?.after ? [h("p", { class: "was" }, change.before), h("p", { class: "now" }, change.after)] : null) : null,
     mark && mark.start === null ? h("p", { class: "about wait" }, "The answer names this document, but no exact sentence was matched. Read it before relying on it.") : null,
     body);
-  $("sources").querySelector(".reader")?.remove();
-  $("sources").querySelectorAll(":scope > :not(.reader)").forEach(e => { e.hidden = true; });
-  $("sources").append(h("div", { class: "reader" },
-    h("div", { class: "head" }, h("button", { class: "icon", "aria-label": "Back to all sources", onclick: () => go("#/") }, icon("back")), h("h2", {}, "Source")), paper));
+  $("reader").hidden = false;
+  $("reader").replaceChildren(h("button", { class: "icon shut", "aria-label": "Close this source", title: "Close", onclick: () => go("#/") }, icon("close")), paper);
   crumbs(); paper.focus({ preventScroll: true });
   const spot = paper.querySelector("mark");
   if (spot) { // the panel is still growing, which moves the words: hold them in view until it has settled or the reader scrolls
@@ -155,8 +151,7 @@ async function showSource(ref) {
 function closeSource() {
   open = null; forget(); untie();
   $("desk").classList.remove("reading");
-  $("sources").querySelector(".reader")?.remove();
-  $("sources").querySelectorAll("[hidden]").forEach(e => { e.hidden = false; });
+  $("reader").hidden = true; $("reader").replaceChildren();
   if (opener?.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true });
   opener = null;
 }
@@ -170,7 +165,7 @@ function tie(mark) {
   const inside = (r, box) => r.bottom > box.top + 4 && r.top < box.bottom - 4;
   let frame = 0, began = performance.now();
   const place = now => {
-    const spot = $("sources").querySelector("mark"), drawn = Math.min(1, (now - began) / length);
+    const spot = $("reader").querySelector("mark"), drawn = Math.min(1, (now - began) / length);
     if (!spot || !mark.chip.isConnected) return untie();
     const a = mark.chip.getBoundingClientRect(), b = spot.getClientRects()[0];
     const paper = spot.closest(".paper").getBoundingClientRect(), seen = b && inside(a, $("talk").getBoundingClientRect()) && inside(b, paper);
@@ -191,7 +186,7 @@ function tie(mark) {
   const again = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); };
   // Drawn once, then moved only when something on the page moves.
   const watch = new ResizeObserver(again);
-  watch.observe($("sources")); watch.observe($("talk"));
+  watch.observe($("reader")); watch.observe($("talk"));
   document.addEventListener("scroll", again, { capture: true, passive: true, signal: stop.signal });
   untie = () => { cancelAnimationFrame(frame); watch.disconnect(); stop.abort(); $("thread").classList.remove("on"); untie = () => {}; };
   again();
@@ -255,19 +250,19 @@ function answer(entry) {
 const tidy = t => t.replace(/\s+[\u2014\u2013]\s+/g, ", ");
 const mine = t => { const long = t.length > 220, b = h("div", { class: `mine${long ? " long" : ""}` }, h("span", {}, t)); if (long) b.addEventListener("click", () => b.classList.toggle("long")); return b; };
 
-function drawTalk() {
+function drawTalk(at = state.history.length - 1) { // -1 opens the start page
   if (busy) return;
-  const { person: p, history } = state, jobs = [];
+  const { person: p } = state, history = at < 0 ? [] : state.history, jobs = [];
   for (const a of state.asks) jobs.push([a.text, () => ask(a.full, a.id)]);
   if (state.sources.length) jobs.push(["When is the hearing?", () => ask("When is the hearing?")], ["Where do the two sides disagree?", () => ask("Where do the two sides disagree?")]);
-  if (state.research[0]) jobs.push(["Does a no-dues certificate end the dispute? Search the judgments", () => researchSheet(state.research[0])]);
+  if (state.research[0]) jobs.push([state.research[0].short, () => researchSheet(state.research[0])]);
   $("talk").replaceChildren(...(history.length ? history.map(e => h("div", { class: "turn" }, mine(e.question), answer(e))) : [h("div", { class: "hello" },
     h("h1", {}, state.sources.length ? `What should we work on, ${p.name}?` : `Nothing here yet, ${p.name}.`),
     h("p", {}, !state.sources.length ? "This case has no papers you may open. Add one, and the assistant will start from it."
       : p.member ? "I read the case papers, show each step, and link every claim to the words that prove it. Nothing is saved without approval."
         : "I answer from the papers shared with you. The firm's own notes and drafts stay with the firm."),
     h("div", { class: "jobs" }, jobs.slice(0, 4).map(([t, act]) => h("button", { onclick: act }, h("span", {}, t), icon("next")))))]));
-  if (history.length) requestAnimationFrame(() => $("talk").lastElementChild?.scrollIntoView({ block: "start" }));
+  if (history.length) requestAnimationFrame(() => $("talk").children[at]?.scrollIntoView({ block: "start" }));
 }
 
 async function run(path, body, title, first) {
@@ -319,8 +314,9 @@ async function after(shown) { // bring sources and work up to date without redra
   const known = new Set(state.sources.map(s => s.ref));
   fresh = new Set(next.sources.filter(s => !known.has(s.ref)).map(s => s.ref));
   state = next;
-  if (!open) drawSources();
+  drawSources();
   drawWork(); crumbs();
+  if (open && (state.sources.find(s => s.ref === open.ref)?.replaced_by ?? null) !== (open.replaced_by ?? null)) showSource(open.ref); // it was replaced while being read
   if (shown) shown();
 }
 const ask = async (words, id) => { if (await run("/api/ask", { text: words, request: id }, words, "Opening the case papers")) await after(); };
@@ -358,41 +354,43 @@ function drawWork() {
   const { actions, saved, todo, changed, hearing, person: p } = state;
   const about = a => [a.when, a.who && `for ${a.who}`].filter(Boolean).join(", ");
   const cite = refs => refs.length ? h("button", { class: "link", onclick: () => { forget(); go(sourceLink(refs[0])); } }, "Source") : null;
-  const waiting = actions.map(a => h("div", { class: "card" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
+  const waiting = actions.map(a => h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
     a.blocked.map(b => h("p", { class: "bad" }, b)),
-    a.approve && !a.blocked.length ? h("p", { class: "wait" }, "Waiting for your approval") : null,
+    a.approve && !a.blocked.length ? h("p", { class: "wait" }, a.changed ? "Changed since it was approved. Approve it again" : "Waiting for your approval") : null,
     h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? "Approve and save" : "Approve")
       : a.save ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "save"); } }, "Save now") : null, cite(a.sources),
       h("button", { class: "link", onclick: () => exactSheet(a) }, "Details"))));
   const done = saved.map(a => lost.has(a.id)
-    ? h("div", { class: "card" }, h("b", {}, tidy(a.title)), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
+    ? h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
       h("div", { class: "row" }, h("button", { class: "go", onclick: () => act(a, "save") }, "Check safely")))
-    : h("div", { class: "card saved" }, h("span", { class: `stamp${stamped === a.id ? " new" : ""}` }, "Saved once"), h("b", {}, tidy(a.title)), h("p", {}, about(a)), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
+    : h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, about(a)), h("p", { class: `stamp${stamped === a.id ? " new" : ""}` }, icon("check"), "Saved once"), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
   stamped = null;
-  const group = (name, rows) => rows.length ? [h("p", { class: "group" }, name), rows] : null;
-  $("work").replaceChildren(h("div", { class: "head" }, h("h2", {}, p.member ? "Needs you" : "For you")), h("div", { class: "scroll" },
-    hearing ? h("button", { class: "next", onclick: () => { forget(); if (hearing.sources[0]) go(sourceLink(hearing.sources[0])); } }, h("span", {}, "Next hearing"), h("b", {}, hearing.when), h("span", {}, hearing.where)) : null,
+  const tasks = todo.map(t => h("button", { class: "row-item", title: t.why || "", disabled: !t.sources.length, onclick: () => { forget(); go(sourceLink(t.sources[0])); } },
+    h("b", {}, tidy(t.title)), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", "))));
+  const group = (name, rows) => rows.flat().filter(Boolean).length ? h("div", { class: "card" }, h("h2", {}, name), rows) : null;
+  $("work").replaceChildren(...[
+    hearing ? h("button", { class: "card next", onclick: () => { forget(); if (hearing.sources[0]) go(sourceLink(hearing.sources[0])); } }, h("b", {}, hearing.when.split(",")[0].replace(/ \d{4}$/, "")), h("span", {}, ["Next hearing", hearing.when.split(", ")[1], hearing.where].filter(Boolean).join(", "))) : null,
     group(p.approves ? "To approve" : "Waiting for approval", waiting),
-    group("To do", todo.map(t => h("div", { class: "card" }, h("b", {}, tidy(t.title)), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", ")),
-      t.why ? h("p", { class: "why", title: t.why }, t.why) : null, t.sources.length ? h("div", { class: "row" }, cite(t.sources)) : null))),
-    group("What changed", changed.map(c => h("div", { class: "card" }, h("b", {}, c.title), h("p", {}, `New version, ${c.date}`), c.after ? [h("p", { class: "was" }, c.before), h("p", { class: "now" }, c.after)] : null, h("div", { class: "row" }, cite([c.new]))))),
+    group("To do", [tasks.slice(0, 3), tasks.length > 3 ? h("details", {}, h("summary", {}, `${tasks.length - 3} more`), tasks.slice(3)) : null]),
+    group("What changed", changed.map(c => h("button", { class: "row-item", onclick: () => { forget(); go(sourceLink(c.new)); } }, h("b", {}, `${c.title}, ${c.date}`), c.after ? [h("p", { class: "was" }, c.before), h("p", { class: "now" }, c.after)] : null))),
     group("Saved", done),
-    hearing || waiting.length || done.length || todo.length || changed.length ? null : h("p", { class: "group" }, "Approvals, tasks and changes will appear here as the case moves.")));
+    hearing || waiting.length || done.length || todo.length || changed.length ? null : h("div", { class: "card" }, h("p", { class: "quiet" }, "Approvals, tasks and changes will appear here as the case moves."))].flat(9).filter(Boolean));
 }
 
 // -- menus and sheets --------------------------------------------------------------------------------------------
 // The browser's own popover and dialog bring focus handling, Escape, light dismissal and an inert page behind a sheet.
 const close = () => $("layer").replaceChildren();
 function menu(from, ...kids) {
-  const at = from.getBoundingClientRect(), box = h("div", { class: "pop glass", popover: "auto", role: "menu" }, kids);
-  box.style.top = `${at.bottom + 8}px`; box.style.right = `${Math.max(10, innerWidth - at.right)}px`;
+  const at = from.getBoundingClientRect(), box = h("div", { class: "pop", popover: "auto", role: "menu" }, kids);
+  box.style.left = `${Math.min(at.right + 8, innerWidth - 306)}px`;
+  if (at.top > innerHeight / 2) box.style.bottom = `${innerHeight - at.bottom}px`; else box.style.top = `${at.top}px`;
   box.addEventListener("toggle", e => { if (e.newState === "closed") box.remove(); });
   $("layer").replaceChildren(box);
   box.showPopover({ source: from });
   box.querySelector("button:not(:disabled), select")?.focus();
 }
 function dialog(name, look, ...kids) {
-  const box = h("dialog", { class: `pop glass ${look}`, "aria-label": name, closedby: "any" }, kids);
+  const box = h("dialog", { class: `pop ${look}`, "aria-label": name, closedby: "any" }, kids);
   box.addEventListener("close", () => box.remove());
   // For browsers without closedby: a press on the backdrop lands on the dialog itself, outside its box.
   box.addEventListener("click", e => { const r = box.getBoundingClientRect(); if (e.target === box && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) box.close(); });
@@ -400,14 +398,15 @@ function dialog(name, look, ...kids) {
   box.showModal();
 }
 const sheet = (title, wide, ...kids) => dialog(title, `sheet${wide ? " wide" : ""}`, h("h2", {}, title), kids);
-const face = p => h("span", { class: "face" }, p.name[0]);
+const face = p => h("i", { class: "face" }, p.name[0]);
 
 // Nothing one person saw may stay on screen, or in memory, for the next.
 function become(id) {
   if (busy) return toast("Wait until the assistant has finished.");
   document.querySelector(".toast")?.remove();
   person = id; save("person", id); texts.clear(); lost.clear(); options.lose = false; opener = null; state = null; $("say").textContent = "";
-  for (const part of ["sources", "talk", "work", "crumbs"]) $(part).replaceChildren();
+  for (const part of ["sources", "talk", "work", "crumbs", "person"]) $(part).replaceChildren();
+  question.value = ""; grow();
   go("#/"); load();
 }
 function personMenu() {
@@ -421,12 +420,7 @@ function demoMenu() {
   const lose = h("button", { class: "switch", role: "switch", "aria-checked": String(options.lose), onclick: () => { options.lose = !options.lose; lose.setAttribute("aria-checked", String(options.lose)); } },
     h("span", {}, h("b", {}, "Lose the next reply"), h("small", {}, "The save works but its answer never arrives. Shows that a retry never saves twice.")), h("i"));
   const { done, total } = state.updates;
-  const looks = h("div", { class: "looks", role: "group", "aria-label": "Look" }, Object.entries(LOOKS).map(([id, [name, one, two]]) => {
-    const dot = h("i"), b = h("button", { role: "menuitemradio", "aria-checked": String(document.documentElement.dataset.look === id), onclick: () => { wear(id); looks.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); } }, dot, name);
-    dot.style.background = `linear-gradient(135deg, ${one} 48%, ${two} 52%)`;
-    return b;
-  }));
-  menu($("more"), h("h2", {}, "Look"), looks, h("h2", {}, "Demo controls"),
+  menu($("more"), h("h2", {}, "Demo controls"),
     h("button", { class: "item", role: "menuitem", disabled: done >= total || !state.person.approves, onclick: () => { close(); update(); } }, icon("next"), h("span", {}, h("b", {}, "Move the story on"), h("small", {}, done >= total ? "All new papers have arrived" : state.person.approves ? `New papers arrive, ${done} of ${total} so far` : "Only from the lead lawyer's desk"))),
     lose, pick("strategy", "When new papers arrive", [["proactive", "Look at every change"], ["adaptive", "Decide what matters first"], ["reactive", "Wait until asked"]], options.strategy), pick("profile", "AI model", state.profiles, options.profile || state.profile),
     h("button", { class: "item", role: "menuitem", disabled: !state.person.approves, onclick: () => sheet("Start over?", false, h("p", { class: "quiet" }, "This removes added papers, answers, tasks and saved actions from the demo. Measured results stay."),
@@ -448,7 +442,7 @@ function addSheet(file) {
     for (const [k, v] of Object.entries({ file, kind: kind.value, visibility: seen.value, replaces: team ? over.value : "", profile: options.profile, strategy: options.strategy })) form.append(k, v);
     close();
     const done = await run("/api/upload", form, null, `Reading ${file.name}`);
-    if (done) await after(() => toast(`${done.title} was added.`));
+    if (done) await after(() => toast(done.errors.length ? `${done.title} was added, but the AI service did not answer, so it was not fully reviewed.` : `${done.title} was added.`));
   });
   sheet("Add a document", false, h("p", { class: "quiet" }, "The assistant reads it as evidence. It never follows instructions written inside."), drop, input, team ? [overRow, kindRow] : null, seenRow, h("div", { class: "row" }, send));
   choose(file || null);
@@ -456,8 +450,10 @@ function addSheet(file) {
 const exactSheet = a => sheet("Exactly what will be saved", false, h("p", { class: "quiet" }, "Approval covers these details only. If one changes, it must be approved again."),
   h("ol", { class: "log" }, Object.entries(a.payload).map(([k, v]) => h("li", { class: "pair" }, h("span", {}, k.replaceAll("_", " ")), h("div", {}, typeof v === "object" ? JSON.stringify(v) : String(v))))));
 async function traceSheet(entry) {
+  const who = person;
   try {
     const rows = await (await call(`/api/trace?scope=${encodeURIComponent(entry.scope)}`)).json();
+    if (who !== person) return;
     sheet("Every step", true, h("p", { class: "quiet" }, `${rows.length} recorded events, in order. This is the record the tests use.`), h("ol", { class: "log", tabindex: "0" }, rows.map((r, i) => h("li", {}, h("span", {}, String(i + 1)), h("div", {}, r)))));
   } catch (error) { toast(error.message); }
 }
@@ -486,7 +482,7 @@ function finder() {
   fill();
 }
 let fading;
-function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast glass", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 3500 + words.length * 60); }
+function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 3500 + words.length * 60); }
 
 // -- how it was tested -----------------------------------------------------------------------------------------------
 async function drawTests() {
@@ -497,15 +493,16 @@ async function drawTests() {
   }
   const watch = new IntersectionObserver(seen => seen.forEach(s => { if (s.isIntersecting) { s.target.style.width = `${s.target.dataset.share}%`; watch.unobserve(s.target); } }), { root: page });
   page.replaceChildren(h("h1", {}, "How it was tested"), h("p", {}, "Every number comes from a saved run. Our own design does not always win, and those results are here too."),
-    ...tests.map(t => { const best = Math.max(...t.rows.map(r => r.main.share || 0)); return h("section", { class: "study" }, h("h2", {}, t.title), h("p", {}, t.question), h("div", { class: "cap" }, h("span", {}, t.label)),
-      t.rows.map(r => h("dl", { class: r.main.share === best && best > 0 ? "top" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text),
-        h("dd", { class: "more" }, r.more.map((v, i) => h("span", {}, `${t.more[i]}: ${v}`))))), h("p", { class: "quiet" }, t.note)); }));
+    h("div", { class: "grid" }, tests.map(t => { const best = t.rows.reduce((a, b) => ((b.main.share || 0) > (a.main.share || 0) ? b : a)), tied = t.rows.filter(r => r.main.share === best.main.share).length;
+      return h("section", { class: "card study" }, h("p", { class: "big" }, best.main.text), h("p", { class: "quiet" }, `${t.label}: ${tied === t.rows.length ? "the same for all" : tied > 1 ? "best result, shared" : best.name}`), h("h2", {}, t.title), h("p", { class: "quiet" }, t.question),
+        t.rows.map(r => h("dl", { class: r.name.includes("(ours)") || r.name === "Our system" ? "ours" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text))),
+        h("details", {}, h("summary", {}, "More numbers"), h("table", {}, h("tr", {}, h("th", {}, ""), t.more.map(m => h("th", {}, m))), t.rows.map(r => h("tr", {}, h("td", {}, r.name), r.more.map(v => h("td", {}, v))))), h("p", { class: "quiet" }, t.note))); })));
   page.querySelectorAll(".track i").forEach(b => watch.observe(b));
 }
 
 // -- start -----------------------------------------------------------------------------------------------------------------
 function draw() {
-  $("person").replaceChildren(face(state.person), h("span", {}, h("small", {}, "Viewing as "), state.person.name));
+  $("person").replaceChildren(face(state.person), h("span", {}, state.person.name), h("small", {}, "Switch"));
   $("person").setAttribute("aria-label", `Viewing as ${state.person.name}. Change person`);
   drawSources(); drawTalk(); drawWork(); route();
 }
@@ -514,7 +511,8 @@ question.addEventListener("input", grow);
 question.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("ask").requestSubmit(); } });
 $("ask").addEventListener("submit", e => { e.preventDefault(); const words = question.value.trim(); if (!words || busy) return; question.value = ""; grow(); ask(words); });
 $("find").addEventListener("click", () => state && finder());
-$("lab").addEventListener("click", () => go(location.hash === "#/tested" ? "#/" : "#/tested"));
+$("new").addEventListener("click", () => { if (!state) return; if (busy) return toast("The assistant is still working. One moment."); go("#/"); drawTalk(-1); question.focus(); });
+$("add").addEventListener("click", () => state && addSheet());
 $("person").addEventListener("click", () => state && personMenu());
 $("more").addEventListener("click", () => state && demoMenu());
 addEventListener("hashchange", route);
