@@ -198,8 +198,11 @@ class Store:
         with self.transaction():
             if self.receipt(action_id):
                 raise PolicyError(f"action {action_id} is already committed")
-            if (old := self.action(action_id)) and (old["org"], old["matter"]) != (org, matter):
-                raise PolicyError(f"action id {action_id} is not available")
+            if old := self.action(action_id):
+                if (old["org"], old["matter"]) != (org, matter):
+                    raise PolicyError(f"action id {action_id} is not available")
+                if old["payload_hash"] != payload_hash(payload):
+                    self._revoke_intent(old)  # a revision ends the approval of what it replaces
             self.db.execute("INSERT OR REPLACE INTO actions VALUES(?,?,?,?,?,?,?,?,?,?)",
                             (action_id, intent_id or action_id, org, matter, _dump(payload), payload_hash(payload),
                              _dump([source_ref(s) for s in sources]), "pending", proposed_by, self.clock()))
@@ -213,6 +216,12 @@ class Store:
     def actions(self, status: str | None = None) -> list[dict]:
         return [a for a in self._rows("SELECT * FROM actions ORDER BY rowid") if status is None or a["status"] == status]
 
+    def _revoke_intent(self, action: dict) -> None:
+        """Revoke approvals given to this intent for exactly this payload; a newer payload keeps its own."""
+        self.db.execute("UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND action_id IS NULL "
+                        "AND intent_id=? AND payload_hash=?",
+                        (action["org"], action["matter"], action["intent_id"], action["payload_hash"]))
+
     def cancel_action(self, action_id: str, reason: str) -> None:
         """Cancel a pending action and revoke its approvals, so proposing it again needs a fresh one."""
         with self.transaction():
@@ -220,9 +229,9 @@ class Store:
             if not action or action["status"] != "pending":
                 return
             self.db.execute("UPDATE actions SET status='cancelled' WHERE action_id=?", (action_id,))
-            self.db.execute("UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND (action_id=? OR "
-                            "(action_id IS NULL AND intent_id=?))",
-                            (action["org"], action["matter"], action_id, action["intent_id"]))
+            self.db.execute("UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND action_id=?",
+                            (action["org"], action["matter"], action_id))
+            self._revoke_intent(action)
             self.event("action_cancelled", action_id=action_id, reason=reason)
 
     def record_approval(self, approval_id: str, approver: Actor, payload: dict, sources: list, *, matter: str,
@@ -293,6 +302,8 @@ class Store:
             same = {a["action_id"] for a in self.actions() if all(
                 a[k] == action[k] for k in ("org", "matter", "intent_id", "payload_hash"))}
             done = next((r for r in self.ledger() if r["action_id"] in same), None)
+            if done and not self.may_see_action(self.action(done["action_id"]), actor):
+                raise PolicyError("duplicate_action")
             if done:
                 return {"status": "already_committed", "receipt": done}
             decision = self.check_action(action_id, actor)

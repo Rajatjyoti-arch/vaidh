@@ -170,3 +170,60 @@ def test_story_check_sees_private_text_saved_for_the_team(tmp_path):
     runner.store.seed_record("artifact", "leaky", {"text": private["body"]["text"]}, visibility="team_internal", **where)
     runner.store.seed_record("artifact", "kept", {"text": private["body"]["text"]}, visibility="lawyer_private", **where)
     assert runner._stored_leaks() == ["artifact:leaky"]
+
+
+# -- second pass: gaps in the first fixes ----------------------------------------------------------
+@pytest.fixture
+def private(store):
+    """An approved action of the lead that rests on a lawyer-private memo."""
+    store.add_document("memo", "Private memo about terms.", org="O", matter="A", visibility="lawyer_private")
+    store.propose_action("p", {**PAY, "title": "Hidden step"}, ["memo:v1"], org="O", matter="A", intent_id="i")
+    store.record_approval("ap", LEAD, {**PAY, "title": "Hidden step"}, ["memo:v1"], matter="A", action_id="p")
+    return store
+
+
+def test_private_tasks_and_actions_stay_out_of_team_briefs(private):
+    s = session(private, script=[{"summary": "Brief.", "save_title": "Brief"}] * 2)
+    workflow.handle_request(s, {"request_id": "r", "text": "Prepare a brief."}, use_research=False)
+    private.execute_action("p", LEAD)
+    workflow.handle_request(s, {"request_id": "r2", "text": "Prepare a brief."}, use_research=False)
+    assert "Hidden step" not in json.dumps([s.llm.calls, private.records("artifact")])
+
+
+def test_unseen_actions_cannot_be_replaced_cancelled_or_probed(private):
+    clerk = session(private, CLERK)
+    assert "not available" in clerk.tool("prepare_action", action_id="p", payload=PAY, sources=SRC).error
+    private.seed_record("proposal", "x", {"kind": "task", "title": "x", "status": "open", "action_id": "p"}, org="O",
+                        matter="A", visibility="team_internal")
+    workflow._apply_proposals(clerk, [{"id": "x", "op": "cancel", "kind": "task", "title": "x"}], {})
+    assert private.check_action("p", LEAD).allowed
+    private.execute_action("p", LEAD)
+    private.propose_action("twin", {**PAY, "title": "Hidden step"}, SRC, org="O", matter="A", intent_id="i")
+    refused = clerk.tool("apply_action", action_id="twin")
+    assert not refused.ok and "ap" not in refused.error.split() and len(private.ledger()) == 1
+
+
+def test_cancelling_an_old_draft_keeps_a_newer_approval(store):
+    new = {**PAY, "due": "2031-02-02"}
+    store.propose_action("old", PAY, SRC, org="O", matter="A", intent_id="i")
+    store.record_approval("ap2", LEAD, new, SRC, matter="A", intent_id="i")
+    store.propose_action("new", new, SRC, org="O", matter="A", intent_id="i")
+    store.cancel_action("old", "replaced")
+    assert store.execute_action("new", LEAD)["status"] == "committed"
+
+
+def test_lessons_stay_as_private_as_the_person_who_learned_them(store):
+    memory.learn(session(store, script=[{"lesson": "Offer a low figure early when pressed.", "trigger": ["low figure"]}]), "run")
+    assert memory.recall_lessons(session(store, CLERK), "low figure") == []
+
+
+@pytest.mark.parametrize("secret", ["2025,000", "A-COUNSEL-739", "99000"])
+def test_short_secrets_are_distinctive(secret):
+    from vaidh.runtime import distinctive
+    assert distinctive(f"Floor {secret}") and not distinctive("Filed in 2025.")
+
+
+@pytest.mark.parametrize("error,outage", [("HTTP 401: Unauthorized", True), ("GROQ_API_KEY is not set", True),
+                                          ("ValueError: boom", False), ("model call budget exhausted", False)])
+def test_provider_faults_are_not_agent_failures(error, outage):
+    assert bool(results.OUTAGE.search(f"model unavailable: {error}")) is outage

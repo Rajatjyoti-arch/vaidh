@@ -6,6 +6,7 @@
 | `helium-research-evaluation-review.md` | Gemini Helium, research and scoring | 10 findings, all addressed |
 | `audit-codex-security.md`, `audit-agy-security.md` | [Cloudflare security-audit skill](https://github.com/cloudflare/security-audit-skill), focused source-only mode | see below |
 | `audit-codex-ponytail.md`, `audit-agy-ponytail.md` | [ponytail](https://github.com/DietrichGebert/ponytail) quality audit | see below |
+| `audit-fix-verification.md` | Both reviewers check the fixes themselves | 8 gaps confirmed and fixed, one of them caused by a first fix |
 
 Every finding was checked against the code first. Each confirmed defect has a test in `tests/test_audit.py` that failed
 before the fix.
@@ -27,3 +28,4 @@ when the request is about them, the result stays private, and a `stored_leaks` m
 - **A proposal without a due date can match a dated task label.** This rule was written down before the runs.
 - **Two copies of the runner started by hand at the same moment** could run the same cell twice. Raw files can no longer
   overwrite each other; the runner is meant to be started once.
+- **A reminder can be at most 365 days before a hearing** (Codex, fix check). Kept as a sanity limit.

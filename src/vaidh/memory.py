@@ -668,8 +668,8 @@ def learn(session: Session, run_summary: Any) -> dict | None:
             return None
         lesson["source_run"] = session.scope
         rid = f"lesson-{_hash(_norm(lesson['lesson']))}"
-        # The filter above is a safety net, not the boundary: lessons come from internal work, so they stay internal.
-        level = "team_internal" if "team_internal" in session.actor.visibility else "matter_shared"
+        # The filter above is a safety net, not the boundary: a lesson stays with people who could see all its inputs.
+        level = most_restricted(*session.actor.visibility)
         session.workspace.put("experience", rid, lesson, visibility=level, reason="learned")
     session.event("lesson_kept", id=rid)
     return {"id": rid, **lesson}

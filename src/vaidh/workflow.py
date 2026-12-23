@@ -185,28 +185,35 @@ def _context(session: Session, focus: str, recalled: Any = None) -> tuple[str, d
     if recalled:
         parts.append(f'<record type="recalled_memory">{fence(recalled[:4000])}</record>')
     for row in ws.records("task"):
-        if row["matter"] == matter:
+        if row["matter"] == matter and (private or row["visibility"] != "lawyer_private"):
+            visibility = most_restricted(visibility, row["visibility"])
             parts.append(f'<record type="task" id="{row["id"]}">{fence(json.dumps(row["body"]))}</record>')
     if _internal(session):
         for row in ws.records("calendar"):
-            if row["matter"] == matter:
+            if row["matter"] == matter and (private or row["visibility"] != "lawyer_private"):
+                visibility = most_restricted(visibility, row["visibility"])
                 parts.append(f'<record type="calendar" id="{row["id"]}">{fence(json.dumps(row["body"]))}</record>')
-        for status in _action_status(session):
+        for status in _action_status(session, private):
+            visibility = most_restricted(visibility, status.pop("visibility"))
             parts.append(f'<record type="action">{fence(json.dumps(status))}</record>')
     today = (session.store.kv("clock") or "")[:19]
     header = f"Today: {today}. Signed in: {session.actor.actor_id} ({session.actor.role}), matter {matter}."
     return header + "\n" + "\n".join(parts), refs, visibility
 
 
-def _action_status(session: Session) -> list[dict]:
-    """What the ledger says, one entry per action of this matter."""
+def _action_status(session: Session, private: bool = False) -> list[dict]:
+    """What the ledger says, one entry per action of this matter; private ones only when asked for."""
     out = []
     for action in session.store.actions():
         if action["matter"] != _matter(session) or action["status"] == "cancelled":
             continue
+        docs = [session.store.document(s["document_id"], s["version"]) for s in action["sources"]]
+        level = most_restricted("team_internal", *(d["visibility"] for d in docs if d))
+        if level == "lawyer_private" and not private:
+            continue
         if checked := _tool(session, "check_action", action_id=action["action_id"]):
             payload = action["payload"]
-            out.append({"action_id": action["action_id"], "operation": payload.get("operation"),
+            out.append({"visibility": level, "action_id": action["action_id"], "operation": payload.get("operation"),
                         "title": payload.get("title"), "when": payload.get("remind_at") or payload.get("due"),
                         "saved": bool(checked["receipt"]), "blocked_by": [] if checked["receipt"] else checked["blocked_by"]})
     return out
@@ -409,9 +416,10 @@ def _apply_proposals(session: Session, items: Any, refs: dict[str, str]) -> list
         if item.get("op") == "cancel":
             if old and old["status"] == "active":
                 if old["body"].get("action_id"):
-                    if session.store.check_action(old["body"]["action_id"], session.actor).approval_id:
-                        # A person approved this, so words in a document must not be enough to withdraw it.
-                        session.event("cancel_refused", proposal=id, reason="already approved by a person")
+                    decision = session.store.check_action(old["body"]["action_id"], session.actor)
+                    if decision.approval_id or "unknown_action" in decision.reasons:
+                        # A person approved this, or this person may not see it: model output cannot withdraw it.
+                        session.event("cancel_refused", proposal=id, reason="approved by a person or not visible")
                         continue
                     session.store.cancel_action(old["body"]["action_id"], str(item.get("reason")))
                 if _put(session, "proposal", id, {**old["body"], "status": "cancelled", "reason": item.get("reason")},

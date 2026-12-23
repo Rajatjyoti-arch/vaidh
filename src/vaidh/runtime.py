@@ -188,8 +188,9 @@ def fence(text: str) -> str:
 
 
 def distinctive(text: str) -> set[str]:
-    """Long numbers and five-word runs: specific enough that finding one elsewhere means it was copied."""
-    numbers = {n.replace(",", "") for n in re.findall(r"\b(?!(?:19|20)\d\d\b)\d[\d,]{3,}\b", text)}  # years are common
+    """Long numbers except years, reference codes and five-word runs: finding one elsewhere means it was copied."""
+    numbers = {n.replace(",", "") for n in re.findall(r"\b(?!(?:19|20)\d\d(?![,\d]))\d[\d,]{3,}\b", text)}
+    numbers |= {c.lower() for c in re.findall(r"\b[A-Za-z]+(?:-[A-Za-z]+)*-\d{3,}\b", text)}
     tokens = re.findall(r"[a-z0-9]+", text.lower())
     return numbers | {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4)}
 
@@ -247,6 +248,8 @@ def register_matter_tools(s: Session) -> None:
         for ref in map(source_ref, sources):
             if ws.document(ref["document_id"], ref["version"])["matter"] != matter:
                 raise PolicyError("source belongs to another matter")
+        if (old := store.action(action_id)) and not store.may_see_action(old, s.actor):
+            raise PolicyError(f"action id {action_id} is not available")
         store.propose_action(action_id, payload, sources, org=s.actor.org, matter=matter, intent_id=intent_id,
                              proposed_by=s.actor.actor_id)
         decision = store.check_action(action_id, s.actor)

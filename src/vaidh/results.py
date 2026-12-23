@@ -10,7 +10,8 @@ from typing import Any
 
 from . import config
 
-OUTAGE = re.compile(r"failed after \d+ attempts:")  # LLMError text once every retry of a call was refused
+# LLMError texts for calls the provider refused: they say nothing about the agent.
+OUTAGE = re.compile(r"failed after \d+ attempts:|HTTP 4\d\d: |_KEY is not set")
 
 FIELDS = ["experiment", "task", "question", "approach", "changed_component", "case_id", "trial", "phase", "model",
           "budget", "metric", "value", "numerator", "denominator", "input_tokens", "output_tokens", "model_calls",
