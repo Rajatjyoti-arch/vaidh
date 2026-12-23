@@ -265,7 +265,7 @@ function answer(entry) {
     if (FOLDED.has(name)) box.append(h("details", {}, h("summary", {}, `${name} (${rows.length})`), list));
     else box.append(h("h3", {}, name), list);
   }
-  if (entry.plan?.length) box.append(h("details", { open: true, class: "plan" }, h("summary", {}, `How the work ran (${entry.plan.length} steps)`), gantt(entry.plan, id => [...names].find(([ref]) => ref.startsWith(`${id}:`))?.[1].replace(/, version \d+$/, ""))));
+  if (entry.plan?.length) box.append(h("details", { open: true, class: "plan" }, h("summary", {}, `How the work ran (${entry.plan.length} steps${entry.chosen ? ", planned because this needs case law" : ""})`), gantt(entry.plan, id => [...names].find(([ref]) => ref.startsWith(`${id}:`))?.[1].replace(/, version \d+$/, ""))));
   const used = entry.usage || {};
   if (entry.again) box.append(h("div", { class: "foot" }, h("span", {}, "Same question and nothing has changed, so this is the earlier answer. No AI was used.")));
   if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-IN")} reused` : ""}`),

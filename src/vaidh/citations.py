@@ -15,7 +15,7 @@ from .runtime import BudgetExceeded, Session, fence
 # Section titles written by workflow.py. The page decides what to call them.
 SECTIONS = {"Party assertions (not findings)", "Confirmed by source", "Unknown or missing", "Research", "Findings", "The record", "Missing evidence",
             "Suggested checks", "Questions", "Open proposals (none is approved or executed)", "Saved actions, from the ledger"}
-_ABBREVIATED = re.compile(r"(?:^|[\s(])(?:v|vs|Pvt|Ltd|Co|Corp|Inc|Mr|Mrs|Ms|Dr|Smt|Shri|No|Nos|Rs|Art|Sec|Ors|Anr|St|[A-Z])\.$")
+_ABBREVIATED = re.compile(r"(?:^|[\s(])(?:v|vs|Pvt|Ltd|Co|Corp|Inc|Mr|Mrs|Ms|Dr|Smt|Shri|No|Nos|Rs|Art|Sec|Ors|Anr|St|(?:[A-Z]\.)*[A-Z])\.$")
 _CLAIMS = ("", "Party assertions (not findings)", "Confirmed by source")
 _TYPOGRAPHY = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "‑": "-"})
 

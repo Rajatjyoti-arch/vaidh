@@ -489,3 +489,20 @@ def test_a_memo_has_titles_and_a_table_whose_rows_carry_quotes():
     assert [(r["kind"], r["text"]) for r in rows] == [("text", "It is **disputed**."), ("title", "What was paid"), ("columns", "| Point | Aster | Horizon |"),
                                                       ("row", "| Paid | INR 80,000 | INR 480,000. In full |"), ("text", "Nothing else.")]
     assert rows[3]["refs"] == ["a:v1"] and rows[1]["refs"] == []
+
+
+def test_initials_do_not_end_a_sentence():
+    assert [p["text"] for p in split("We rely on R.L. Kalathia v State. N.T.P.C. Ltd lost. It is settled.", set())] == [
+        "We rely on R.L. Kalathia v State.", "N.T.P.C. Ltd lost.", "It is settled."]
+
+
+def test_a_question_about_the_law_is_planned_by_itself_for_the_team_only(client, monkeypatch):
+    monkeypatch.setattr(retrieval, "query_vector", lambda _: None)
+    final = {"route": "direct", "final": {"outcome": "success", "facts": {}, "answer": "None was found.", "evidence_ids": []}}
+    seen = []
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(lambda m: seen.append(m) or {**QUIET, **final}))
+    ask = lambda text, person="nisha": job(client, "/api/ask", person, json={"text": text})[1][-1]["done"]
+    asked = ask("Which judgments help us?")
+    assert asked["approach"] == "proposed" and asked["chosen"] and "COURT LIBRARY" in seen[0][-1]["content"]
+    assert ask("When is the hearing?")["approach"] == ""
+    assert ask("Which judgments help us?", "meera")["approach"] == ""

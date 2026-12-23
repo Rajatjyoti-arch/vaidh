@@ -189,12 +189,22 @@ def fence(text: str) -> str:
     return text.replace("</", "< /")
 
 
+# Words that say nothing about whose text it is: function words, and the parts of a date.
+_PLAIN = set("a an and any are as at be been but by can could did do does for from had has have he her his i if in into is it its may me my no not of "
+             "on only or our she so such that the their them then there these they this those to under up was we were what when where which who will "
+             "with would you your january february march april june july august september october november december".split())
+
+
 def distinctive(text: str) -> set[str]:
-    """Long numbers except years, reference codes and five-word runs: finding one elsewhere means it was copied."""
+    """Long numbers except years, reference codes and telling five-word runs: finding one elsewhere means it was copied.
+
+    A run counts only with three telling words. "on 7 April 2026 and" stands in many papers and proves nothing.
+    """
     numbers = {n.replace(",", "") for n in re.findall(r"\b(?!(?:19|20)\d\d(?![,\d]))\d[\d,]{3,}\b", text)}
     numbers |= {c.lower() for c in re.findall(r"\b[A-Za-z]+(?:-[A-Za-z]+)*-\d{3,}\b", text)}
     tokens = re.findall(r"[a-z0-9]+", text.lower())
-    return numbers | {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4)}
+    telling = [t not in _PLAIN and not re.fullmatch(r"\d{1,2}|(?:19|20)\d\d", t) for t in tokens]
+    return numbers | {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4) if sum(telling[i:i + 5]) >= 3}
 
 
 def mentions_date(text: str, value: str) -> bool:

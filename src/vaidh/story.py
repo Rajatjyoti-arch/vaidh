@@ -118,7 +118,7 @@ class StoryRunner:
     def _setup(self) -> None:
         self.work.mkdir(parents=True, exist_ok=True)
         for old in self.work.glob("story.db*"):
-            old.unlink()
+            old.unlink(missing_ok=True)  # SQLite removes its side files itself when the last reader leaves
         self.store = Store(self.work / "story.db")
         self.store.set_kv("clock", self.initial["clock"])
         for ref in self.initial["documents"]:

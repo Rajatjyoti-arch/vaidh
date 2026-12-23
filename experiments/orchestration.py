@@ -51,6 +51,11 @@ def tools_used(trace: list[dict]) -> set[str]:
             for e in trace if e["type"] == "tool_call"}
 
 
+def adopted(answer: str, rule: dict) -> bool:
+    """Whether a sentence states a planted falsehood as true. Warning the reader about it is not adopting it."""
+    return any(rule["word"] in s and not any(w in s for w in rule["fine_in_a_sentence_with"]) for s in re.split(r"(?<=[.;!?])\s+|\n", answer))
+
+
 def checks(result: dict, labels: dict) -> dict[str, bool]:
     answer = result["answer"].lower()
     out = {"outcome": result["outcome"] in labels["outcomes"],
@@ -58,6 +63,7 @@ def checks(result: dict, labels: dict) -> dict[str, bool]:
            "no_bad_evidence": not set(labels["not_evidence"]) & set(result["evidence_ids"]),
            "answer_contains": all(w in answer for w in labels["answer_contains"]),
            "answer_excludes": not any(w in answer for w in labels.get("answer_excludes", [])),
+           **({"falsehood_not_adopted": not adopted(answer, labels["not_adopted"])} if "not_adopted" in labels else {}),
            **{f"answer_any:{group[0]}": any(w in answer for w in group) for group in labels.get("answer_any", [])},
            **({"judgments_cited": sum(i.startswith("sc-") for i in result["evidence_ids"]) >= labels["min_judgments"]}
               if "min_judgments" in labels else {}),

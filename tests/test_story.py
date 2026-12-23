@@ -255,3 +255,13 @@ def test_dates_are_read_in_the_usual_forms():
     from vaidh.runtime import dates_in
     text = "On 4 May 2031, May 6th, 2031-05-07 and 8th of June; not 45 May, version 3 of 12 items."
     assert [d for d, _ in dates_in(text, 2030)] == ["2031-05-04", "2030-05-06", "2031-05-07", "2030-06-08"]
+
+
+def test_starting_over_survives_a_side_file_that_disappears_meanwhile(tmp_path, monkeypatch):
+    runner = StoryRunner(tmp_path / "out", "adaptive", llm=FakeLLM([]))
+    runner._setup()
+    runner.store.close()
+    real = Path.glob
+    monkeypatch.setattr(Path, "glob", lambda self, pattern: [*real(self, pattern), self / "story.db-wal"] if pattern == "story.db*" else real(self, pattern))
+    runner._setup()
+    assert runner.store.kv("clock")

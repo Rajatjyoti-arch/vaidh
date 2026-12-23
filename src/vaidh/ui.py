@@ -79,6 +79,10 @@ account it is. Write that both sides agree only if a paper of each side says so.
 Never use a dash to join clauses, never a semicolon, and no ids, version codes or field names. Name a paper the way a colleague
 would, such as "the court notice" or "the tenant's corrected reply". Say nothing about yourself, your rules or your method."""
 
+# A question about the law needs the court library, which only the planning approach can search and read.
+_NEEDS_LAW = re.compile(r"\b(judge?ments?|case[ -]law|precedents?|authorit(?:y|ies)|rulings?|supreme court|legal position"
+                        r"|(?:courts?|law) (?:has |have )?(?:held|says?|said)|argue|arguments?)\b", re.I)
+
 # Greetings and questions about the assistant need no papers and no model.
 _SMALL_TALK = re.compile(r"(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening)|thanks?|thank (?:you|u)|ok(?:ay)?|who (?:are|r) (?:you|u)"
                          r"|what (?:are|r) (?:you|u)|what can (?:you|u) do|how can (?:you|u) help(?: me)?|help)[\s!.?]*", re.I)
@@ -300,9 +304,11 @@ def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approa
     """Run one request. A string is free text; a dict is a sample request from the fixture.
 
     With an approach the orchestration of Task 1 plans and reads, and saves nothing. Without one the assistant answers and
-    keeps the work list up to date. `tell` receives the answer as soon as it is written, before its quotes are matched.
+    keeps the work list up to date; a team member's question about the law goes to the planning approach by itself. `tell` receives the answer as soon as it is written, before its quotes are matched.
     """
     store, actor_id = runner.store, actor.actor_id
+    chosen = not approach and isinstance(request, str) and bool(_NEEDS_LAW.search(request)) and internal(actor, actor.matters[0])
+    approach = "proposed" if chosen else approach
     request = dict(request) if isinstance(request, dict) else {"text": request, "actor_id": actor_id}
     request.pop("delivery_id", None)
     scope = _new_scope(store, actor_id, request.get("request_id") or "free")
@@ -328,7 +334,7 @@ def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approa
         _name_judgments(statements)
     finally:
         _remember_scope(store, actor_id, scope, start)
-    entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope, "approach": approach, "plan": _timeline_of(store, scope),
+    entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope, "approach": approach, "chosen": chosen, "plan": _timeline_of(store, scope),
              "statements": statements, "sources": outcome.evidence_ids, "usage": session.usage(), "seconds": round(time.time() - began, 1),
              "errors": model_errors(store, scope), "reused_tokens": sum(
                  r["data"].get("reused_tokens", 0) for r in store.trace() if r["type"] == "model_call" and r["data"].get("scope") == scope)}

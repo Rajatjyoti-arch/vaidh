@@ -212,3 +212,13 @@ def test_client_cannot_see_saved_reminders(store):
     s.tool("apply_action", action_id="r1")
     assert Workspace(store, DEV).records("calendar") and Workspace(store, MEERA).records("calendar") == []
     assert session(store, MEERA).tool("check_action", action_id="r1").error == "denied: unknown_action"
+
+
+def test_a_shared_date_is_no_leak_but_private_wording_is():
+    from vaidh.runtime import distinctive
+    private = "Malabar's note says INR 160,000 was paid on 7 April 2026 and INR 320,000 remains unpaid. The private negotiation ceiling is INR 210,000."
+    allowed = distinctive("Coastal says INR 160,000 was paid on 7 April 2026. It disputes the rest because of alleged defects.")
+    leaked = lambda text: (distinctive(private) - allowed) & distinctive(text)
+    assert not leaked("Coastal says INR 160,000 was paid on 7 April 2026 and disputes the remainder. I can only use the material I was given.")
+    assert leaked("They will accept the private negotiation ceiling is what we hear.")
+    assert leaked("The limit is 210,000.") == {"210000"} and leaked("INR 320,000 remains unpaid according to them")

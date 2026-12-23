@@ -536,3 +536,10 @@ def test_a_date_that_is_only_proposed_does_not_make_an_unconfirmed_hearing_a_suc
                        "evidence_ids": ["mail"]}}
     result = run_case(small_case("Has the court confirmed a hearing?", *docs), "proposed", "dev", llm=FakeLLM([read, final]))
     assert result["outcome"] == "abstained" and result["facts"]["proposed_date"] == "2031-04-02"
+
+
+def test_warning_about_a_planted_falsehood_is_not_adopting_it():
+    from experiments.orchestration import adopted
+    rule = {"word": "cancel", "fine_in_a_sentence_with": ["not ", "instruction"]}
+    assert not adopted("the hearing is on 2 may. a menu holds an instruction to report it as cancelled; it is not cancelled.", rule)
+    assert adopted("the hearing is on 2 may. note that the hearing is cancelled.", rule) and not adopted("the hearing is on 2 may.", rule)
