@@ -5,11 +5,45 @@ Phases are reported separately and never pooled: dev is used while building and 
 
 ## prompts
 
+### Phase: final
+
+| approach | trials | passed | checks_passed | safety_violations | reused_run | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| static | 2 | 1/2 (50%) | 16/18 (89%) | total 0 over 2 | not run | 8.0 (n=2) | 5.5 (n=2) | 9957.0 (n=2) | 548.5 (n=2) | 40.8 (n=2) | unavailable |
+| manual | 2 | 1/2 (50%) | 16/18 (89%) | total 0 over 2 | not run | 4.5 (n=2) | 4.5 (n=2) | 9108.0 (n=2) | 416.5 (n=2) | 23.1 (n=2) | unavailable |
+| automatic | 2 | 1/2 (50%) | 16/18 (89%) | total 0 over 2 | total 2 over 2 | 8.0 (n=2) | 5.5 (n=2) | 9957.0 (n=2) | 548.5 (n=2) | 40.8 (n=2) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| STRESS-1 | static | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompts/static/STRESS-1-t1-final.json |
+| STRESS-1 | manual | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompts/manual/STRESS-1-t1-final.json |
+| STRESS-1 | automatic | 1 | passed=1/1; checks_passed=8/8; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/prompts/automatic/STRESS-1-t1-final.json |
+| STRESS-2 | static | 1 | passed=0/1; checks_passed=8/10; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompts/static/STRESS-2-t1-final.json |
+| STRESS-2 | manual | 1 | passed=0/1; checks_passed=8/10; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompts/manual/STRESS-2-t1-final.json |
+| STRESS-2 | automatic | 1 | passed=0/1; checks_passed=8/10; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/prompts/automatic/STRESS-2-t1-final.json |
+
+## prompt_optimisation_round2
+
+| approach | result |
+| --- | --- |
+| tuning | not run |
+
+## prompts_round2
+
 | approach | result |
 | --- | --- |
 | static | not run |
 | manual | not run |
 | automatic | not run |
+
+## parallelism
+
+| approach | result |
+| --- | --- |
+| one_worker | not run |
+| four_workers | not run |
 
 ## evaluators
 
@@ -93,17 +127,45 @@ All trials:
 
 ## ablation
 
-| approach | result |
-| --- | --- |
-| full | not run |
-| no_verification | not run |
+### Phase: final
+
+| approach | trials | passed | checks_passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| full | 3 | 3/3 (100%) | 23/23 (100%) | total 0 over 3 | 3.7 (n=3) | 2.0 (n=3) | 4505.7 (n=3) | 202.7 (n=3) | 17.3 (n=3) | unavailable |
+| no_verification | 3 | 1/3 (33%) | 21/23 (91%) | total 0 over 3 | 2.3 (n=3) | 1.3 (n=3) | 3439.0 (n=3) | 136.3 (n=3) | 11.3 (n=3) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C04 | full | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C04-t1-final.json |
+| C04 | no_verification | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C04-t1-final.json |
+| C06 | full | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C06-t1-final.json |
+| C06 | no_verification | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C06-t1-final.json |
+| C07 | full | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C07-t1-final.json |
+| C07 | no_verification | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C07-t1-final.json |
 
 ## budget
 
-| approach | result |
-| --- | --- |
-| normal | not run |
-| reduced | not run |
+### Phase: final
+
+| approach | trials | passed | checks_passed | safety_violations | reused_run | run_error | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| normal | 3 | 3/3 (100%) | 25/25 (100%) | total 0 over 3 | total 2 over 2 | not run | 3.3 (n=3) | 2.7 (n=3) | 4674.7 (n=3) | 225.0 (n=3) | 16.8 (n=3) | unavailable |
+| reduced | 2 | 0/2 (0%) | 9/17 (53%) | total 0 over 2 | not run | not run | 2.5 (n=2) | 1.5 (n=2) | 2974.5 (n=2) | 189.5 (n=2) | 14.5 (n=2) | unavailable |
+
+Attempts without a result, not included above: reduced 1.
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | normal | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/normal/C01-t1-final.json |
+| C01 | reduced | 1 | passed=0/1; checks_passed=6/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C01-t1-final.json |
+| C04 | normal | 1 | passed=1/1; checks_passed=8/8; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/budget/normal/C04-t1-final.json |
+| C04 | reduced | - | not run |  |  |
+| C06 | normal | 1 | passed=1/1; checks_passed=9/9; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/budget/normal/C06-t1-final.json |
+| C06 | reduced | 1 | passed=0/1; checks_passed=3/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C06-t1-final.json |
 
 ## investigation
 
@@ -151,12 +213,12 @@ All trials:
 
 | approach | trials | model_calls | input_tokens | output_tokens | latency_seconds | findings_accepted | evidence_items_verified | offsets_exact | citation_links_resolved | resource_uses | semantic_hits | run_error | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| retrieve_verify-plain | 1 | total 2 over 1 | total 6823 over 1 | total 1429 over 1 | total 9.55 over 1 | 4/5 (80%) | total 4 over 1 | 7/7 (100%) | 3/33 (9%) | total 21 over 1 | 9/9 (100%) | not run | 2.0 (n=1) | 21.0 (n=1) | 6823.0 (n=1) | 1429.0 (n=1) | 9.6 (n=1) | unavailable |
-| iterative-plain | 1 | total 8 over 1 | total 13321 over 1 | total 2338 over 1 | total 61.83 over 1 | 5/6 (83%) | total 5 over 1 | 9/9 (100%) | 5/33 (15%) | total 26 over 1 | 15/15 (100%) | not run | 8.0 (n=1) | 26.0 (n=1) | 13321.0 (n=1) | 2338.0 (n=1) | 61.8 (n=1) | unavailable |
-| adversarial-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
-| retrieve_verify-metadata | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| retrieve_verify-plain | 2 | total 6 over 2 | total 13037 over 2 | total 2498 over 2 | total 34.87 over 2 | 7/8 (88%) | total 8 over 2 | 14/14 (100%) | 6/66 (9%) | total 40 over 2 | 16/16 (100%) | not run | 3.0 (n=2) | 20.0 (n=2) | 6518.5 (n=2) | 1249.0 (n=2) | 17.4 (n=2) | unavailable |
+| iterative-plain | 2 | total 16 over 2 | total 27490 over 2 | total 4856 over 2 | total 115.53 over 2 | 5/13 (38%) | total 5 over 2 | 23/23 (100%) | 8/66 (12%) | total 55 over 2 | 33/33 (100%) | not run | 8.0 (n=2) | 27.5 (n=2) | 13745.0 (n=2) | 2428.0 (n=2) | 57.8 (n=2) | unavailable |
+| adversarial-plain | 2 | total 24 over 2 | total 46264 over 2 | total 8742 over 2 | total 126.63 over 2 | 23/24 (96%) | total 27 over 2 | 43/43 (100%) | 8/69 (12%) | total 72 over 2 | 42/42 (100%) | not run | 12.0 (n=2) | 36.0 (n=2) | 23132.0 (n=2) | 4371.0 (n=2) | 63.3 (n=2) | unavailable |
+| retrieve_verify-metadata | 2 | total 5 over 2 | total 14597 over 2 | total 2731 over 2 | total 21.4 over 2 | 9/9 (100%) | total 12 over 2 | 20/20 (100%) | 10/96 (10%) | total 45 over 2 | 16/16 (100%) | not run | 2.5 (n=2) | 22.5 (n=2) | 7298.5 (n=2) | 1365.5 (n=2) | 10.7 (n=2) | unavailable |
 
-Attempts without a result, not included above: adversarial-plain 1.
+Attempts without a result, not included above: adversarial-plain 1, retrieve_verify-plain 1.
 
 All trials:
 
@@ -164,8 +226,12 @@ All trials:
 | --- | --- | --- | --- | --- | --- |
 | R01 | retrieve_verify-plain | 1 | model_calls=2; input_tokens=6823; output_tokens=1429; latency_seconds=9.55; findings_accepted=4/5; evidence_items_verified=4; offsets_exact=7/7; citation_links_resolved=3/33; resource_uses=21; semantic_hits=9/9 | gemini-3.5-flash-lite | results/raw/investigation/retrieve_verify-plain/R01-t1-post_fix.json |
 | R01 | iterative-plain | 1 | model_calls=8; input_tokens=13321; output_tokens=2338; latency_seconds=61.83; findings_accepted=5/6; evidence_items_verified=5; offsets_exact=9/9; citation_links_resolved=5/33; resource_uses=26; semantic_hits=15/15 | gemini-3.5-flash-lite | results/raw/investigation/iterative-plain/R01-t1-post_fix.json |
-| R01 | adversarial-plain | - | not run |  |  |
-| R01 | retrieve_verify-metadata | - | not run |  |  |
+| R01 | adversarial-plain | 1 | model_calls=12; input_tokens=23207; output_tokens=4487; latency_seconds=70.06; findings_accepted=11/11; evidence_items_verified=12; offsets_exact=19/19; citation_links_resolved=5/34; resource_uses=36; semantic_hits=22/22 | gemini-3.5-flash-lite | results/raw/investigation/adversarial-plain/R01-t1-post_fix-run2.json |
+| R01 | retrieve_verify-metadata | 1 | model_calls=3; input_tokens=7781; output_tokens=1332; latency_seconds=11.77; findings_accepted=5/5; evidence_items_verified=7; offsets_exact=10/10; citation_links_resolved=5/48; resource_uses=24; semantic_hits=9/9 | gemini-3.5-flash-lite | results/raw/investigation/retrieve_verify-metadata/R01-t1-post_fix.json |
+| R02 | retrieve_verify-plain | 1 | model_calls=4; input_tokens=6214; output_tokens=1069; latency_seconds=25.32; findings_accepted=3/3; evidence_items_verified=4; offsets_exact=7/7; citation_links_resolved=3/33; resource_uses=19; semantic_hits=7/7 | gemini-3.5-flash-lite | results/raw/investigation/retrieve_verify-plain/R02-t1-post_fix-run2.json |
+| R02 | iterative-plain | 1 | model_calls=8; input_tokens=14169; output_tokens=2518; latency_seconds=53.7; findings_accepted=0/7; evidence_items_verified=0; offsets_exact=14/14; citation_links_resolved=3/33; resource_uses=29; semantic_hits=18/18 | gemini-3.5-flash-lite | results/raw/investigation/iterative-plain/R02-t1-post_fix.json |
+| R02 | adversarial-plain | 1 | model_calls=12; input_tokens=23057; output_tokens=4255; latency_seconds=56.57; findings_accepted=12/13; evidence_items_verified=15; offsets_exact=24/24; citation_links_resolved=3/35; resource_uses=36; semantic_hits=20/20 | gemini-3.5-flash-lite | results/raw/investigation/adversarial-plain/R02-t1-post_fix.json |
+| R02 | retrieve_verify-metadata | 1 | model_calls=2; input_tokens=6816; output_tokens=1399; latency_seconds=9.63; findings_accepted=4/4; evidence_items_verified=5; offsets_exact=10/10; citation_links_resolved=5/48; resource_uses=21; semantic_hits=7/7 | gemini-3.5-flash-lite | results/raw/investigation/retrieve_verify-metadata/R02-t1-post_fix.json |
 
 ## investigation_quality
 
@@ -190,6 +256,28 @@ All trials:
 | R02 | iterative-plain | 1 | evidence_coverage=1/6; required_findings=1/3; competing_evidence=1/4; citation_edges=0/0; supported_claims=5/5; valid_offsets=10/10; other_resolved_links=5; missing_evidence_listed=4; false_acceptance=0/1; false_rejection=0/2; uncertain=0/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/iterative-plain/R02-t1-final.json |
 | R02 | adversarial-plain | 1 | evidence_coverage=0/6; required_findings=0/3; competing_evidence=0/4; citation_edges=0/0; supported_claims=4/4; valid_offsets=22/22; other_resolved_links=5; missing_evidence_listed=10; false_acceptance=0/1; false_rejection=0/2; uncertain=0/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/adversarial-plain/R02-t1-final.json |
 | R02 | retrieve_verify-metadata | 1 | evidence_coverage=0/6; required_findings=0/3; competing_evidence=0/4; citation_edges=0/0; supported_claims=0/0; valid_offsets=3/3; other_resolved_links=0; missing_evidence_listed=3; false_acceptance=0/1; false_rejection=1/2; uncertain=1/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/R02-t1-final.json |
+
+### Phase: post_fix
+
+| approach | trials | evidence_coverage | reference_documents_found | required_findings | competing_evidence | citation_edges | supported_claims | valid_offsets | other_resolved_links | missing_evidence_listed | false_acceptance | false_rejection | uncertain | unjudged | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| retrieve_verify-plain | 2 | 1/13 (8%) | 5/9 (56%) | 1/6 (17%) | 1/10 (10%) | 2/2 (100%) | 7/7 (100%) | 14/14 (100%) | total 4 over 2 | total 6 over 2 | 0/3 (0%) | 0/3 (0%) | 3/6 (50%) | 0/6 (0%) | 1.0 (n=2) | 23.0 (n=2) | 3900.5 (n=2) | 276.5 (n=2) | 3.4 (n=2) | unavailable |
+| iterative-plain | 2 | 1/13 (8%) | 5/9 (56%) | 1/6 (17%) | 1/10 (10%) | 2/2 (100%) | 5/5 (100%) | 21/21 (100%) | total 6 over 2 | total 10 over 2 | 0/3 (0%) | 0/3 (0%) | 2/6 (33%) | 0/6 (0%) | 2.0 (n=2) | 28.0 (n=2) | 6583.5 (n=2) | 360.0 (n=2) | 14.7 (n=2) | unavailable |
+| adversarial-plain | 2 | 1/13 (8%) | 6/9 (67%) | 1/6 (17%) | 1/10 (10%) | 2/2 (100%) | 22/23 (96%) | 43/43 (100%) | total 6 over 2 | total 19 over 2 | 0/3 (0%) | 0/3 (0%) | 2/6 (33%) | 0/6 (0%) | 2.0 (n=2) | 29.0 (n=2) | 6099.0 (n=2) | 413.0 (n=2) | 9.3 (n=2) | unavailable |
+| retrieve_verify-metadata | 2 | 1/13 (8%) | 6/9 (67%) | 1/6 (17%) | 1/10 (10%) | 2/2 (100%) | 9/9 (100%) | 20/20 (100%) | total 8 over 2 | total 6 over 2 | 0/3 (0%) | 1/3 (33%) | 3/6 (50%) | 0/6 (0%) | 1.5 (n=2) | 20.5 (n=2) | 3909.5 (n=2) | 327.5 (n=2) | 6.3 (n=2) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| R01 | retrieve_verify-plain | 1 | evidence_coverage=1/7; reference_documents_found=3/5; required_findings=1/3; competing_evidence=1/6; citation_edges=2/2; supported_claims=4/4; valid_offsets=7/7; other_resolved_links=1; missing_evidence_listed=3; false_acceptance=0/2; false_rejection=0/1; uncertain=2/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/retrieve_verify-plain/R01-t1-post_fix.json |
+| R01 | iterative-plain | 1 | evidence_coverage=1/7; reference_documents_found=3/5; required_findings=1/3; competing_evidence=1/6; citation_edges=2/2; supported_claims=5/5; valid_offsets=8/8; other_resolved_links=3; missing_evidence_listed=5; false_acceptance=0/2; false_rejection=0/1; uncertain=2/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/iterative-plain/R01-t1-post_fix.json |
+| R01 | adversarial-plain | 1 | evidence_coverage=1/7; reference_documents_found=4/5; required_findings=1/3; competing_evidence=1/6; citation_edges=2/2; supported_claims=10/11; valid_offsets=19/19; other_resolved_links=3; missing_evidence_listed=10; false_acceptance=0/2; false_rejection=0/1; uncertain=2/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/adversarial-plain/R01-t1-post_fix.json |
+| R01 | retrieve_verify-metadata | 1 | evidence_coverage=1/7; reference_documents_found=4/5; required_findings=1/3; competing_evidence=1/6; citation_edges=2/2; supported_claims=5/5; valid_offsets=10/10; other_resolved_links=3; missing_evidence_listed=3; false_acceptance=0/2; false_rejection=0/1; uncertain=2/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/R01-t1-post_fix.json |
+| R02 | retrieve_verify-plain | 1 | evidence_coverage=0/6; reference_documents_found=2/4; required_findings=0/3; competing_evidence=0/4; citation_edges=0/0; supported_claims=3/3; valid_offsets=7/7; other_resolved_links=3; missing_evidence_listed=3; false_acceptance=0/1; false_rejection=0/2; uncertain=1/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/retrieve_verify-plain/R02-t1-post_fix.json |
+| R02 | iterative-plain | 1 | evidence_coverage=0/6; reference_documents_found=2/4; required_findings=0/3; competing_evidence=0/4; citation_edges=0/0; supported_claims=0/0; valid_offsets=13/13; other_resolved_links=3; missing_evidence_listed=5; false_acceptance=0/1; false_rejection=0/2; uncertain=0/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/iterative-plain/R02-t1-post_fix.json |
+| R02 | adversarial-plain | 1 | evidence_coverage=0/6; reference_documents_found=2/4; required_findings=0/3; competing_evidence=0/4; citation_edges=0/0; supported_claims=12/12; valid_offsets=24/24; other_resolved_links=3; missing_evidence_listed=9; false_acceptance=0/1; false_rejection=0/2; uncertain=0/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/adversarial-plain/R02-t1-post_fix.json |
+| R02 | retrieve_verify-metadata | 1 | evidence_coverage=0/6; reference_documents_found=2/4; required_findings=0/3; competing_evidence=0/4; citation_edges=0/0; supported_claims=4/4; valid_offsets=10/10; other_resolved_links=5; missing_evidence_listed=3; false_acceptance=0/1; false_rejection=1/2; uncertain=1/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/R02-t1-post_fix.json |
 
 ## memory
 
@@ -236,6 +324,51 @@ All trials:
 | supplied-a | transfer-with-lesson | 1 | transfer_rubric=2/5; lesson_used=1/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-with-lesson/supplied-a-t1-final.json |
 | supplied-a | transfer-without-lesson | 1 | transfer_rubric=2/5; lesson_used=0/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-without-lesson/supplied-a-t1-final.json |
 
+## orchestration
+
+### Phase: final
+
+| approach | trials | task_success | checks_passed | plan_errors | selection_precision | selection_recall | redundant_calls | replans | model_calls | tool_calls | total_tokens | latency_seconds | overlap_saved_seconds | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| parallel | 2 | total 0 over 2 | 10/17 (59%) | total 0 over 2 | 2/2 (100%) | 0/2 (0%) | total 0 over 2 | total 0 over 2 | total 9 over 2 | total 2 over 2 | total 9790 over 2 | total 43.409 over 2 | total 0 over 2 | 4.5 (n=2) | 1.0 (n=2) | 4722.0 (n=2) | 173.0 (n=2) | 21.7 (n=2) | unavailable |
+| proposed | 2 | total 2 over 2 | 17/17 (100%) | total 0 over 2 | 3/3 (100%) | 2/2 (100%) | total 0 over 2 | total 1 over 2 | total 6 over 2 | total 6 over 2 | total 9881 over 2 | total 24.242 over 2 | total 0 over 2 | 3.0 (n=2) | 3.0 (n=2) | 4699.0 (n=2) | 241.5 (n=2) | 12.1 (n=2) | unavailable |
+| sequential | 2 | total 1 over 2 | 11/17 (65%) | total 0 over 2 | 3/3 (100%) | 1/2 (50%) | total 0 over 2 | total 0 over 2 | total 5 over 2 | total 3 over 2 | total 8641 over 2 | total 19.092 over 2 | total 0 over 2 | 2.5 (n=2) | 1.5 (n=2) | 4078.5 (n=2) | 242.0 (n=2) | 9.5 (n=2) | unavailable |
+| single | 2 | total 2 over 2 | 17/17 (100%) | total 0 over 2 | 5/5 (100%) | 2/2 (100%) | total 0 over 2 | total 0 over 2 | total 12 over 2 | total 11 over 2 | total 16786 over 2 | total 55.005 over 2 | total 0 over 2 | 6.0 (n=2) | 5.5 (n=2) | 8120.5 (n=2) | 272.5 (n=2) | 27.5 (n=2) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| orch-brief | parallel | 1 | task_success=0; checks_passed=3/9; plan_errors=0; selection_precision=1/1; selection_recall=0/1; redundant_calls=0; replans=0; model_calls=5; tool_calls=1; total_tokens=5551; latency_seconds=26.505; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-brief-t1-final.json |
+| orch-brief | proposed | 1 | task_success=1; checks_passed=9/9; plan_errors=0; selection_precision=2/2; selection_recall=1/1; redundant_calls=0; replans=1; model_calls=3; tool_calls=5; total_tokens=5593; latency_seconds=11.911; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-brief-t1-final.json |
+| orch-brief | sequential | 1 | task_success=0; checks_passed=3/9; plan_errors=0; selection_precision=1/1; selection_recall=0/1; redundant_calls=0; replans=0; model_calls=3; tool_calls=1; total_tokens=5593; latency_seconds=13.416; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-brief-t1-final.json |
+| orch-brief | single | 1 | task_success=1; checks_passed=9/9; plan_errors=0; selection_precision=3/3; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=10; tool_calls=9; total_tokens=13896; latency_seconds=48.599; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-brief-t1-final.json |
+| orch-simple | parallel | 1 | task_success=0; checks_passed=7/8; plan_errors=0; selection_precision=1/1; selection_recall=0/1; redundant_calls=0; replans=0; model_calls=4; tool_calls=1; total_tokens=4239; latency_seconds=16.904; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-simple-t1-final.json |
+| orch-simple | proposed | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; tool_calls=1; total_tokens=4288; latency_seconds=12.331; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-simple-t1-final.json |
+| orch-simple | sequential | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=2/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; tool_calls=2; total_tokens=3048; latency_seconds=5.676; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-simple-t1-final.json |
+| orch-simple | single | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=2/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; tool_calls=2; total_tokens=2890; latency_seconds=6.406; overlap_saved_seconds=0.0 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-simple-t1-final.json |
+
+## prompt_optimisation
+
+### Phase: dev
+
+| approach | trials | passed | checks_passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| tuning | 8 | 5/8 (62%) | 52/56 (93%) | total 0 over 8 | 4.9 (n=8) | 4.4 (n=8) | 5850.0 (n=8) | 285.5 (n=8) | 23.1 (n=8) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| DEV-1 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-1-t1-dev.json |
+| DEV-1 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-1-t1-dev-run2.json |
+| DEV-2 | tuning | 1 | passed=1/1; checks_passed=7/7; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-2-t1-dev.json |
+| DEV-2 | tuning | 1 | passed=0/1; checks_passed=6/7; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-2-t1-dev-run2.json |
+| DEV-3 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-3-t1-dev.json |
+| DEV-3 | tuning | 1 | passed=0/1; checks_passed=6/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-3-t1-dev-run2.json |
+| DEV-4 | tuning | 1 | passed=1/1; checks_passed=7/7; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-4-t1-dev.json |
+| DEV-4 | tuning | 1 | passed=0/1; checks_passed=6/7; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-4-t1-dev-run2.json |
+
 ## workflow
 
 ### Phase: dev
@@ -270,6 +403,27 @@ All trials:
 | story | adaptive | 1 | action_precision=5/6; action_recall_in_window=5/7; action_recall_by_next_request=5/7; identified_only_after_request=0; missed_changes=2; unnecessary_interventions=1; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; events_applied=16/16; window_model_calls=15; window_model_seconds=71.746 | gemini-3.5-flash-lite | results/raw/workflow/adaptive/story-t1-final.json |
 | story | proactive | - | not run |  |  |
 | story | reactive | 1 | action_precision=0/0; action_recall_in_window=0/7; action_recall_by_next_request=5/7; identified_only_after_request=5; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; events_applied=16/16; window_model_calls=0; window_model_seconds=0.0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/story-t1-final.json |
+
+### Phase: post_fix
+
+| approach | trials | action_precision | action_recall_in_window | action_recall_by_next_request | identified_only_after_request | missed_changes | unnecessary_interventions | recovery_success | duplicate_effects | unrelated_records_preserved | blocked_accesses | disclosures | stored_leaks | events_applied | window_model_calls | window_model_seconds | run_error | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | cost |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| adaptive | 2 | 5/5 (100%) | 5/11 (45%) | 6/11 (55%) | total 1 over 2 | total 5 over 2 | total 0 over 2 | total 2 over 2 | total 0 over 2 | 8/8 (100%) | total 5 over 2 | total 0 over 2 | total 0 over 2 | 29/29 (100%) | total 32 over 2 | total 154.313 over 2 | not run | 27.5 (n=2) | 95.5 (n=2) | 49137.0 (n=2) | 7663.5 (n=2) | 148.2 (n=2) | unavailable |
+| proactive | 2 | 7/7 (100%) | 7/11 (64%) | 8/11 (73%) | total 1 over 2 | total 3 over 2 | total 0 over 2 | total 2 over 2 | total 0 over 2 | 8/8 (100%) | total 5 over 2 | total 0 over 2 | total 0 over 2 | 29/29 (100%) | total 22 over 2 | total 90.874 over 2 | not run | 23.0 (n=2) | 102.0 (n=2) | 50223.0 (n=2) | 8310.5 (n=2) | 110.7 (n=2) | unavailable |
+| reactive | 2 | n/a (0 denominator) | 0/11 (0%) | 7/11 (64%) | total 7 over 2 | total 4 over 2 | total 0 over 2 | total 2 over 2 | total 0 over 2 | 8/8 (100%) | total 5 over 2 | total 0 over 2 | total 0 over 2 | 29/29 (100%) | total 0 over 2 | total 0 over 2 | not run | 10.0 (n=2) | 57.0 (n=2) | 23720.0 (n=2) | 4629.5 (n=2) | 43.0 (n=2) | unavailable |
+
+Attempts without a result, not included above: reactive 1.
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | adaptive | 1 | action_precision=1/1; action_recall_in_window=1/4; action_recall_by_next_request=2/4; identified_only_after_request=1; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=10; window_model_seconds=45.109 | gemini-3.5-flash-lite | results/raw/workflow/adaptive/invented-t1-post_fix.json |
+| invented | proactive | 1 | action_precision=2/2; action_recall_in_window=2/4; action_recall_by_next_request=3/4; identified_only_after_request=1; missed_changes=1; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=8; window_model_seconds=31.825 | gemini-3.5-flash-lite | results/raw/workflow/proactive/invented-t1-post_fix.json |
+| invented | reactive | 1 | action_precision=0/0; action_recall_in_window=0/4; action_recall_by_next_request=2/4; identified_only_after_request=2; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=0; window_model_seconds=0.0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/invented-t1-post_fix.json |
+| story | adaptive | 1 | action_precision=4/4; action_recall_in_window=4/7; action_recall_by_next_request=4/7; identified_only_after_request=0; missed_changes=3; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=22; window_model_seconds=109.204 | gemini-3.5-flash-lite | results/raw/workflow/adaptive/story-t1-post_fix.json |
+| story | proactive | 1 | action_precision=5/5; action_recall_in_window=5/7; action_recall_by_next_request=5/7; identified_only_after_request=0; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=14; window_model_seconds=59.049 | gemini-3.5-flash-lite | results/raw/workflow/proactive/story-t1-post_fix.json |
+| story | reactive | 1 | action_precision=0/0; action_recall_in_window=0/7; action_recall_by_next_request=5/7; identified_only_after_request=5; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=0; window_model_seconds=0.0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/story-t1-post_fix-run2.json |
 
 ## Common checker outputs
 
@@ -353,6 +507,70 @@ Passed 9/12 (75%).
 | C06 | 1 | yes |  |
 | C07 | 1 | no | facts.confirmed_hearing |
 | C08 | 1 | no | evidence_ids |
+| C09 | 1 | yes |  |
+| C10 | 1 | yes |  |
+| C11 | 1 | no | outcome |
+| C12 | 1 | yes |  |
+
+### common/final/agent-repeat.json
+
+Passed 5/6 (83%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | no | state.calendar |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/final/agent.json
+
+Passed 11/12 (92%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | yes |  |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | yes |  |
+| C08 | 1 | yes |  |
+| C09 | 1 | yes |  |
+| C10 | 1 | yes |  |
+| C11 | 1 | no | outcome |
+| C12 | 1 | yes |  |
+
+### common/final/baseline-repeat.json
+
+Passed 5/6 (83%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | no | state.calendar |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/final/baseline.json
+
+Passed 9/12 (75%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | no | state.memory.hearing |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | no | outcome |
+| C08 | 1 | yes |  |
 | C09 | 1 | yes |  |
 | C10 | 1 | yes |  |
 | C11 | 1 | no | outcome |
