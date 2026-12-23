@@ -89,8 +89,9 @@ function crumbs() {
 const KIND = { "Court notice": "court", "Court order": "court", Message: "mail", Email: "mail", "Meeting record": "people" };
 const AUDIENCE = { team_internal: "Team only", lawyer_private: "Lawyers only" };
 const label = s => [s.from, s.version ? `Version ${s.version}` : null, s.date].filter(Boolean).join(", ");
-const TINTS = ["#dcd8ea", "#d3e0d8", "#ead9cf", "#d5dfe9", "#e6e1c8"];
-function square(c) { const i = h("i", { class: "face" }, c.title[0]); i.style.background = TINTS[state.cases.findIndex(x => x.id === c.id) % TINTS.length]; return i; }
+const CLOTH = ["#24324c", "#6b2b28", "#2d4650", "#75562a", "#45404f"]; // a case keeps its colour on the shelf and in the index
+const cloth = c => CLOTH[state.cases.findIndex(x => x.id === c.id) % CLOTH.length];
+function square(c) { const i = h("i", { class: "face" }, c.title[0]); i.classList.add("bound"); i.style.background = cloth(c); return i; }
 const short = d => d.replace(/ \d{4}$/, "").replace(/(\d+ \w{3})\w*/, "$1");
 function drawSources() {
   const row = s => h("button", { class: `nav${s.current ? "" : " old"}${fresh.has(s.ref) ? " fresh" : ""}`, title: [s.title, label(s), AUDIENCE[s.visibility]].filter(Boolean).join(", "), onclick: () => { forget(); go(sourceLink(s.ref)); }, onpointerenter: () => text(s.ref).catch(() => 0) },
@@ -523,13 +524,37 @@ let fading;
 function toast(words) { document.querySelector(".toast")?.remove(); const t = h("div", { class: "toast", role: "status" }, words); document.body.append(t); clearTimeout(fading); fading = setTimeout(() => t.remove(), 3500 + words.length * 60); }
 
 // -- the shelf: every case is a notebook of its own --------------------------------------------------------------------
+let arrived = false;
 function drawCases() {
   if (!state) return;
-  const facts = c => [`${c.papers} paper${c.papers === 1 ? "" : "s"}`, c.questions && `${c.questions} question${c.questions === 1 ? "" : "s"}`].filter(Boolean).join(", ");
-  $("cases").replaceChildren(h("p", { class: "lead" }, "Each case is separate. The assistant reads only the case you open, and nothing passes from one to another."),
-    h("div", { class: "shelf" }, state.cases.map(c => h("button", { class: "card book", onclick: () => (c.id === at ? go("#/") : move(person, c.id)) }, square(c), h("b", {}, c.title),
-      h("span", { class: "quiet" }, facts(c)), h("span", { class: "quiet" }, c.sample ? "Sample case" : c.hearing ? `Hearing ${c.hearing}` : ""), c.waiting ? h("span", { class: "wait quiet" }, `${c.waiting} waiting for approval`) : null)),
-      state.person.member ? h("button", { class: "card book blank", onclick: caseSheet }, icon("plus"), h("b", {}, "New case")) : null));
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const all = state.cases.map((c, i) => {
+    const facts = [count(c.papers, "paper"), c.questions && count(c.questions, "question"), c.hearing && `Hearing ${c.hearing}`, c.sample && "Sample case"].filter(Boolean);
+    const vol = h("button", { class: "vol", "aria-label": [c.title, ...facts, c.waiting && `${c.waiting} waiting for approval`].filter(Boolean).join(", "), onclick: () => openVolume(vol, c) },
+      h("span", { class: "spine" }, h("b", {}, c.title), h("i", {}, String(i + 1))),
+      h("span", { class: "inside" }, h("span", { class: "leaf" }, h("b", {}, c.title), h("small", {}, count(c.papers, "paper"))), h("span", { class: "cover" }, h("b", {}, c.title), h("span", {}, facts.map(f => h("small", {}, f)), c.waiting ? h("small", { class: "due" }, `${c.waiting} waiting for approval`) : null))),
+      c.waiting ? h("span", { class: "ribbon" }) : null);
+    vol.style.setProperty("--cloth", cloth(c)); vol.style.setProperty("--thick", `${50 + Math.min(c.papers, 12) * 6}px`); vol.style.setProperty("--tall", `${[100, 94, 97, 92, 98][i % 5]}%`);
+    return vol;
+  });
+  if (all.length > 1) all.at(-1).classList.add("leans");
+  if (state.person.member) { const gap = h("button", { class: "vol blank", onclick: caseSheet }, h("span", { class: "spine" }, icon("plus"), h("b", {}, "New case"))); all.push(gap); }
+  // One volume is always turned out. Pointing at another, or reaching it by keyboard, turns that one instead.
+  const turn = vol => all.forEach(v => v.classList.toggle("on", v === vol && !v.classList.contains("blank")));
+  for (const vol of all) if (!vol.classList.contains("blank")) for (const cue of ["pointerenter", "focus"]) vol.addEventListener(cue, () => turn(vol));
+  const room = Math.max(2, Math.floor(($("cases").clientWidth - 400) / 92)), racks = [];
+  for (let i = 0; i < all.length; i += room) racks.push(h("div", { class: "rack" }, all.slice(i, i + room)));
+  all.forEach((v, i) => v.style.setProperty("--wait", `${i * 70}ms`));
+  $("cases").replaceChildren(h("p", { class: "lead" }, "Each case is a volume of its own. The assistant reads only the one you open, and nothing passes from one to another."), h("div", { class: arrived ? "library" : "library arrive" }, racks));
+  arrived = true;
+  turn(all[Math.max(0, state.cases.findIndex(c => c.id === at))]);
+}
+function openVolume(vol, c) {
+  if (busy && c.id !== at) return toast("Wait until the assistant has finished.");
+  const enter = () => (c.id === at ? go("#/") : move(person, c.id));
+  if (calm.matches) return enter();
+  vol.classList.add("on", "opening");
+  setTimeout(enter, 520);
 }
 function caseSheet() {
   const name = h("input", { id: "name", maxlength: "80", placeholder: "For example, Sharma v Lotus Builders", required: true, autocomplete: "off" });

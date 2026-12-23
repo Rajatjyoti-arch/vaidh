@@ -4,8 +4,10 @@
 The page beside it is warm grey with white cards: the assistant, and what needs you. Opening a source places it next to the
 answer, so a claim and its proof are read together.
 
-**Cases are notebooks.** The first page is a shelf with one card per case. A case has its own papers, questions, memory and work
-list, and the assistant is given that case alone. Two invented sample cases show this; the supplied case is unchanged.
+**Cases are volumes on a shelf.** The first page is a shelf of cloth-bound volumes, as in any law office. A volume is as thick as
+its papers, keeps its colour in the index, and has a red ribbon when something waits for approval. Pointing at one turns it to
+show its cover, and pressing it opens the cover. A case has its own papers, questions, memory and work list, and the assistant is
+given that case alone. Two invented sample cases show this; the supplied case is unchanged.
 
 **The question box** says where the work happens, on which case, in which way and with which model. The ways of working are the
 four orchestrations of Task 1 beside the everyday assistant. A planned answer shows one bar per task at its real start and end, so
