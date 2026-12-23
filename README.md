@@ -64,7 +64,8 @@ Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 | `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | All measured runs, except the AI judge |
 | `dev` | `deepseek-v4-flash:free` (Token Harbor) | Development only |
 | `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison |
-| `alt`, `local` | DeepSeek V4.1 Flash, Ollama | Spare; not used in measured runs |
+| `alt` | `deepseek-v4.1-flash:free` (Token Harbor) | The app, unless another model is chosen; not used in measured runs |
+| `local` | Ollama | Spare |
 
 ## Run it
 
@@ -105,7 +106,7 @@ Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in 
 
 | What | Where | Reset |
 |---|---|---|
-| App workspace | `state/app/` | "Reset workspace" in the app |
+| App workspace | `state/app/` | Demo controls, then "Start over" in the app |
 | Benchmark case | temporary folder, new for every run | automatic |
 | Story or experiment run | its own folder under `state/` | a new run starts clean |
 | Everything disposable | `state/` | delete the folder |
