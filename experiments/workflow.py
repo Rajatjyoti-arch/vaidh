@@ -50,13 +50,23 @@ def _latest(changes: list[dict]) -> list[dict]:
 
 
 def _assign(proposals: list[dict], labels: list[dict], free: set[str]) -> dict[str, str]:
-    found = {}
-    for label in labels:
-        hit = next((p for p in proposals if p["id"] in free and matches(p, label)), None)
-        if hit:
-            found[label["key"]] = hit["id"]
-            free.discard(hit["id"])
-    return found
+    """The largest one-to-one matching, so one proposal that fits two labels cannot hide another that fits only one."""
+    fits = {x["key"]: [p["id"] for p in proposals if p["id"] in free and matches(p, x)] for x in labels}
+    owner: dict[str, str] = {}
+
+    def place(key: str, tried: set[str]) -> bool:
+        for id in fits[key]:
+            if id not in tried:
+                tried.add(id)
+                if id not in owner or place(owner[id], tried):
+                    owner[id] = key
+                    return True
+        return False
+
+    for key in fits:
+        place(key, set())
+    free -= set(owner)
+    return {key: id for id, key in owner.items()}
 
 
 def score(report: dict, labels: dict) -> tuple[dict, list[dict]]:

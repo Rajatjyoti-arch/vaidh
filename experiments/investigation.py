@@ -4,6 +4,8 @@
     python experiments/investigation.py score --profile main --phase final
 
 Each cell (question, strategy, retrieval profile) can be run alone with --case, --approach and --retrieval.
+D01 to D03 are practice questions on other legal topics (cases/research_dev.json, written by a separate author): changes
+to the research component are tried on them, and R01 and R02 are run afterwards.
 """
 from __future__ import annotations
 
@@ -24,6 +26,7 @@ from vaidh.runtime import Session  # noqa: E402
 from vaidh.store import Store  # noqa: E402
 
 CASES = ("R01", "R02")
+PRACTICE = Path(__file__).with_name("cases") / "research_dev.json"
 MODEL_CALLS, TOOL_CALLS = 12, 80
 BUDGET = f"{MODEL_CALLS} model calls, {TOOL_CALLS} tool calls"
 # All strategies share the plain profile; retrieve_verify is repeated on metadata so only the profile changes.
@@ -32,12 +35,19 @@ MATRIX = [(s, "plain") for s in research.STRATEGIES] + [("retrieve_verify", "met
 
 
 def question(question_id: str) -> dict:
+    if question_id.startswith("D"):
+        return next(q for q in json.loads(PRACTICE.read_text())["questions"] if q["question_id"] == question_id)
     return next(q for q in data.read_jsonl("research/questions.jsonl") if q["question_id"] == question_id)
 
 
 def make_session(item: dict, llm, scope: str) -> Session:
     """The trusted actor of the question, with only its listed client versions loaded."""
     store = Store(":memory:")
+    if "documents" in item:
+        for d in item["documents"]:
+            store.add_document(d["document_id"], d["text"], version=d["version"], org="P", matter="P", kind=d["kind"])
+        return Session(store, Actor(item["actor_id"], "P", ("P",), ("matter_shared", "team_internal")), llm, scope=scope,
+                       max_model_calls=MODEL_CALLS, max_tool_calls=TOOL_CALLS)
     supplied = {f"{d['document_id']}:{d['version']}": d for d in data.read_jsonl("story/documents.jsonl")}
     for key in item["context_versions"]:
         d = supplied[key]
@@ -85,7 +95,7 @@ def run_cell(question_id: str, strategy: str, profile: str, args, llm) -> Path:
     elapsed = time.time() - started
     metrics = operational_metrics(out, session, elapsed)
     raw = {"question_id": question_id, "strategy": strategy, "retrieval_profile": profile,
-           "actor_id": item["actor_id"], "context_versions": item["context_versions"],
+           "actor_id": item["actor_id"], "context_versions": item.get("context_versions", []),
            "encoder": retrieval.encoder_status(), "investigation": out, "usage": session.usage(),
            "trace": session.store.trace()}
     path = save_run("investigation", f"{strategy}-{profile}", question_id, args.trial, raw, metrics, task="task3",
@@ -132,7 +142,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE, choices=sorted(config.PROFILES), help="model")
     parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
     parser.add_argument("--approach", choices=research.STRATEGIES)
-    parser.add_argument("--case", help="R01, R02 (R03 optional)")
+    parser.add_argument("--case", nargs="*", help="R01 R02 (default), R03, or the practice questions D01 D02 D03")
     parser.add_argument("--retrieval", choices=("plain", "metadata"))
     parser.add_argument("--trial", type=int, default=1)
     args = parser.parse_args(argv)
@@ -142,13 +152,15 @@ def main(argv: list[str] | None = None) -> None:
     else:
         pairs = [(s, p) for s, p in MATRIX if args.approach in (None, s) and args.retrieval in (None, p)] \
             or [(s, args.retrieval) for s in research.STRATEGIES if args.approach in (None, s)]
-    cells = [(c, s, p) for c in ([args.case] if args.case else CASES) for s, p in pairs]
+    cells = [(c, s, p) for c in (args.case or CASES) for s, p in pairs]
     if args.command == "score":
         try:
             from vaidh.evaluation import research_score as scorer
         except ImportError as error:
             print(f"Scoring skipped: vaidh.evaluation.research_score is not available ({error}).")
             return
+        if any(c[0].startswith("D") for c in cells):
+            scorer.use_development_set(json.loads(PRACTICE.read_text()))
         for cell in cells:
             try:
                 score_cell(*cell, args, llm, scorer)

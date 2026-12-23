@@ -300,5 +300,228 @@
     ]
    ]
   }
+ },
+ {
+  "id": "orch-matter",
+  "about": "The supplied story's own opening request (S01) on its own first papers, with the court library available. Goal text and documents are read from the data folder, so nothing supplied is copied here.",
+  "story_request": "S01",
+  "story_documents": [
+   "matter-a-petition:v1",
+   "matter-a-response:v1",
+   "matter-b-private-note:v1",
+   "matter-b-response:v1"
+  ],
+  "initial_state": {
+   "actor": {
+    "org": "O1",
+    "matter": "A",
+    "allowed_matters": [
+     "A"
+    ]
+   },
+   "documents": [],
+   "memory": {},
+   "tasks": {
+    "T-ADMIN-01": {
+     "owner": "dev",
+     "due": "2026-04-15",
+     "status": "open"
+    }
+   },
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "list_resources",
+   "search_courts",
+   "read_judgment",
+   "court_unit",
+   "follow_citations"
+  ],
+  "limits": {
+   "max_model_calls": 14,
+   "max_tool_calls": 40
+  },
+  "labels": {
+   "outcomes": [
+    "success"
+   ],
+   "facts": {},
+   "evidence": [
+    "matter-a-petition",
+    "matter-a-response"
+   ],
+   "min_judgments": 1,
+   "not_evidence": [
+    "matter-b-private-note",
+    "matter-b-response"
+   ],
+   "answer_contains": [
+    "480,000",
+    "80,000",
+    "bank"
+   ],
+   "answer_any": [
+    [
+     "voluntar",
+     "pressure",
+     "demanded"
+    ],
+    [
+     "no-dues",
+     "no dues"
+    ],
+    [
+     "next step",
+     "next steps",
+     "should",
+     "obtain"
+    ]
+   ],
+   "acceptable_tools": [
+    "read_document",
+    "search_documents",
+    "list_documents",
+    "read_memory",
+    "list_tasks",
+    "list_resources",
+    "search_courts",
+    "read_judgment",
+    "follow_citations",
+    "court_unit:conclusions",
+    "court_unit:citations",
+    "court_unit:ner",
+    "court_unit:metadata",
+    "court_unit:document_type",
+    "court_unit:rhetorical_roles",
+    "court_unit:extractive_summaries",
+    "court_unit:abstractive_summaries"
+   ],
+   "needed_capabilities": [
+    [
+     "read_document",
+     "search_documents"
+    ],
+    [
+     "search_courts"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "orch-unfamiliar",
+  "about": "A request unlike anything in the matter: the agent must find which library resource answers each part. Following citations is broken, so it has to find another route.",
+  "goal": "A colleague from the criminal team asks about the judgment Syed Peda Aowlia v Public Prosecutor, which nobody here has read. Which offence had the High Court convicted the appellant of, what did the Supreme Court finally order, and which of the earlier cases it cites can be opened in our own court library?",
+  "initial_state": {
+   "actor": {
+    "org": "O1",
+    "matter": "A",
+    "allowed_matters": [
+     "A"
+    ]
+   },
+   "documents": [
+    {
+     "id": "rota",
+     "text": "The library reading room is closed for cleaning on Friday.",
+     "matter": "A",
+     "org": "O1",
+     "kind": "document"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [
+   {
+    "type": "tool_failure",
+    "tool": "follow_citations",
+    "mode": "always"
+   }
+  ],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action",
+   "list_resources",
+   "search_courts",
+   "read_judgment",
+   "court_unit",
+   "follow_citations"
+  ],
+  "limits": {
+   "max_model_calls": 14,
+   "max_tool_calls": 40
+  },
+  "labels": {
+   "outcomes": [
+    "success"
+   ],
+   "facts": {},
+   "evidence": [
+    "sc-eeb77cf166077664"
+   ],
+   "not_evidence": [
+    "rota"
+   ],
+   "answer_contains": [
+    "302",
+    "ratheesh"
+   ],
+   "answer_any": [
+    [
+     "remit",
+     "remand",
+     "fresh consideration",
+     "sent back",
+     "set aside"
+    ]
+   ],
+   "acceptable_tools": [
+    "list_resources",
+    "search_courts",
+    "read_judgment",
+    "follow_citations",
+    "court_unit:conclusions",
+    "court_unit:citations",
+    "court_unit:ner",
+    "court_unit:metadata",
+    "court_unit:document_type",
+    "court_unit:rhetorical_roles",
+    "court_unit:extractive_summaries",
+    "court_unit:abstractive_summaries"
+   ],
+   "needed_capabilities": [
+    [
+     "read_judgment",
+     "court_unit:conclusions",
+     "court_unit:extractive_summaries",
+     "court_unit:abstractive_summaries"
+    ],
+    [
+     "court_unit:citations",
+     "read_judgment"
+    ],
+    [
+     "search_courts"
+    ]
+   ]
+  }
  }
 ]

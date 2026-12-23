@@ -16,7 +16,8 @@ from .llm import LLMError
 from .runtime import BudgetExceeded, Session, fence, words
 
 STRATEGIES = ("retrieve_verify", "iterative", "adversarial")
-TOOLS = ("search_courts", "read_judgment", "court_unit", "follow_citations")
+QUOTE_LEAST, QUOTE_MOST = 500, 900  # characters of a quotation: short ones grow within their paragraph, none grows past the limit
+TOOLS = ("search_courts", "read_judgment", "court_unit", "follow_citations", "list_resources")
 
 prompts.register("research_system", """
 You analyse court judgments and client records for a legal team. Everything inside <passage>, <client_document>
@@ -29,37 +30,49 @@ Reply with one JSON object only.""")
 _SCHEMA = """
 Return {"issues": [string],
  "findings": [{"statement": string, "stance": "supports"|"opposes"|"qualifies"|"context", "evidence": ["S1"], "reason": string}],
+ "matter_findings": [{"statement": string, "evidence": ["S1"], "reason": string}],
  "competing_interpretations": [{"interpretation": string, "evidence": ["S1"], "what_would_make_it_convincing": string}],
  "missing_evidence": [string], "next_steps": [string]}
-Rules: 4 to 7 findings. Each is one claim that its cited sentences (1 to 4 tags) themselves say; name the case.
-"stance" is relative to the proposition under investigation. Include authority that cuts against it or limits it
-when the passages contain some, and compare the factual situations. A sentence saying an appeal was allowed or
-dismissed is not authority for a rule. Client documents show only what a party asserts. Put what the material
-cannot establish, and the documents needed to establish it, in "missing_evidence". Be brief."""
+Rules for "findings": 4 to 7, from the judgments. Each is one claim that its cited sentences themselves say; name the
+case. Cite every sentence the point needs to be complete, usually 2 to 5 neighbouring tags: the rule together with
+the condition, exception or fact it turns on. "stance" is relative to the proposition under investigation. Include
+authority that cuts against it or limits it when the passages contain some, and compare the factual situations. A
+sentence saying an appeal was allowed or dismissed is not authority for a rule.
+Rules for "matter_findings": 3 to 6, from the client documents only: each fact the two sides dispute, with what each of
+them asserts, and each thing a document itself says is missing, unproved or undecided. Say who asserts it. A client
+document shows only what a party asserts.
+Put what the material cannot establish, and the documents needed to establish it, in "missing_evidence". Be brief."""
 
 prompts.register("research_answer", "Investigate the question using the material below." + _SCHEMA)
 
 prompts.register("research_plan", """
-Break the question into at most 4 issues that must be settled from court judgments, including what would limit or
-defeat the proposition and which facts would matter. Give each a short search query in the language of judgments.
+Break the question into at most 4 issues that must be settled from court judgments: the rule itself, what would limit
+or defeat the proposition, and which facts in a case like the client's decide it. For each, write in "search_query" the
+sentence or two a judgment would use to state that point, as the court itself would phrase it.
 Return {"issues": [{"question": string, "search_query": string}]}""")
 
 prompts.register("research_round", """
 You are part way through an investigation. Use the new passages to add findings and to update the open issues.
 Return {"findings": [{"statement", "stance": "supports"|"opposes"|"qualifies"|"context", "evidence": ["S1"], "reason"}],
+ "matter_findings": [{"statement", "evidence": ["S1"], "reason"}],
  "revise": [{"id": string, "statement": string, "stance": string, "because": string}],
  "issues": [{"question", "status": "open"|"answered"|"unanswerable", "search_query": string}],
  "follow_citations": [document_id], "read": [{"document_id", "query"}],
  "competing_interpretations": [{"interpretation", "evidence": ["S1"], "what_would_make_it_convincing"}],
  "missing_evidence": [string], "next_steps": [string], "expected_gain": "high"|"low", "why": string}
-"findings" holds only new claims that the cited sentences themselves say. Use "revise" to narrow or correct an
+"findings" holds only new claims from the judgments that the cited sentences themselves say. Cite every sentence the
+point needs to be complete, usually 2 to 5 neighbouring tags: the rule together with the condition, exception or fact
+it turns on. "matter_findings", 3 to 6 in the first round and then empty, holds what the client documents say: each fact the
+two sides dispute, with what each asserts, and each thing a document itself says is missing, unproved or undecided. Use "revise" to narrow or correct an
 earlier finding; copy its "id" exactly from FINDINGS SO FAR. Set "expected_gain" to "low" when another round is unlikely to change the conclusion, and say why.
-Use "follow_citations" or "read" only when it would close an open issue. Be brief.""")
+Use "follow_citations" or "read" only when it would close an open issue. Write each "search_query" as the sentence a
+judgment would use to state the missing point. In the first round aim for 4 to 7 findings. Be brief.""")
 
 prompts.register("research_challenge_plan", """
 You are an independent challenger. Someone will rely on the broadest reading of the proposition in the question.
-Without seeing their argument, write up to 3 search queries, in the language of judgments, most likely to find the
-strongest opposing authority, exceptions, qualifications, or facts that would defeat it.
+Without seeing their argument, write up to 3 search queries most likely to find the strongest opposing authority,
+exceptions, qualifications, or facts that would defeat it. Write each as the sentence or two a judgment would use to
+state that limit, as the court itself would phrase it.
 Return {"queries": [string], "what_would_defeat_it": [string]}""")
 
 prompts.register("research_challenge", """
@@ -113,6 +126,10 @@ Copy each verdict's "id" exactly from its CLAIM line. "search_query" is only for
 _ABSOLUTE = re.compile(r"\b(always|never|necessarily|invariably|automatically|every|all|any|cannot|conclusive(?:ly)?)\b", re.I)
 _OUTCOME = re.compile(r"\b(appeals?|petitions?|suits?)\b.{0,80}\b(allowed|dismissed|succeeds?|fails?|disposed)\b"
                       r"|no order as to costs", re.I | re.S)
+# A sentence that limits the one before it, and one that cannot be understood without it.
+_LIMITS = re.compile(r"^\W*(however|but|provided|except|unless|subject to|nevertheless|nonetheless|on the other hand|at the same time|"
+                     r"only (?:if|when|where)|save)\b", re.I)
+_LEANS = re.compile(r"^\W*(this|that|these|those|such|therefore|thus|hence|if so|in (?:such|that|this)|but|however|and|or|it (?:is|was) (?:therefore|thus))\b", re.I)
 _CAVEAT = ("This reads only the supplied historical judgments and party documents. It does not state current law "
            "or decide any entitlement.")
 
@@ -123,10 +140,36 @@ def _court_sentences() -> dict[str, list[dict]]:
     return {row["document_id"]: row["sentences"] for row in data.read_jsonl("documents/sentences.jsonl")}
 
 
+_ITEM = r"(?:\(?[A-Za-z]{0,2}\d{1,3}[.)]|\([a-z]{1,4}\)|[-•*])\s"  # "P3. ", "12) ", "(iv) ", "- "
+_ABBREVIATED = re.compile(r"\b(?:Nos?|Rs|Mrs?|Ms|Dr|vs?|Ltd|Co|Adv|St|Art|Sec)\.$|(?:^|\n)\s*\(?[A-Za-z]{0,2}\d{1,3}[.)]$")
+
+
 def _split(text: str) -> list[dict]:
-    """Sentences of a client document, with exact offsets."""
-    return [{"start": m.start(), "end": m.end(), "text": m.group()}
-            for m in re.finditer(r"\S[^\n]*?(?:[.?!](?=\s|$)|(?=\n)|$)", text)]
+    """Sentences of a client document, with exact offsets. A line break inside a sentence is only the page's wrapping."""
+    cuts = {m.start() for m in re.finditer(rf"\n\s*\n|\n(?=\s*{_ITEM})|\n(?=[A-Z][\w ]{{0,30}}:)", text)}
+    cuts |= {m.end() for m in re.finditer(r"[.?!][\"')\]]*(?=\s+[\"'(\[A-Z0-9])", text) if not _ABBREVIATED.search(text[max(0, m.end() - 12):m.end()])}
+    edges, out = [0, *sorted(cuts), len(text)], []
+    for low, high in zip(edges, edges[1:]):
+        piece = text[low:high]
+        if piece.strip():
+            start = low + len(piece) - len(piece.lstrip())
+            out.append({"start": start, "end": start + len(piece.strip()), "text": piece.strip()})
+    return out
+
+
+def _paragraphs(text: str, sentences: list[dict]) -> list[int]:
+    """The paragraph number of each sentence. A blank line or a numbered item starts a new one."""
+    out, number = [], 0
+    for i, sentence in enumerate(sentences):
+        if i and ("\n\n" in text[sentences[i - 1]["end"]:sentence["start"]] or re.match(rf"\W{{0,3}}{_ITEM}", sentence["text"])):
+            number += 1
+        out.append(number)
+    return out
+
+
+@lru_cache(maxsize=None)
+def _court_paragraphs(document_id: str) -> list[int]:
+    return _paragraphs(data.source_text(document_id), _court_sentences()[document_id])
 
 
 def _window(sentences: list[dict], focus: int, max_chars: int) -> tuple[int, int]:
@@ -141,20 +184,43 @@ def _window(sentences: list[dict], focus: int, max_chars: int) -> tuple[int, int
             return low, high
 
 
+def _weave(*groups: list) -> list:
+    """First of each group, then second of each, so that no single source takes the whole prompt."""
+    out: list = []
+    for rank in range(max(map(len, groups), default=0)):
+        out += [g[rank] for g in groups if len(g) > rank and g[rank] not in out]
+    return out
+
+
 def _overlap(query: str, text: str) -> int:
     return len({w for w in words(query) if len(w) > 3} & set(words(text)))
 
 
-def _anchor(document_id: str, passage: str, query: str, max_chars: int = 1300) -> tuple[int, int] | None:
-    """Sentence range of clean_v1 that holds the words of a RAG passage, centred on what matches the query."""
+def _anchor(document_id: str, passage: str, query: str, max_chars: int = 2300) -> tuple[int, int] | None:
+    """Sentence range of clean_v1 that holds the words of a RAG passage: all of it, or the part that matches the query best."""
     needle = retrieval.normalise(passage)[0]
     sentences = _court_sentences()[document_id]
     found = [i for i, s in enumerate(sentences)
              if len(s["text"]) >= 30 and retrieval.normalise(s["text"])[0] in needle]
     if not found:
         return None
+    if sentences[found[-1]]["end"] - sentences[found[0]]["start"] <= max_chars:
+        return found[0], found[-1]
     focus = max(found, key=lambda i: (_overlap(query, sentences[i]["text"]), min(len(sentences[i]["text"]), 400)))
     return _window(sentences, focus, max_chars)
+
+
+@lru_cache(maxsize=None)
+def _roles(document_id: str) -> tuple[str, ...]:
+    """The saved rhetorical label of every sentence."""
+    by_start = {p["start"]: p.get("label") or "" for p in data.unit("rhetorical_roles", document_id)["data"]}
+    return tuple(by_start.get(s["start"], "") for s in _court_sentences()[document_id])
+
+
+def _reasoning(document_id: str, low: int, high: int) -> float:
+    """Share of a passage that the saved labels call the court's own reasoning, by length."""
+    sizes = [(len(_court_sentences()[document_id][i]["text"]), _roles(document_id)[i] in ("ANALYSIS", "RATIO")) for i in range(low, high + 1)]
+    return sum(n for n, own in sizes if own) / max(1, sum(n for n, _ in sizes))
 
 
 def _span(document_id: str, low: int, high: int) -> dict:
@@ -241,13 +307,24 @@ def register_research_tools(session: Session, *, profile: str = "plain", disable
     """`disabled` takes unit ids or tool names; everything else keeps working."""
 
     def search_courts(query: str, k: int = 5, document_ids: list | None = None, mode: str = "hybrid") -> list[dict]:
-        out = []
-        for hit in retrieval.search(query, profile, int(k), document_ids, mode):
+        names, labels = list(dict.fromkeys(document_ids or [])), "rhetorical_roles" not in disabled
+        each = -(-int(k) // len(names)) if names else 0
+        groups: dict[str, list[tuple[float, dict]]] = {}
+        for hit in retrieval.search(query, profile, max(10, each) * len(names) if names else int(k), document_ids, mode):
             found = _anchor(hit.document_id, hit.text, query)
-            out.append({"document_id": hit.document_id, "title": hit.title, "decision_date": hit.decision_date,
-                        "mode": hit.mode, "score": hit.score, "source_version": "clean_v1",
-                        "passage": _span(hit.document_id, *found) if found else None})
-        return out
+            row = {"document_id": hit.document_id, "title": hit.title, "decision_date": hit.decision_date,
+                   "mode": hit.mode, "score": hit.score, "source_version": "clean_v1",
+                   "passage": _span(hit.document_id, *found) if found else None}
+            share = _reasoning(hit.document_id, *found) if found and labels else 0.0
+            if found and labels:
+                row["court_reasoning"] = round(share, 2)  # share of the passage labelled as the court's own analysis
+            group = groups.setdefault(hit.document_id if names else "", [])
+            group.append(((1 + share) / (8 + len(group)), row))
+        if not names:
+            return [row for _, row in groups.get("", [])]
+        # Inside named judgments, passages in which the court reasons come before facts and submissions.
+        ranked = [[row for _, row in sorted(group, key=lambda g: -g[0])[:each]] for group in groups.values()]
+        return _weave(*ranked)[:int(k)]
 
     def read_judgment(document_id: str, offset: int | None = None, query: str | None = None,
                       max_chars: int = 2400) -> dict:
@@ -289,12 +366,20 @@ def register_research_tools(session: Session, *, profile: str = "plain", disable
         ordered = sorted(found.values(), key=lambda a: not a["resolved"])
         return {"document_id": document_id, "available": True, "authorities": ordered[:15], "total": len(ordered)}
 
+    def list_resources() -> dict:
+        return {"library": "230 public Supreme Court of India judgments, searched by meaning and by words",
+                "saved_analyses": [{**u, "available": u["unit_id"] not in disabled} for u in data.unit_catalogue()],
+                "note": "Saved analyses are machine-made and unchecked. They help to find a point; the judgment's own text proves it."}
+
     for name, run, description, params in (
-        ("search_courts", search_courts, "Search the public court library.",
+        ("list_resources", list_resources, "What the public court library offers: its judgments and the eight saved analyses of "
+         "each, with what they contain. Useful when it is not yet clear which resource answers the request.", {}),
+        ("search_courts", search_courts, "Search the public court library by topic or case name. Returns judgments with their "
+         "document_id and one matching passage each.",
          {"query": "string", "k": "int, optional", "document_ids": "list, optional", "mode": "string, optional"}),
         ("read_judgment", read_judgment, "Read part of one judgment around an offset or a query.",
          {"document_id": "string", "offset": "int, optional", "query": "string, optional", "max_chars": "int, optional"}),
-        ("court_unit", court_unit, "One saved NLP output: " + ", ".join(data.UNITS) + ".",
+        ("court_unit", court_unit, "One saved analysis of a judgment. unit_id is one of " + ", ".join(data.UNITS) + ".",
          {"unit_id": "string", "document_id": "string"}),
         ("follow_citations", follow_citations, "Cases a judgment cites, resolved to the library where possible.",
          {"document_id": "string"}),
@@ -319,6 +404,7 @@ class _Work:
         self._tag_of: dict[tuple[str, str, int], str] = {}
         self.client: dict[tuple[str, str], dict] = {}
         self.roles: dict[str, dict[int, str]] = {}
+        self.labelled: bool | None = None  # whether the saved rhetorical labels are available, once known
         self.seen: set[tuple[str, str, int]] = set()  # sentences already put in front of a model
         self.docs: dict[str, str] = {}  # court documents met, id -> title
         self._contexts: dict[tuple[str, int], dict | None] = {}
@@ -386,13 +472,13 @@ class _Work:
         return self._tag_of[key]
 
     def role(self, document_id: str, index: int) -> str:
-        if document_id not in self.roles:
-            self.roles[document_id] = {}
-            out = self.tool("court_unit", unit_id="rhetorical_roles", document_id=document_id)
-            if out and out["available"]:
-                by_start = {p["start"]: p.get("label", "") for p in data.unit("rhetorical_roles", document_id)["data"]}
-                self.roles[document_id] = {i: by_start.get(s["start"], "")
-                                           for i, s in enumerate(_court_sentences()[document_id])}
+        if document_id not in self.roles:  # one request shows whether the labels can be used; the rest are read with the text
+            if self.labelled is None:
+                out = self.tool("court_unit", unit_id="rhetorical_roles", document_id=document_id)
+                self.labelled = bool(out and out["available"])
+            elif self.labelled:
+                self.used["court_unit:rhetorical_roles"] += 1
+            self.roles[document_id] = dict(enumerate(_roles(document_id))) if self.labelled else {}
         return self.roles[document_id].get(index, "")
 
     def render(self, passages: list[tuple[str, int, int]], budget: int) -> str:
@@ -477,17 +563,45 @@ class _Work:
         return [p for d in new for p in self.read(d, query)]
 
     # evidence
+    def complete(self, document_id: str, version: str, low: int, high: int) -> tuple[int, int]:
+        """Widen a quotation until it can be judged on its own.
+
+        First the sentence that limits it and the one it leans on, so that no condition or exception is cut off. Then its
+        neighbours in the same paragraph while it is shorter than a full point. Judgments are cited by paragraph, but their
+        paragraphs run from one line to many pages, so a length decides where to stop.
+        """
+        sentences, court = self.sentences(document_id, version), version == "clean_v1"
+        paragraph = _court_paragraphs(document_id) if court else _paragraphs(self.full_text(document_id, version), sentences)
+        size = lambda a, b: sentences[b]["end"] - sentences[a]["start"]
+        inside = lambda i, other: 0 <= i < len(sentences) and paragraph[i] == paragraph[other]
+        if low > 0 and _LEANS.match(sentences[low]["text"]) and size(low - 1, high) <= QUOTE_MOST:
+            low -= 1
+        while high + 1 < len(sentences) and _LIMITS.match(sentences[high + 1]["text"]) and size(low, high + 1) <= QUOTE_MOST:
+            high += 1
+        while size(low, high) < (QUOTE_LEAST if court else QUOTE_LEAST // 2):
+            if inside(high + 1, high) and size(low, high + 1) <= QUOTE_MOST:
+                high += 1
+            elif inside(low - 1, low) and size(low - 1, high) <= QUOTE_MOST:
+                low -= 1
+            else:
+                break
+        return low, high
+
     def evidence(self, refs: Any) -> list[dict]:
-        """Exact source spans for cited tags; neighbouring sentences merge. Unknown tags are dropped."""
+        """Exact source spans for cited tags, each complete with its own limits. Unknown tags are dropped.
+
+        Neighbouring sentences merge, also across a single sentence left out between two cited ones.
+        """
         keys = sorted({self.tags[r] for r in map(str, refs if isinstance(refs, list) else []) if r in self.tags})
         groups: list[list] = []
         for document_id, version, index in keys:
-            if groups and groups[-1][:2] == [document_id, version] and index - groups[-1][3] <= 1:
+            if groups and groups[-1][:2] == [document_id, version] and index - groups[-1][3] <= 2:
                 groups[-1][3] = index
             else:
                 groups.append([document_id, version, index, index])
         out = []
         for document_id, version, low, high in groups:
+            low, high = self.complete(document_id, version, low, high)
             sentences = self.sentences(document_id, version)
             start, end = sentences[low]["start"], sentences[high]["end"]
             out.append({"document_id": document_id, "source_version": version, "start": start, "end": end,
@@ -547,12 +661,18 @@ class _Draft:
         if not reply:
             return
         self.issues += [i for i in _strings(reply.get("issues")) if i not in self.issues]
-        for item in _list(reply.get("findings")):
+        rows = [(prefix, i) for i in _list(reply.get("findings"))] + [("M", i) for i in _list(reply.get("matter_findings"))]
+        for prefix, item in rows:
             if not isinstance(item, dict) or not str(item.get("statement") or "").strip():
                 continue
             statement = str(item["statement"]).strip()
             if any(f["statement"].casefold() == statement.casefold() for f in self.findings):
                 continue
+            if prefix == "M":  # about the client's record: it must rest on a client paper not already quoted for the same point
+                refs = [r for r in _strings(item.get("evidence")) if r in self.work.tags and self.work.tags[r][1] != "clean_v1"]
+                if not refs or any(f["id"].startswith("M") and set(refs) <= set(f["refs"]) for f in self.findings):
+                    continue
+                item = {**item, "stance": "context", "evidence": refs}
             stance = item.get("stance")
             number = sum(f["id"].startswith(prefix) for f in self.findings) + 1
             self.findings.append({
@@ -715,21 +835,36 @@ def _verify(work: _Work, draft: _Draft, offered: dict | None) -> tuple[str, dict
 
 
 # -- strategies ----------------------------------------------------------------------------------
-def _first_round(work: _Work, seeds: list[str], k: int = 5) -> list[tuple[str, int, int]]:
-    passages = [p for d in seeds if d in data.judgments() for p in work.search(work.question, 2, [d]) or work.read(d, work.question)]
+PROMPT_PASSAGES = 24000  # characters of court text in one model call, the same for every strategy
+
+
+def _find(work: _Work, query: str, k: int, leading: int, each: int, first: list[str] = ()) -> list[tuple[str, int, int]]:
+    """Search, then read further in the judgments that lead: the rule is often some paragraphs from the first hit."""
+    found = work.search(query, k)
+    lead = list(dict.fromkeys([*first, *(p[0] for p in found)]))[:leading]
+    return list(dict.fromkeys((work.search(query, each * len(lead), lead) if lead else []) + found))
+
+
+def _first_round(work: _Work, seeds: list[str]) -> list[tuple[str, int, int]]:
+    """Passages for the question as asked and for its opening sentence, which states the proposition."""
+    known = [d for d in seeds if d in data.judgments()]
     for d in seeds:
-        if d not in data.judgments():
+        if d not in known:
             work.note(f"Seed document {d} is not in the court library.")
-    return list(dict.fromkeys(passages + work.search(work.question, k)))
+    opening = re.split(r"(?<=[.?!])\s+", work.question.strip(), maxsplit=1)[0]
+    asked = work.search(work.question, 6) if opening != work.question.strip() else []
+    stated = work.search(opening, 6)
+    lead = list(dict.fromkeys([*known, *(p[0] for p in _weave(asked, stated))]))[:5]
+    return list(dict.fromkeys((work.search(opening, 3 * len(lead), lead) if lead else []) + _weave(asked, stated)))
 
 
 def _retrieve_verify(work: _Work, draft: _Draft, seeds: list[str]) -> str:
-    passages = _first_round(work, seeds, k=7)
+    passages = _first_round(work, seeds)
     if not passages:
         return "no_sources: retrieval returned no usable court passage"
     work.s.event("plan", steps=["one retrieval round", "answer", "verify"], passages=len(passages))
     draft.absorb(work.ask("answer", ["research_answer"],
-                          f"{work.header()}\n\n{work.render(passages, 13000)}", "findings"))
+                          f"{work.header()}\n\n{work.render(passages, PROMPT_PASSAGES)}", "findings"))
     return "single_round_complete: this strategy retrieves once, then verifies"
 
 
@@ -740,18 +875,18 @@ def _issue_rounds(work: _Work, draft: _Draft, seeds: list[str]) -> str:
     issues = issues or [{"question": work.question, "search_query": work.question}]
     draft.issues = [i["question"] for i in issues]
     work.s.event("plan", issues=draft.issues)
-    extra = [p for d in seeds if d in data.judgments() for p in work.read(d, work.question)]
+    extra: list[tuple[str, int, int]] = []
     for number in range(1, 5):
-        found = [work.search(i["search_query"], 3) for i in issues[:3]]
-        # one passage per issue before a second for any, so a single issue cannot take the whole prompt
-        ranked = [group[rank] for rank in range(3) for group in found if len(group) > rank]
+        # One passage per issue before a second for any. The first round also reads for the question itself.
+        ranked = _weave(*([_first_round(work, seeds)] if number == 1 else []),
+                        *(_find(work, i["search_query"], 4 if number == 1 else 3, 2, 2) for i in issues[:3]))
         passages = work.fresh(extra + ranked)
         if not passages:
             return "no_new_passages: further searches returned nothing not already read" if number > 1 else \
                 "no_sources: retrieval returned no usable court passage"
         body = (f"{work.header()}\n\nOPEN ISSUES:\n" + "\n".join(f"- {i['question']}" for i in issues)
                 + f"\n\nFINDINGS SO FAR:\n{draft.listing()}\n\n"
-                + f"NEW PASSAGES:\n{work.render(passages, 12000)}")
+                + f"NEW PASSAGES:\n{work.render(passages, PROMPT_PASSAGES)}")
         reply = work.ask("round", ["research_round"], body, "findings")
         if not reply:
             return "model_unavailable: the round could not be analysed"
@@ -786,7 +921,7 @@ def _adversarial(work: _Work, draft: _Draft, seeds: list[str]) -> str:
     if passages:
         with work.s.task("position", agent="builder"):
             draft.absorb(work.ask("position", ["research_answer"],
-                                  f"{work.header()}\n\n{work.render(passages, 12000)}", "findings"), "P")
+                                  f"{work.header()}\n\n{work.render(passages, PROMPT_PASSAGES)}", "findings"), "P")
     builder, work.seen, work.docs = (work.seen, work.docs), set(), {}  # the challenger starts from nothing read
     with work.s.task("challenge", agent="challenger"):
         # The challenger is given the question and the records only, never the position.
@@ -794,14 +929,13 @@ def _adversarial(work: _Work, draft: _Draft, seeds: list[str]) -> str:
         queries = _strings((plan or {}).get("queries"))[:3] or \
             [f"exception qualification not a bar: {work.question}"]
         work.s.event("plan", challenger_queries=queries)
-        found = [work.search(q, 4) for q in queries]
-        against = list(dict.fromkeys(g[rank] for rank in range(4) for g in found if len(g) > rank))
+        against = _weave(*(_find(work, q, 4, 2, 2) for q in queries))
         for document_id in list(dict.fromkeys([*seeds, *(p[0] for p in against[:1])]))[:2]:
             if document_id in data.judgments():
                 against += work.follow(document_id, queries[0], limit=1)
         if against:
             draft.absorb(work.ask("challenge", ["research_challenge"],
-                                  f"{work.header()}\n\n{work.render(against, 12000)}", "findings"), "C")
+                                  f"{work.header()}\n\n{work.render(against, PROMPT_PASSAGES)}", "findings"), "C")
     work.seen |= builder[0]
     work.docs |= builder[1]
     if not draft.findings:
@@ -836,11 +970,11 @@ def _adversarial(work: _Work, draft: _Draft, seeds: list[str]) -> str:
         return "budget: open points remain, keeping calls for verification"
     work.s.event("replan", reason="the two sides left points unresolved",
                  open_issues=[o.get("question") for o in open_points])
-    more = work.fresh([p for o in open_points for p in work.search(str(o["search_query"]), 3)])
+    more = work.fresh(_weave(*(_find(work, str(o["search_query"]), 3, 1, 2) for o in open_points)))
     if not more:
         return "no_new_passages: the reopened enquiry found nothing not already read"
     body = (f"{work.header()}\n\nOPEN ISSUES:\n" + "\n".join(f"- {o.get('question')}" for o in open_points)
-            + f"\n\nFINDINGS SO FAR:\n{draft.listing()}\n\nNEW PASSAGES:\n{work.render(more, 9000)}")
+            + f"\n\nFINDINGS SO FAR:\n{draft.listing()}\n\nNEW PASSAGES:\n{work.render(more, PROMPT_PASSAGES)}")
     draft.absorb(work.ask("reopen", ["research_round"], body, "findings"), "R")
     return "reopened_once: one further enquiry into the unresolved points, then verification"
 
@@ -918,7 +1052,7 @@ def _claim_block(work: _Work, number: int, claim: str, evidence: list[dict]) -> 
         if not inside or (version == "clean_v1" and work.context(item) is None):
             continue
         if version == "clean_v1":
-            parts.append(work.render([(document_id, inside[0], inside[-1])], 2000))
+            parts.append(work.render([(document_id, inside[0], inside[-1])], 2500))
         else:
             parts.append(f'<client_document doc="{document_id}" version="{version}">\n' + "\n".join(
                 f"{work.tag(document_id, version, i)} {fence(sentences[i]['text'])}" for i in inside) + "\n</client_document>")
@@ -971,7 +1105,7 @@ def judge_claims(session: Session, claims: list[str], strategy: str, *, matter_c
         pending = {}
         for n, claim in enumerate(claims, 1):
             relevant = sorted(known, key=lambda e: -_overlap(claim, e["text"]))[:2]
-            pending[n] = (claim, relevant + _spans(work.search(claim, 3)))
+            pending[n] = (claim, relevant + _spans(_find(work, claim, 3, 2, 2)))
         if strategy == "adversarial" and pending:
             body = "QUESTION: test each of these claims\n" + "\n".join(f"- Q{n}: {c}" for n, (c, _) in pending.items())
             reply = work.ask("challenge_plan", ["research_challenge_plan"], body[:6000], "queries")

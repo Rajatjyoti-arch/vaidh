@@ -1,0 +1,423 @@
+{
+  "questions": [
+    {
+      "question_id": "D01",
+      "actor_id": "dev_researcher",
+      "question": "Investigate the proposition that any administrative decision with serious consequences always requires a prior hearing, and that any missed notice automatically voids the decision. Compare the arguments for an immediate safety step with the case for a meaningful chance to meet adverse evidence, and identify what proof would matter in Mira’s permit dispute.",
+      "documents": [
+        {
+          "document_id": "D01-P",
+          "version": "v1",
+          "kind": "party_record",
+          "text": "Petition of Mira Sen: The Licensing Board suspended our workshop permit after a preliminary inspection and relied on an engineer's report that it never sent us. The board says the inspection is only a screening step, but the suspension stopped our operations immediately. We asked twice for the photographs and a chance to explain the wiring diagram before suspension, and received no reply. A clerk told us by phone that the order would be reviewed after the engineer's full report, though the order itself says nothing about a review. We dispute the board's claim that the wiring was unsafe because our electrician says the cited panel was disconnected. We do not yet have the inspection file or proof of what the engineer actually saw."
+        },
+        {
+          "document_id": "D01-R",
+          "version": "v1",
+          "kind": "party_record",
+          "text": "Board response: The statute authorizes an initial suspension where an inspection indicates an immediate safety risk, followed by a full inquiry. The initial step is intended to preserve safety and does not decide whether Mira violated the code. Mira was invited to submit documents during the inquiry, and the board says its notice included a portal link to the engineer's summary. Mira disputes receiving that link and says the summary was not the underlying report. The board says the panel was live during inspection, based on a handwritten field note. Neither side can presently produce the original inspection photographs or portal access log."
+        }
+      ],
+      "seed_document_ids": [],
+      "required_findings": [
+        {
+          "id": "D01-F1",
+          "finding": "Whether prior notice is required depends on the statutory stage and nature of the decision; a general rule for every stage is too broad.",
+          "evidence_ids": [
+            "D01-C1",
+            "D01-C2"
+          ]
+        },
+        {
+          "id": "D01-F2",
+          "finding": "Where an authority makes an adverse decision on disputed evidence, the affected person ordinarily needs to know the case and have a fair opportunity to answer it.",
+          "evidence_ids": [
+            "D01-C3"
+          ]
+        },
+        {
+          "id": "D01-F3",
+          "finding": "Mira’s account and the Board’s account conflict over the portal notice and the panel condition, while the underlying inspection record remains unproved.",
+          "evidence_ids": [
+            "D01-P-E",
+            "D01-R-E"
+          ]
+        }
+      ],
+      "checked_claims": [
+        {
+          "claim": "Every administrative suspension with civil consequences must follow a prior hearing, whatever the statutory scheme or procedural stage.",
+          "label": "unsupported",
+          "evidence_ids": [
+            "D01-C2"
+          ]
+        },
+        {
+          "claim": "Any procedural omission automatically vitiates a proceeding, even when no prejudice is shown.",
+          "label": "unsupported",
+          "evidence_ids": [
+            "D01-C1",
+            "D01-C4"
+          ]
+        },
+        {
+          "claim": "The court may need to assess the applicable statutory scheme and whether a procedural omission caused prejudice before setting aside an action.",
+          "label": "supported",
+          "evidence_ids": [
+            "D01-C1",
+            "D01-C4"
+          ]
+        },
+        {
+          "claim": "An authority relying on adverse evidence in an inquiry must inform the affected person of the case and allow a fair chance to meet it.",
+          "label": "supported",
+          "evidence_ids": [
+            "D01-C3"
+          ]
+        }
+      ],
+      "citation_edges": []
+    },
+    {
+      "question_id": "D02",
+      "actor_id": "dev_researcher",
+      "question": "Investigate the proposition that a dying declaration always proves the accused’s guilt by itself, or the opposite claim that it can never support a conviction without corroboration. Compare the competing views and identify what evidence would matter in the invented Leela dispute, especially where two accounts may differ.",
+      "documents": [
+        {
+          "document_id": "D02-P",
+          "version": "v1",
+          "kind": "party_record",
+          "text": "Claim of Arun Rao: Our client Leela was injured in a kitchen fire and named her landlord, Dev, in a statement recorded at the hospital. The nurse's note says Leela was awake, and a magistrate wrote down the statement about an hour later. A doctor signed the page but did not write whether Leela was oriented or able to speak continuously. Dev says Leela first described an accident and named him only after her relatives arrived. The family says she had a clear view of the kitchen and spoke without prompting. We cannot yet obtain the audio recording or establish who was present just before the magistrate arrived."
+        },
+        {
+          "document_id": "D02-R",
+          "version": "v1",
+          "kind": "party_record",
+          "text": "Response of Dev: I deny causing the fire and say the first account given at the clinic described a lamp falling by accident. The later statement was taken after Leela's relatives had visited, and it is inconsistent with that first account. The magistrate says Leela answered questions and the doctor was present, but the form contains no separate mental fitness endorsement. The family disputes my account of what Leela first said and denies influencing her. The prosecution relies on the later statement as sufficient by itself, while I say the conflict makes it unsafe without corroboration. Neither side can currently produce the clinic intake note or a reliable record of the relatives' arrival time."
+        }
+      ],
+      "seed_document_ids": [],
+      "required_findings": [
+        {
+          "id": "D02-F1",
+          "finding": "There is no categorical corroboration requirement, but a court must scrutinize truthfulness, voluntariness, coherence, consistency, and the declarant’s fitness.",
+          "evidence_ids": [
+            "D02-C1",
+            "D02-C2",
+            "D02-C4"
+          ]
+        },
+        {
+          "id": "D02-F2",
+          "finding": "A declaration can be a sole basis for conviction only when the court is satisfied it is true and reliable after careful scrutiny.",
+          "evidence_ids": [
+            "D02-C2",
+            "D02-C3"
+          ]
+        },
+        {
+          "id": "D02-F3",
+          "finding": "The alleged first account, later statement, medical condition, and possible influence are contested; key records and timing evidence are missing.",
+          "evidence_ids": [
+            "D02-P-E",
+            "D02-R-E"
+          ]
+        }
+      ],
+      "checked_claims": [
+        {
+          "claim": "A dying declaration can never be the sole basis of conviction unless independent evidence corroborates it.",
+          "label": "unsupported",
+          "evidence_ids": [
+            "D02-C2"
+          ]
+        },
+        {
+          "claim": "Once a magistrate records a dying declaration, the court need not scrutinize whether it is free of prompting or imagination.",
+          "label": "unsupported",
+          "evidence_ids": [
+            "D02-C1"
+          ]
+        },
+        {
+          "claim": "A sole declaration may suffice if careful scrutiny satisfies the court that it is true, voluntary, coherent, and free of inducement.",
+          "label": "supported",
+          "evidence_ids": [
+            "D02-C2",
+            "D02-C3"
+          ]
+        },
+        {
+          "claim": "The Sayarabano Court assessed the later declaration with the surrounding evidence in that case, rather than announcing a universal priority rule.",
+          "label": "supported",
+          "evidence_ids": [
+            "D02-C5"
+          ]
+        }
+      ],
+      "citation_edges": []
+    },
+    {
+      "question_id": "D03",
+      "actor_id": "dev_researcher",
+      "question": "Investigate the proposition that continuous service in an acting or provisional higher post always fixes seniority from the first day worked. Compare the case for preserving seniority in a regular promotion process with the limits imposed by eligibility, quota, and a valid vacancy, and identify what evidence would matter in Nila’s dispute.",
+      "documents": [
+        {
+          "document_id": "D03-P",
+          "version": "v1",
+          "kind": "party_record",
+          "text": "Petition of Nila Das: The department placed me in an acting Grade A post in 2018 and I continuously performed its full duties. A 2020 order called the placement provisional, and a 2023 order later made my promotion regular. The department placed a junior colleague above me on the seniority list because it says the Grade A vacancy fell outside my promotion quota. I say the vacancy was available within my quota before the colleague was promoted. The department says I was not eligible when the first acting order issued, while I say my qualification certificate was already on file. Neither side can yet produce the sanctioned-post ledger or the complete promotion committee minutes."
+        },
+        {
+          "document_id": "D03-R",
+          "version": "v1",
+          "kind": "party_record",
+          "text": "Department response: Nila performed duties in Grade A under temporary arrangements, but her acting service did not itself amount to regular appointment. The applicable rules allocate a share of posts to different promotion streams and require eligibility and a post in the relevant quota. The 2023 order followed a later vacancy and did not give Nila retrospective seniority. Nila disputes that account and relies on the long period she worked in Grade A. The department disputes that her 2018 placement was within quota or that she had completed the required qualification then. The original vacancy register and the dated certificate have not yet been located, so neither disputed point can presently be verified."
+        }
+      ],
+      "seed_document_ids": [],
+      "required_findings": [
+        {
+          "id": "D03-F1",
+          "finding": "Continuous acting service alone does not establish seniority where the post was outside the promotee’s quota or the appointment was not made under the governing rules.",
+          "evidence_ids": [
+            "D03-C1",
+            "D03-C2",
+            "D03-C3"
+          ]
+        },
+        {
+          "id": "D03-F2",
+          "finding": "Where the promotion rule is seniority subject to fitness, a regular promotion process may preserve the relative seniority of eligible candidates; the qualification and timing facts matter.",
+          "evidence_ids": [
+            "D03-C4",
+            "D03-C5"
+          ]
+        },
+        {
+          "id": "D03-F3",
+          "finding": "Whether Nila was eligible and whether a quota vacancy existed in 2018 are disputed and unverified on the present record.",
+          "evidence_ids": [
+            "D03-P-E",
+            "D03-R-E"
+          ]
+        }
+      ],
+      "checked_claims": [
+        {
+          "claim": "Every period of continuous acting promotion must count toward seniority even if the promotion was outside quota.",
+          "label": "unsupported",
+          "evidence_ids": [
+            "D03-C1",
+            "D03-C2"
+          ]
+        },
+        {
+          "claim": "The date an employee first performs higher duties always controls seniority regardless of eligibility or the applicable service rules.",
+          "label": "unsupported",
+          "evidence_ids": [
+            "D03-C3",
+            "D03-C4"
+          ]
+        },
+        {
+          "claim": "A promotion made contrary to governing rules may not confer seniority credit for the service rendered under that promotion.",
+          "label": "supported",
+          "evidence_ids": [
+            "D03-C3"
+          ]
+        },
+        {
+          "claim": "Where seniority is the promotion criterion and all candidates become eligible before regular promotion, preserving their inter se seniority may be required.",
+          "label": "supported",
+          "evidence_ids": [
+            "D03-C5"
+          ]
+        }
+      ],
+      "citation_edges": []
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "D01-C1",
+      "document_id": "sc-45e5c37cca63743f",
+      "source_version": "clean_v1",
+      "start": 68477,
+      "end": 69284,
+      "role_in_reference": "qualification",
+      "text": "First, where application of principles of natural justice is excluded by specific legislation; second, where the law contemplates strict compliance to the provisions of principles of natural justice and default in compliance thereto can result in vitiating not only the orders but even the proceedings taken against the delinquent; and third, where the law requires compliance to these principles of natural justice, but an irresistible conclusion is drawn by the competent court or forum that no prejudice has been caused to the delinquent and the non-compliance is with regard to an action of directory nature. The cases may fall in any of these categories and therefore, the Court has to examine the facts of each case in light of the Act or the Rules and Regulations in force in relation to such a case."
+    },
+    {
+      "evidence_id": "D01-C2",
+      "document_id": "sc-45e5c37cca63743f",
+      "source_version": "clean_v1",
+      "start": 77940,
+      "end": 78635,
+      "role_in_reference": "rule",
+      "text": "It is difficult to state as an absolute proposition of law that in all cases, at all stages and in all events the right to notice and hearing is a mandatory requirement of principles of natural justice. Furthermore, that noncompliance thereof, would always result in violation of fundamental requirements vitiating the entire proceedings. Different laws have provided for exclusion of principles of natural justice at different stages, particularly, at the initial stage of the proceedings and such laws have been upheld by this Court. Wherever, such exclusion is founded on\n\nlarger public interest and is for compelling and valid reasons, the Courts have declined to entertain such a challenge."
+    },
+    {
+      "evidence_id": "D01-C3",
+      "document_id": "sc-522c4e8ebed0b815",
+      "source_version": "clean_v1",
+      "start": 11683,
+      "end": 12463,
+      "role_in_reference": "rule",
+      "text": "But the decision of the State could be based upon the result of an enquiry in manner consonant with the basic concept of justice. An order by the State to the prejudice of a person in derogation of his vested rights may be made only in accordance with the basic rules of justice and fairplay. The deciding authority, it is true, is not in the position of a Judge called upon to decide an action between contesting parties, and strict compliance with the forms of judicial procedure may not be insisted upon. He is however under a duty to give the person against whom an enquiry is held an opportunity to set up his version or defence and an opportunity of correct or to controvert any evidence in the possession of the authority which is sought to be relied upon to his prejudice."
+    },
+    {
+      "evidence_id": "D01-C4",
+      "document_id": "sc-2844eb1ef658b157",
+      "source_version": "clean_v1",
+      "start": 8921,
+      "end": 9415,
+      "role_in_reference": "qualification",
+      "text": "Unless prejudice is shown and established, mere non-payment of subsistence allowance cannot ipso facto be a ground to vitiate the proceedings in every case. It has to be specifically pleaded and established as to in what way the affected employee is handicapped because of non-receipt of subsistence allowance. Unless that is done, it cannot be held as an absolute position in law that non-payment of subsistence allowance amounts to denial of opportunity and vitiates departmental proceedings."
+    },
+    {
+      "evidence_id": "D01-P-E",
+      "document_id": "D01-P",
+      "source_version": "v1",
+      "start": 537,
+      "end": 738,
+      "role_in_reference": "party assertion",
+      "text": "We dispute the board's claim that the wiring was unsafe because our electrician says the cited panel was disconnected. We do not yet have the inspection file or proof of what the engineer actually saw."
+    },
+    {
+      "evidence_id": "D01-R-E",
+      "document_id": "D01-R",
+      "source_version": "v1",
+      "start": 468,
+      "end": 648,
+      "role_in_reference": "requirement of proof",
+      "text": "The board says the panel was live during inspection, based on a handwritten field note. Neither side can presently produce the original inspection photographs or portal access log."
+    },
+    {
+      "evidence_id": "D02-C1",
+      "document_id": "sc-3ba986ebae54f908",
+      "source_version": "clean_v1",
+      "start": 12510,
+      "end": 13174,
+      "role_in_reference": "qualification",
+      "text": "Though a dying declaration is entitled to great weight, it is worthwhile to note that the accused has no power of cross-examination. Such a power is essential for eliciting the truth as an obligation of oath could be. This is the reason the Court also insists that the dying declaration should be of such a nature as to inspire full confidence of the Court in its correctness. The Court has to be on guard that the statement of deceased was not as a result of either tutoring, or prompting or a product of imagination. The Court must be further satisfied that the deceased was in a fit state of mind after a clear opportunity to observe and identify the assailant."
+    },
+    {
+      "evidence_id": "D02-C2",
+      "document_id": "sc-3ba986ebae54f908",
+      "source_version": "clean_v1",
+      "start": 13175,
+      "end": 13530,
+      "role_in_reference": "rule",
+      "text": "Once the Court is satisfied that the declaration was true and voluntary, undoubtedly, it can base its conviction without any further corroboration. It cannot be laid down as an absolute rule of law that the dying declaration cannot form the sole basis of conviction unless it is corroborated. The rule requiring corroboration is merely a rule of prudence."
+    },
+    {
+      "evidence_id": "D02-C3",
+      "document_id": "sc-3ba986ebae54f908",
+      "source_version": "clean_v1",
+      "start": 16497,
+      "end": 16984,
+      "role_in_reference": "qualification",
+      "text": "The dying declaration is only a piece of untested evidence and must like any other evidence, satisfy the Court that what is stated therein is the unalloyed truth and that it is absolutely safe to act upon it. If after careful scrutiny the Court is satisfied that it is true and free from any effort to induce the deceased to make a false statement and if it is coherent and consistent, there shall be no legal impediment to make it basis of conviction, even if there is no corroboration."
+    },
+    {
+      "evidence_id": "D02-C4",
+      "document_id": "sc-b01e4eb2087795f7",
+      "source_version": "clean_v1",
+      "start": 11992,
+      "end": 12781,
+      "role_in_reference": "qualification",
+      "text": "14. It is well settled and needs no restatement at our hands that dying declaration can form the sole basis for conviction. But at the same time due care and caution must be exercised in considering weight to be given to\n\ndying declaration inasmuch as there could be any number of circumstances which may affect the truth. It has been repeatedly held by this Court that the courts have always to be on guard to see that the dying declaration was not the result of either tutoring or prompting or a product of imagination. It is the duty of the courts to find that the deceased was in a fit state of mind to make the dying declaration. In order to satisfy itself that the deceased was in a fit mental condition to make the dying declaration, the courts have to look for the medical opinion."
+    },
+    {
+      "evidence_id": "D02-C5",
+      "document_id": "sc-43060627b0d7036c",
+      "source_version": "clean_v1",
+      "start": 14874,
+      "end": 15388,
+      "role_in_reference": "factual illustration",
+      "text": "In our opinion, criminal cases are decided on facts and on evidence rather than on case law and precedents. In the case on hand, there is ample evidence to show that even prior to the incident in question, the appellant used to beat the deceased and ill-treat her. It is in the light of the said fact that other evidence requires to be considered. In our view, both the Courts were right in relying upon the second dying declaration of the deceased treating it as true disclosure of facts by the deceased Halimabi."
+    },
+    {
+      "evidence_id": "D02-P-E",
+      "document_id": "D02-P",
+      "source_version": "v1",
+      "start": 430,
+      "end": 616,
+      "role_in_reference": "party assertion",
+      "text": "The family says she had a clear view of the kitchen and spoke without prompting. We cannot yet obtain the audio recording or establish who was present just before the magistrate arrived."
+    },
+    {
+      "evidence_id": "D02-R-E",
+      "document_id": "D02-R",
+      "source_version": "v1",
+      "start": 375,
+      "end": 704,
+      "role_in_reference": "requirement of proof",
+      "text": "The family disputes my account of what Leela first said and denies influencing her. The prosecution relies on the later statement as sufficient by itself, while I say the conflict makes it unsafe without corroboration. Neither side can currently produce the clinic intake note or a reliable record of the relatives' arrival time."
+    },
+    {
+      "evidence_id": "D03-C1",
+      "document_id": "sc-dbf4fc5fb3102d53",
+      "source_version": "clean_v1",
+      "start": 16043,
+      "end": 16755,
+      "role_in_reference": "qualification",
+      "text": "The promotee has right to confirmation in the cadre post as per Rule 11(4) if a post is available to him within his quota or at a later date under Rule 5(2) read with Rule 11(4) and gets appointment under Section 8(11). His seniority would be reckoned only from the date of the availability of the post and the year of allotment, he shall be next below to his immediate senior promotee to that year or the juniormost of the previous year of allotment whether officiating or permanent occupying the post within 50 per cent quota. The officiating period of the promotee between the dates of initial promotion and the date of the availability of the cadre post would thus be rendered fortuitous and stands excluded."
+    },
+    {
+      "evidence_id": "D03-C2",
+      "document_id": "sc-dbf4fc5fb3102d53",
+      "source_version": "clean_v1",
+      "start": 17340,
+      "end": 17909,
+      "role_in_reference": "rule",
+      "text": "Mere officiating appointment by promotion to a cadre post outside the quota; continuous officiating therein and declaration of probation would not clothe the promotee with any right to claim seniority over the direct recruits. The necessary conclusion would, therefore, be that the direct recruits shall get his seniority with effect from the date of the year of the allotment as Assistant Executive Engineer which is not alterable. Whereas the promotee would get his seniority w.e.f. the date of the availability of the posts within 50 per cent quota of the promotees."
+    },
+    {
+      "evidence_id": "D03-C3",
+      "document_id": "sc-de4ad3ab9559af02",
+      "source_version": "clean_v1",
+      "start": 12707,
+      "end": 13518,
+      "role_in_reference": "rule",
+      "text": "10. It is now well-settled that if an appointment or promotion is made without considering the claims of all the available eligible candidates and/or without following the relevant rules, the service rendered in pursuance of such illegal appointment or promotion cannot be equated to service rendered in pursuance of an appointment or promotion validly and lawfully made. Whenever a person is promoted to a post without following\n\nthe rules prescribed for such promotion, he should be treated as a person not regularly promoted to that post. Consequently, where promotions are governed by Rules, in computing the length of service, in the post to which an employee is promoted, it is not permissible to include the period of service rendered in pursuance of an illegal promotion which is subsequently set aside."
+    },
+    {
+      "evidence_id": "D03-C4",
+      "document_id": "sc-2a075babd77bd9db",
+      "source_version": "clean_v1",
+      "start": 3210,
+      "end": 3581,
+      "role_in_reference": "qualification",
+      "text": "Therefore, when promotions are made to the next higher post, the seniormost in the lower cadre will normally be promoted, when promotions are by seniority subject to fitness. In the present casae, however, when the vacancies were first sought to be filled in the higher post on the 3rd July, 1973, nobody was eligible because nobody had completed the period of probation."
+    },
+    {
+      "evidence_id": "D03-C5",
+      "document_id": "sc-2a075babd77bd9db",
+      "source_version": "clean_v1",
+      "start": 3903,
+      "end": 4510,
+      "role_in_reference": "factual illustration",
+      "text": "By this date all eligible persons holding the substantive post of Assistants Grade II were qualified for promotion and were actually provisionally promoted on 3rd of July, 1973. Therefore, their inter se seniority on the date of regular promotion was required to be preserved in order to give effect to the principle of seniority being the criterion for promotion to Assistants Grade I when seniority was the only criterion for such promotion. We are concerned with the case where an order for regular promotion was issued at a time when appellant as well as respondents 2 to 9 were qualified for promotion."
+    },
+    {
+      "evidence_id": "D03-P-E",
+      "document_id": "D03-P",
+      "source_version": "v1",
+      "start": 365,
+      "end": 447,
+      "role_in_reference": "party assertion",
+      "text": "I say the vacancy was available within my quota before the colleague was promoted."
+    },
+    {
+      "evidence_id": "D03-R-E",
+      "document_id": "D03-R",
+      "source_version": "v1",
+      "start": 456,
+      "end": 715,
+      "role_in_reference": "requirement of proof",
+      "text": "The department disputes that her 2018 placement was within quota or that she had completed the required qualification then. The original vacancy register and the dated certificate have not yet been located, so neither disputed point can presently be verified."
+    }
+  ]
+}

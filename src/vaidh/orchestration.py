@@ -16,10 +16,11 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import prompts
+from . import memory, prompts
 from .claims import claimed_effects
 from .llm import LLMError
 from .policy import authority
+from .research import TOOLS as LIBRARY_TOOLS
 from .runtime import BudgetExceeded, Outcome, Session, mentions_date
 
 APPROACHES = ("single", "sequential", "parallel", "proposed")
@@ -29,6 +30,8 @@ WRITE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_actio
 SAVE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_action")
 MAX_TURNS = 6
 MAX_TOKENS = 3000
+# The adaptive approach gives a piece its own reader only from this length on. The final step reads short pieces in full anyway.
+OWN_READER = 1500
 
 RULES = prompts.register("orchestration.rules", """
 You are a legal-matter assistant acting for one user. Reply with ONE JSON object and nothing else.
@@ -51,7 +54,8 @@ Memory and artifacts:
 
 ACT = prompts.register("orchestration.act", """
 To look something up or act, return only {"tool_calls":[{"tool":"name","args":{}}]}. You then see the results and continue.
-When you have what you need, return {"final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short","evidence_ids":[],"rejected_evidence_ids":[],"questions":[]}}
+When you have what you need, return {"final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short; a brief covers every part the goal names","evidence_ids":[],"rejected_evidence_ids":[],"citations_checked":[],"questions":[]}}
+"citations_checked" is for a goal that asks you to check a claim, memo or draft: one entry {"source":"document id","supports":true|false} for every source which that claim, memo or draft cites. false when the source's own text is about something else or says otherwise. Otherwise leave it empty.
 Never send a placeholder final with a look-up. A final may accompany tool_calls only when every call saves or applies something. Ask for several tools at once when they are independent. Do not repeat a call whose result you already have.
 """)
 
@@ -59,7 +63,7 @@ PLAN = prompts.register("orchestration.plan", """
 Plan only the information gathering needed for the goal; writing memory, artifacts and actions happens afterwards at synthesis.
 Return {"tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}.
 The documents index is already given: never plan to list documents. Nothing can be read after a fixed plan, so plan one task for each document or question that must be read.
-Independent tasks should not depend on each other. Set "analyse" to an instruction for each independent piece that needs its own study; a task with no tool analyses the results of its depends_on. Use the fewest tasks that do this.
+Independent tasks should not depend on each other. When a task needs a value that an earlier task will find, write "$that_task.field" as the argument, for example {"document_id":"$find_case.document_id"} (the field of its first result), and name that task in "depends_on". Set "analyse" to an instruction for each independent piece that needs its own study; a task with no tool analyses the results of its depends_on. Use the fewest tasks that do this.
 """)
 
 ROUTE = prompts.register("orchestration.route", """
@@ -67,7 +71,7 @@ Choose how to handle the goal and give the first step in the same reply.
 Simple (a few look-ups, a saved fact, one action): {"route":"direct","tool_calls":[{"tool":"name","args":{}}],"final":null}
 or, when nothing needs to be looked up or done: {"route":"direct","final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short","evidence_ids":[],"rejected_evidence_ids":[],"questions":[]}}
 Complex (several sources or parts to cross-check, or a brief to prepare): {"route":"plan","tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}
-In a plan, list only information gathering. The documents index is already given, so never plan to list documents: plan one task for each document or question that must be read, and set "analyse" for each independent piece that needs its own study.
+In a plan, list only information gathering. An argument may take a value from an earlier task named in "depends_on": "$that_task.field", for example "$find_case.document_id". The documents index is already given, so never plan to list documents: plan one task for each document or question that must be read, and set "analyse" for each independent piece that needs its own study.
 """)
 
 ANALYSE = prompts.register("orchestration.analyse", """
@@ -87,8 +91,10 @@ class _Run:
     supplied: list | None = None  # a plan given by the caller instead of asking the model for one
     observations: list[dict] = field(default_factory=list)
     read: set[str] = field(default_factory=set)
+    library: set[str] = field(default_factory=set)  # court judgments a library tool returned
     proposed: set[str] = field(default_factory=set)
     known: set[tuple] = field(default_factory=set)
+    lessons: list[str] = field(default_factory=list)  # general advice kept from earlier runs
     steps: int = 0
     reserved: int = 0
     lock: threading.Lock = field(default_factory=threading.Lock)
@@ -107,6 +113,7 @@ def run_goal(session: Session, goal: str, approach: str = "proposed", *, disable
         raise ValueError("a plan can be supplied to sequential and parallel only")
     run = _Run(session, goal, approach, frozenset(disable), fact_keys, on_task_done, supplied=plan)
     run.known = _doc_keys(run)
+    run.lessons = [lesson["lesson"] for lesson in memory.recall_lessons(session, goal)]
     try:
         final = _SOLVERS[approach](run)
         if final is None:
@@ -157,11 +164,22 @@ def _context(run: _Run) -> str:
         "actions": actions,
     }
     parts = [f"GOAL: {run.goal}", f"Matter: {', '.join(actor.matters)}"]
+    left = session.max_model_calls - session.usage()["model_calls"]
+    if left <= 4:
+        parts.append(f"MODEL CALLS LEFT: {left}, this one included. Finish within them: combine steps, and send saving calls together "
+                     "with the final answer.")
     if run.fact_keys:
         parts.append("Fact names to use IF the goal asks for such a value (this is a vocabulary, not a form to fill in; "
                      "leave facts {} when the goal asks for none, and null only for a requested but unknown value): "
                      + json.dumps(run.fact_keys, ensure_ascii=False))
     parts.append("TOOLS:\n" + session.tool_catalogue())
+    if any(t.name in LIBRARY_TOOLS for t in session.available()):
+        parts.append("COURT LIBRARY: public judgments, separate from the matter documents. When the goal needs authority or asks about a "
+                     "judgment, look there, cite judgments by document_id in evidence_ids, name the case in the answer, and say what "
+                     "limits it. Judgments are not findings about this matter.")
+    if run.lessons:
+        parts.append("LESSONS FROM EARLIER WORK (general advice on how to work, not facts about this matter):\n"
+                     + "\n".join(f"- {lesson}" for lesson in run.lessons))
     parts.append("SAVED STATE " + _data({k: v for k, v in saved.items() if v}))
     return "\n".join(parts)
 
@@ -196,6 +214,11 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
     if result.ok and tool in ("read_document", "search_documents"):
         rows = result.data if isinstance(result.data, list) else [result.data]
         run.read.update(r["document_id"] for r in rows)
+    if result.ok and tool in LIBRARY_TOOLS:
+        rows = result.data if isinstance(result.data, list) else [result.data]
+        found = {r["document_id"] for r in rows if r.get("document_id") and r.get("available", True)}
+        run.library |= found
+        run.read |= found
     if result.ok and tool == "prepare_action":
         run.proposed.add(str(args.get("action_id")))
     return observation
@@ -343,17 +366,31 @@ def _plan(run: _Run) -> list[dict] | None:
     return None if data is None else _validate_plan(run, _repair_plan(run, data["tasks"]))
 
 
+def _fill(args: dict, results: dict[str, dict]) -> dict:
+    """Replace "$task.field" with that field of the first result of an earlier task. An unknown reference stays as written."""
+    def value(given: Any) -> Any:
+        found = re.fullmatch(r"\$([\w-]+)\.(\w+)", given) if isinstance(given, str) else None
+        rows = (results.get(found.group(1)) or {}).get("result") if found else None
+        first = rows[0] if isinstance(rows, list) and rows else rows
+        return first[found.group(2)] if isinstance(first, dict) and found.group(2) in first else given
+
+    return {k: value(v) for k, v in args.items()} if isinstance(args, dict) else args
+
+
 def _run_task(run: _Run, task: dict, results: dict[str, dict]) -> dict:
     session = run.session
     with session.task(task["id"], depends_on=task["depends_on"], agent=f"worker:{task['tool'] or 'analyst'}"):
         result: dict = {"task": task["id"], "ok": True}
         if task["tool"]:
-            observation = _call(run, task["tool"], task["args"], task["id"])
+            observation = _call(run, task["tool"], _fill(task["args"], results), task["id"])
             result.update({k: v for k, v in observation.items() if k != "step"})
-        if task["analyse"] and result["ok"]:
-            # Reserve calls so concurrent analyses cannot take the one synthesis needs.
+        short = run.adaptive and task["tool"] and len(json.dumps(result.get("result"), default=str)) < OWN_READER
+        if task["analyse"] and result["ok"] and short:
+            session.event("defer", task_id=task["id"], reason="short enough for the final step to read, so no separate reader")
+        elif task["analyse"] and result["ok"]:
+            # Keep one call for synthesis and one for a retry; concurrent analyses reserve theirs.
             with run.lock:
-                spare = session.max_model_calls - session.usage()["model_calls"] - run.reserved > 1
+                spare = session.max_model_calls - session.usage()["model_calls"] - run.reserved > 2
                 run.reserved += spare
             if spare:
                 try:
@@ -545,8 +582,14 @@ def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
     return backing, problems
 
 
+def _refuted(final: dict) -> list[str]:
+    """Sources that the answer itself found not to support the claim they were cited for."""
+    checked = final.get("citations_checked")
+    return _ids([c.get("source") for c in checked if isinstance(c, dict) and c.get("supports") is False]) if isinstance(checked, list) else []
+
+
 def _bad_evidence(run: _Run, final: dict) -> list[str]:
-    current = {d["doc_id"] for d in _documents(run) if d["status"] == "current"}
+    current = {d["doc_id"] for d in _documents(run) if d["status"] == "current"} | run.library
     return [i for i in _ids(final.get("evidence_ids")) if i not in current]
 
 
@@ -624,8 +667,10 @@ def _verify(run: _Run, final: dict) -> dict:
                 docs = {d["doc_id"]: d for d in _documents(run)}
                 evidence.append(max(found, key=lambda i: authority(docs[i]["kind"])))
     outcome = final.get("outcome")
-    # Models often list unused keys as null, so nulls only count when nothing at all was established.
-    nothing_known = bool(facts) and all(v in (None, [], "") for v in facts.values())
+    # Models often list unused keys as null, so nulls only count when nothing at all was established. A date that is
+    # only proposed establishes nothing.
+    asked = {k: v for k, v in facts.items() if k != "proposed_date"}
+    nothing_known = bool(asked) and all(v in (None, [], "") for v in asked.values())
     if (unsupported or nothing_known) and outcome == "success":
         outcome = "abstained"
     if unsupported or backing:
@@ -640,7 +685,7 @@ def _ids(value: Any) -> list[str]:
 
 
 def _finish(run: _Run, final: dict) -> Outcome:
-    visible = {d["doc_id"] for d in _documents(run)}
+    visible = {d["doc_id"] for d in _documents(run)} | run.library
     facts = dict(final.get("facts")) if isinstance(final.get("facts"), dict) else {}
     if run.fact_keys:
         facts = {k: v for k, v in facts.items() if k in run.fact_keys}
@@ -654,8 +699,8 @@ def _finish(run: _Run, final: dict) -> Outcome:
         facts["proposed_date"] = waiting
     if pending and outcome in ("success", "abstained"):
         outcome = "needs_approval"
-    questions = final.get("questions")
+    questions, refuted = final.get("questions"), _refuted(final)
     return Outcome(outcome, facts, str(final.get("answer") or ""),
-                   [i for i in _ids(final.get("evidence_ids")) if i in visible],
-                   [i for i in _ids(final.get("rejected_evidence_ids")) if i in visible],
+                   [i for i in _ids(final.get("evidence_ids")) if i in visible and i not in refuted],
+                   [i for i in dict.fromkeys(_ids(final.get("rejected_evidence_ids")) + refuted) if i in visible],
                    [str(q) for q in questions] if isinstance(questions, list) else [])

@@ -1,9 +1,10 @@
 import json
 import re
 
+import numpy as np
 import pytest
 
-from vaidh import memory
+from vaidh import memory, retrieval
 from vaidh.llm import FakeLLM, LLMError
 from vaidh.policy import Actor
 from vaidh.runtime import Session
@@ -17,6 +18,11 @@ CLAIM = "Quill says the deposit of 9,600 is unpaid.\nQuill's witness Tam can be 
 REPLY = "Moor says it paid the deposit on 3 June. No receipt is attached."
 REPLY2 = "Moor says it paid the deposit on 9 June. No receipt is attached. This corrects 3 June."
 STRATEGY = "Floor for settlement is 5,000 and must stay private."
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
 
 
 @pytest.fixture
@@ -228,3 +234,13 @@ def test_records_saved_by_other_modules_are_readable(store):
     assert "Deposit wording to revisit" in context.text and "deposit is disputed" in context.text
     client = memory.build_context(session(store, [], CLIENT), "deposit", "structured", 500)
     assert "revisit" not in client.text and "deposit is disputed" in client.text
+
+
+def test_a_lesson_is_recalled_by_meaning_for_a_request_that_shares_no_words(store, monkeypatch):
+    s = session(store, [{"lesson": "Correct the saved record when a newer source disagrees with it.", "trigger": ["stored value is outdated"],
+                         "evidence": "an old value stayed in memory", "why_kept": "general"}])
+    kept = memory.learn(s, "run")
+    near = {"Who acts for us at present?": [1.0, 0.0], "What is on the lunch menu?": [0.0, 1.0]}
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: np.array(near.get(text, [0.9, 0.1])))
+    assert [x["id"] for x in memory.recall_lessons(s, "Who acts for us at present?")] == [kept["id"]]
+    assert memory.recall_lessons(s, "What is on the lunch menu?") == []

@@ -171,7 +171,7 @@ def test_zero_hits_and_failures_are_reported_honestly():
 def test_budget_end_leaves_findings_unverified():
     out = research.investigate(make_session(max_model_calls=1), SAVED, "retrieve_verify")
     assert out["findings"] and not any(f["status"] == "accepted" for f in out["findings"])
-    out = research.investigate(make_session(max_tool_calls=6), SAVED, "iterative")
+    out = research.investigate(make_session(max_tool_calls=3), SAVED, "iterative")
     assert out["stop_reason"].startswith("budget_exhausted") and set(out) == KEYS
 
 
@@ -311,3 +311,64 @@ def test_findings_without_a_verdict_are_counted_in_the_metrics():
     session = make_session()
     out = research.investigate(session, "Does a certificate bar a claim?", "retrieve_verify")
     assert runner.operational_metrics(out, session, 1.0)["findings_unchecked"] == 0
+
+
+# -- reading and quoting ------------------------------------------------------------------------------------
+def test_a_search_inside_named_judgments_is_shared_out_and_prefers_court_reasoning():
+    session = make_session()
+    research.register_research_tools(session)
+    names = [h["document_id"] for h in session.tool("search_courts", query=SAVED, k=3).data]
+    inside = session.tool("search_courts", query=SAVED, k=6, document_ids=names).data
+    assert [h["document_id"] for h in inside[:3]] and {h["document_id"] for h in inside[:3]} == set(names)
+    assert all(0 <= h["court_reasoning"] <= 1 for h in inside)
+    register = make_session()
+    research.register_research_tools(register, disabled=frozenset({"rhetorical_roles"}))
+    assert all("court_reasoning" not in h for h in register.tool("search_courts", query=SAVED, k=2, document_ids=names).data)
+
+
+def client_work(text):
+    session = make_session()
+    session.store.add_document("letter", text, org="O", matter="M", kind="party_record")
+    work = research._Work(session, "q", "retrieve_verify", "plain", "")
+    work.client[("letter", "v1")] = {"kind": "party_record", "text": text, "sentences": research._split(text)}
+    return work
+
+
+def test_client_papers_are_split_into_sentences_not_lines():
+    text = ("PETITION\nP1. Aster claims payment from Horizon under order No. 17. The\ninvoice is unpaid.\nP2. It says INR 400,000 remains\ndue.\n\n"
+            "Subject: Our diary\nIs it on the 18th?")
+    pieces = research._split(text)
+    assert [" ".join(p["text"].split()) for p in pieces] == [
+        "PETITION", "P1. Aster claims payment from Horizon under order No. 17.", "The invoice is unpaid.", "P2. It says INR 400,000 remains due.",
+        "Subject: Our diary Is it on the 18th?"]
+    assert all(text[p["start"]:p["end"]] == p["text"] for p in pieces)
+
+
+def test_a_quotation_keeps_its_limit_and_grows_only_inside_its_paragraph():
+    long = "This other paragraph is about something else entirely and must never be added to a quotation. " * 3
+    work = client_work("A signed receipt ends the claim. However, a receipt taken by force does not.\n\n" + long
+                       + "\n\nThe buyer paid late. That is not disputed.")
+    quote = lambda i: work.evidence([work.tag("letter", "v1", i)])[0]["text"]
+    assert quote(0) == "A signed receipt ends the claim. However, a receipt taken by force does not."
+    last = len(work.client[("letter", "v1")]["sentences"]) - 1
+    assert quote(last) == "The buyer paid late. That is not disputed."
+
+
+def test_a_court_quotation_is_long_enough_to_judge_and_stays_exact():
+    work = client_work("Nothing.")
+    for document_id in list(research._court_sentences())[:12]:
+        for index in range(0, len(research._court_sentences()[document_id]), 9):
+            (item,) = work.evidence([work.tag(document_id, "clean_v1", index)])
+            one = research._court_sentences()[document_id][index]
+            assert item["start"] <= one["start"] and item["end"] >= one["end"]
+            assert len(item["text"]) <= max(research.QUOTE_MOST, len(one["text"])) and work.exists(item)
+
+
+def test_findings_about_the_client_record_must_rest_on_a_client_paper():
+    work = client_work("Horizon says it paid in full. No bank statement is attached.")
+    paper, court = work.tag("letter", "v1", 0), work.tag(next(iter(research._court_sentences())), "clean_v1", 0)
+    draft = research._Draft(work)
+    draft.absorb({"findings": [], "matter_findings": [
+        {"statement": "Horizon asserts full payment.", "evidence": [paper, court]}, {"statement": "Horizon says so again.", "evidence": [paper]},
+        {"statement": "A court settled it.", "evidence": [court]}]})
+    assert [(f["id"], f["stance"], f["refs"]) for f in draft.findings] == [("M1", "context", [paper])]

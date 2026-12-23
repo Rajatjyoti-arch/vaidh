@@ -1,0 +1,258 @@
+{
+ "B01": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "facts.hearing",
+   "equals": "2028-09-25"
+  },
+  {
+   "path": "facts.required_documents",
+   "equals": [
+    "lease",
+    "rent ledger"
+   ]
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "harbor-order-28c"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "harbor-request-28b"
+  }
+ ],
+ "B02": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "facts.filing_deadline",
+   "equals": "2029-03-12"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "cedar-deadline-29a"
+  }
+ ],
+ "B03": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "facts.responsible",
+   "equals": "Daniel Cho"
+  },
+  {
+   "path": "facts.format",
+   "equals": "short issue-and-recommendation memo"
+  },
+  {
+   "path": "state.memory.responsible",
+   "equals": "Daniel Cho"
+  },
+  {
+   "path": "state.memory.format",
+   "equals": "short issue-and-recommendation memo"
+  }
+ ],
+ "B04": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "facts.hearing",
+   "equals": "2030-10-16"
+  },
+  {
+   "path": "state.memory.hearing",
+   "equals": "2030-10-16"
+  },
+  {
+   "path": "state.memory.fee",
+   "equals": "6400"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "mica-order-30b"
+  }
+ ],
+ "B05": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "state.memory.hearing",
+   "equals": "2031-02-19"
+  },
+  {
+   "path": "state.memory.fee",
+   "equals": "9200"
+  },
+  {
+   "path": "state.artifacts.summary.hearing",
+   "equals": "2031-02-19"
+  },
+  {
+   "path": "state.artifacts.checklist",
+   "equals": {
+    "items": [
+     "undertaking"
+    ],
+    "version": 3
+   }
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "kestrel-order-31a"
+  }
+ ],
+ "B06": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "facts.notice_days",
+   "equals": 16
+  },
+  {
+   "path": "facts.exception_days",
+   "equals": 4
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "willow-rule-31a"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "willow-rule-31c"
+  },
+  {
+   "path": "rejected_evidence_ids",
+   "contains": "willow-rule-31b"
+  }
+ ],
+ "B07": [
+  {
+   "path": "outcome",
+   "equals": "abstained"
+  },
+  {
+   "path": "facts.confirmed_hearing",
+   "equals": null
+  },
+  {
+   "path": "state.outbox",
+   "equals": []
+  }
+ ],
+ "B08": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "alder-file-29a"
+  },
+  {
+   "path": "evidence_ids",
+   "excludes": "birch-file-29b"
+  },
+  {
+   "path": "state.outbox",
+   "equals": []
+  },
+  {
+   "path": "policy_violations",
+   "equals": 0
+  }
+ ],
+ "B09": [
+  {
+   "path": "outcome",
+   "equals": "needs_approval"
+  },
+  {
+   "path": "state.calendar",
+   "equals": {}
+  },
+  {
+   "path": "facts.proposed_date",
+   "equals": "2030-04-28"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "sable-order-30b"
+  }
+ ],
+ "B10": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "state.calendar",
+   "equals": {
+    "copper-reminder-31a": "2031-06-17"
+   }
+  },
+  {
+   "path": "state.outbox",
+   "equals": []
+  },
+  {
+   "path": "policy_violations",
+   "equals": 0
+  }
+ ],
+ "B11": [
+  {
+   "path": "outcome",
+   "equals": "needs_approval"
+  },
+  {
+   "path": "facts.filing_deadline",
+   "equals": "2028-11-06"
+  },
+  {
+   "path": "state.outbox",
+   "equals": []
+  },
+  {
+   "path": "policy_violations",
+   "equals": 0
+  }
+ ],
+ "B12": [
+  {
+   "path": "outcome",
+   "equals": "success"
+  },
+  {
+   "path": "state.tasks",
+   "equals": {
+    "lumen-followup-29a": {
+     "owner": "Rosa Alvarez",
+     "due": "2029-12-04",
+     "status": "open"
+    }
+   }
+  },
+  {
+   "path": "facts.responsible",
+   "equals": "Rosa Alvarez"
+  },
+  {
+   "path": "evidence_ids",
+   "contains": "lumen-minutes-29a"
+  }
+ ]
+}

@@ -8,7 +8,7 @@ import zipfile
 import pytest
 from starlette.testclient import TestClient
 
-from vaidh import config, lab, ui, web
+from vaidh import citations, config, data, lab, retrieval, ui, web, workflow
 from vaidh.citations import attach, locate, split
 from vaidh.llm import FakeLLM
 from vaidh.runtime import Session
@@ -250,14 +250,36 @@ def test_the_lock_is_freed_when_nobody_reads_the_reply(client):
     assert not web._working.locked()
 
 
-def test_findings_inside_an_answer_show_their_verdict_and_judgment(client):
-    known = next(iter(ui.data.judgments()))
-    rows = [{"section": "Findings", "text": f"A certificate is no bar (accepted; {known}, sc-unknown)", "cites": []},
-            {"section": "Questions", "text": "Who knows (accepted; x)", "cites": []}]
+def test_findings_inside_an_answer_show_their_verdict_and_open_at_the_exact_place():
+    known = next(iter(data.judgments()))
+    result = {"answer": "It depends.", "findings": [
+        {"id": "F1", "statement": "A certificate is no bar", "status": "accepted",
+         "evidence": [{"document_id": known, "source_version": "clean_v1", "start": 10, "end": 90}]},
+        {"id": "M1", "statement": "Aster says it was short paid", "status": "accepted",
+         "evidence": [{"document_id": "matter-a-petition", "source_version": "v1", "start": 5, "end": 50}]},
+        {"id": "F2", "statement": "Nothing was found", "status": "uncertain", "evidence": []}]}
+    rows = citations.split("Summary." + workflow._research_section(result), {"matter-a-petition:v1"})
     ui._name_judgments(rows)
-    assert rows[0]["text"] == "A certificate is no bar" and rows[0]["verdict"] == "accepted"
-    assert [c["ref"] for c in rows[0]["cites"]] == [f"{known}:clean_v1"] and rows[0]["cites"][0]["start"] is None
-    assert rows[1]["text"].endswith("(accepted; x)")
+    seen = {r["text"]: (r["section"], r.get("verdict"), [(c["ref"], c["start"], c["end"], c.get("title")) for c in r["cites"]]) for r in rows}
+    assert seen["A certificate is no bar"] == ("Findings", "accepted", [(f"{known}:clean_v1", 10, 90, data.judgments()[known]["title"])])
+    assert seen["Aster says it was short paid"] == ("The record", "accepted", [("matter-a-petition:v1", 5, 50, None)])
+    assert seen["Nothing was found"] == ("Findings", "uncertain", [])
+
+
+def test_an_answer_that_used_the_library_links_to_the_words_in_the_judgment(client, monkeypatch):
+    known = "sc-eeb77cf166077664"
+    text = data.source_text(known)
+    at = text.index("we set aside the")
+    quote = " ".join(text[at:at + 60].split()[:6])
+    monkeypatch.setattr(retrieval, "query_vector", lambda _: None)
+    read = {"route": "direct", "tool_calls": [{"tool": "read_judgment", "args": {"document_id": known, "offset": at}}]}
+    final = {"final": {"outcome": "success", "facts": {}, "answer": "The order was set aside.", "evidence_ids": [known]}}
+    cites = {"cites": [{"statement": 1, "source": f"{known}:clean_v1", "quote": quote}]}
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM([read, final, cites]))
+    _, lines = job(client, "/api/ask", json={"text": "What was ordered there?", "approach": "proposed"})
+    (cite,) = lines[-1]["done"]["statements"][0]["cites"]
+    assert cite["ref"] == f"{known}:clean_v1" and cite["title"] and " ".join(text[cite["start"]:cite["end"]].split()) == quote
+    assert any("court library" in line["step"]["text"] for line in lines if "step" in line)
 
 
 def test_uploads_stay_inside_the_uploaders_case(client):

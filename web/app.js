@@ -211,7 +211,7 @@ function tie(mark) {
 // -- conversation -------------------------------------------------------------------------------------------
 const GROUPS = { "Party assertions (not findings)": "Every claim and its source", "Confirmed by source": "Every claim and its source",
   "Unknown or missing": "Still missing", "Missing evidence": "Still missing", Research: "Court research", "Suggested checks": "Suggested checks", Questions: "Questions for you", "Saved actions, from the ledger": "What is saved",
-  Findings: "What the judgments say", "The other reading": "The other reading", "Open proposals (none is approved or executed)": null };
+  Findings: "What the judgments say", "The record": "What the papers in this case say", "The other reading": "The other reading", "Open proposals (none is approved or executed)": null };
 const FOLDED = new Set(["Every claim and its source", "Court research", "The other reading"]);
 const VERDICT = { accepted: ["Supported", "good"], uncertain: ["Not certain", "wait"], rejected: ["Not supported", "bad"] };
 

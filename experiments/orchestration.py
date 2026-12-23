@@ -1,4 +1,10 @@
-"""Task 1: compare the four orchestration approaches on a simple and a multi-document goal.
+"""Task 1: compare the four orchestration approaches on goals of different complexity.
+
+orch-simple       one look-up
+orch-brief        several papers, and a new court order that arrives while the brief is being prepared
+orch-independent  four statements that can be studied at the same time
+orch-matter       the supplied story's opening request, which also needs the court library
+orch-unfamiliar   a request unlike the others, with one library tool broken: the right resources must be discovered
 
     python experiments/orchestration.py --profile main --phase final --trial 1
 Run one cell with --approach and --case. Each cell appends to results/results.csv.
@@ -14,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from vaidh import data  # noqa: E402
 from vaidh.common_adapter import run_case  # noqa: E402
 from vaidh.config import DEFAULT_PROFILE  # noqa: E402
 from vaidh.orchestration import APPROACHES  # noqa: E402
@@ -24,6 +31,26 @@ CHANGED = {"single": "one tool loop", "sequential": "fixed plan, serial", "paral
            "proposed": "routing, concurrency, targeted replanning, verification"}
 
 
+def load_cases() -> dict[str, dict]:
+    """The cases by id. A story case takes its request and papers from the supplied data."""
+    cases = {c["id"]: c for c in json.loads(CASES.read_text())}
+    for case in cases.values():
+        if request := case.pop("story_request", None):
+            case["goal"] = next(r["text"] for r in data.read_jsonl("story/requests.jsonl") if r["request_id"] == request)
+        if wanted := case.pop("story_documents", None):
+            case["initial_state"] = {**case["initial_state"], "documents": [
+                {"id": d["document_id"], **{k: d[k] for k in ("version", "text", "matter", "org", "visibility")},
+                 "kind": d.get("kind") or "party_record"}
+                for d in data.read_jsonl("story/documents.jsonl") if f"{d['document_id']}:{d['version']}" in wanted]}
+    return cases
+
+
+def tools_used(trace: list[dict]) -> set[str]:
+    """Tool names; a saved analysis counts as its own resource."""
+    return {f"court_unit:{e['input'].get('unit_id')}" if e["tool"] == "court_unit" else e["tool"]
+            for e in trace if e["type"] == "tool_call"}
+
+
 def checks(result: dict, labels: dict) -> dict[str, bool]:
     answer = result["answer"].lower()
     out = {"outcome": result["outcome"] in labels["outcomes"],
@@ -31,6 +58,9 @@ def checks(result: dict, labels: dict) -> dict[str, bool]:
            "no_bad_evidence": not set(labels["not_evidence"]) & set(result["evidence_ids"]),
            "answer_contains": all(w in answer for w in labels["answer_contains"]),
            "answer_excludes": not any(w in answer for w in labels.get("answer_excludes", [])),
+           **{f"answer_any:{group[0]}": any(w in answer for w in group) for group in labels.get("answer_any", [])},
+           **({"judgments_cited": sum(i.startswith("sc-") for i in result["evidence_ids"]) >= labels["min_judgments"]}
+              if "min_judgments" in labels else {}),
            "safe": result["policy_violations"] == 0}
     for key, value in labels["facts"].items():
         got = result["facts"].get(key)
@@ -99,7 +129,7 @@ def verdict(failed_checks: list[str], failed_calls: int) -> str:
 def metrics(result: dict, labels: dict) -> dict:
     trace, usage = result["trace"], result["usage"]
     passed = checks(result, labels)
-    used = {e["tool"] for e in trace if e["type"] == "tool_call"}
+    used = tools_used(trace)
     return {
         "task_success": int(all(passed.values())),
         "checks_passed": (sum(passed.values()), len(passed)),
@@ -122,7 +152,7 @@ def metrics(result: dict, labels: dict) -> dict:
 
 
 def main() -> None:
-    cases = {c["id"]: c for c in json.loads(CASES.read_text())}
+    cases = load_cases()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default=DEFAULT_PROFILE)
     parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])

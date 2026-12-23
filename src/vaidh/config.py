@@ -39,6 +39,8 @@ PROFILES = {
     for p in [
         # Measured runs. Pinned version, never a "-latest" alias.
         ModelProfile("main", _GEMINI, "GEMINI_API_KEY", "gemini-3.5-flash-lite", 14),
+        # The previous release of the same model, with its own free quota: development, and the second model configuration.
+        ModelProfile("flash31", _GEMINI, "GEMINI_API_KEY", "gemini-3.1-flash-lite", 14),
         # Development only.
         ModelProfile("dev", _HARBOR, "TokenHarbour_API_KEY", "deepseek-v4-flash:free", 30),
         # Replacement for "main" if its daily quota proves too small.
@@ -50,3 +52,22 @@ PROFILES = {
     ]
 }
 DEFAULT_PROFILE = os.environ.get("VAIDH_PROFILE", "dev")
+
+# Published standard prices in US dollars per million input and output tokens, read on 24 December 2026. Every run used a free
+# tier, so nothing was paid: these only turn measured tokens into an estimate of what the same calls would cost.
+PRICES = {
+    "gemini-3.5-flash-lite": (0.30, 2.50, "https://ai.google.dev/gemini-api/docs/pricing"),
+    "gemini-3.1-flash-lite": (0.25, 1.50, "https://ai.google.dev/gemini-api/docs/pricing"),
+    "openai/gpt-oss-120b": (0.33, 0.71, "https://console.groq.com/docs/models"),
+    "deepseek-v4.1-flash:free": (0.30, 1.20, "https://tokenharbor.ai/v1/models, peak price of the paid route"),
+    "deepseek-v4-flash:free": (0.44, 1.32, "https://tokenharbor.ai/v1/models, peak price of the paid route"),
+}
+COST_NOTE = "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+
+
+def estimated_cost(model: str, input_tokens: float | None, output_tokens: float | None) -> float | None:
+    """What the tokens would cost at the published price, or None for a model or count that is not known."""
+    if model not in PRICES or input_tokens is None or output_tokens is None:
+        return None
+    given, written, _ = PRICES[model]
+    return round((input_tokens * given + output_tokens * written) / 1e6, 6)

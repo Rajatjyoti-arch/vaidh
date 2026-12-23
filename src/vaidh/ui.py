@@ -237,12 +237,30 @@ def history(runner: StoryRunner, actor: Actor) -> list[dict]:
 
 
 def _name_judgments(statements: list[dict]) -> None:
-    """A research finding inside an answer ends in "(verdict; judgment ids)": show the verdict and name the judgments."""
+    """A research finding inside an answer ends in "(verdict; places)": show the verdict and link the places."""
     for s in statements:
-        if s["section"] == "Findings" and (tail := re.search(r" \((accepted|rejected|uncertain); ([^()]*)\)$", s["text"])):
+        if s["section"] in ("Findings", "The record") and (
+                tail := re.search(r" \((accepted|rejected|uncertain); ([^()]*)\)$", s["text"])):
             s.update(text=s["text"][:tail.start()], verdict=tail.group(1), cites=[
-                {"ref": f"{i}:clean_v1", "title": data.judgments()[i]["title"], "start": None, "end": None}
-                for i in tail.group(2).split(", ") if i in data.judgments()])
+                {"ref": f"{i}:{v}", "start": int(a), "end": int(b)}
+                for i, v, a, b in re.findall(r"([\w-]+):(\w+)@(\d+)-(\d+)", tail.group(2))])
+        for c in s["cites"]:
+            if judgment := data.judgments().get(c["ref"].rpartition(":")[0]):
+                c["title"] = judgment["title"]
+
+
+def _judgments_read(store: Store, scope: str, ids: list[str]) -> dict[str, str]:
+    """The passages of these judgments that the library tools returned while this answer was prepared."""
+    parts: dict[str, list[str]] = {}
+    for row in store.trace():
+        event = row["data"]
+        if row["type"] != "tool_call" or event.get("scope") != scope or event.get("tool") not in ("search_courts", "read_judgment"):
+            continue
+        for hit in event["output"] if isinstance(event.get("output"), list) else [event.get("output") or {}]:
+            text = (hit.get("passage") or hit).get("text")
+            if hit.get("document_id") in ids and text and text not in parts.get(hit["document_id"], []):
+                parts.setdefault(hit["document_id"], []).append(text)
+    return {f"{i}:clean_v1": "\n\n".join(texts) for i, texts in parts.items()}
 
 
 # An orchestrated answer is a preliminary brief: these tools read, and none of them writes.
@@ -250,12 +268,16 @@ _READING = ["list_documents", "search_documents", "read_document", "read_memory"
 
 
 def _orchestrated(session: Session, goal: str, approach: str) -> workflow.Outcome:
-    session.allowed_tools = _READING
+    team = internal(session.actor, session.actor.matters[0])
+    if team:  # the team may also use the court library; the assistant decides whether the question needs it
+        research.register_research_tools(session)
+    session.allowed_tools = _READING + (list(research.TOOLS) if team else [])
     session.prompts["orchestration.rules"] = prompts.get("orchestration.rules") + STYLE.replace('"summary"', '"answer"')
     out = orchestration.run_goal(session, goal, approach)
     current = {d["doc_id"]: f"{d['doc_id']}:{d['version']}" for d in session.workspace.documents(current_only=True)}
     body = out.answer + "".join(f"\n{line}" for line in (["", "Questions"] + [f"- {q}" for q in out.questions] if out.questions else []))
-    return replace(out, answer=body, evidence_ids=[current[i] for i in out.evidence_ids if i in current])
+    return replace(out, answer=body, evidence_ids=[current.get(i) or f"{i}:clean_v1" for i in out.evidence_ids
+                                                   if i in current or i in data.judgments()])
 
 
 def _timeline_of(store: Store, scope: str) -> list[dict]:
@@ -295,11 +317,14 @@ def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approa
     try:
         outcome = _orchestrated(session, request["text"], approach) if approach else workflow.handle_request(session, request)
         readable = {f"{d['doc_id']}:{d['version']}": d["text"] for d in session.workspace.documents()}
+        library = _judgments_read(store, scope, [r.rpartition(":")[0] for r in outcome.evidence_ids])
+        whole = {r: data.source_text(r.rpartition(":")[0]) for r in library}
+        readable |= library
         statements = citations.split(outcome.answer, set(readable))
         if outcome.outcome != "failed":
             tell({"question": request["text"], "answer": outcome.answer, "statements": copy.deepcopy(statements)})
             wanted = {r for s in statements for r in s["refs"]} or {r for r in outcome.evidence_ids if r in readable}
-            citations.attach(session, statements, {r: t for r, t in readable.items() if r in wanted})
+            citations.attach(session, statements, {r: t for r, t in readable.items() if r in wanted}, whole)
         _name_judgments(statements)
     finally:
         _remember_scope(store, actor_id, scope, start)
@@ -567,8 +592,8 @@ def as_entry(out: dict, store: Store, actor: Actor) -> dict:
         return {"section": section, "number": None, "text": text, "refs": [], "cites": cites(spans), **more}
 
     rows = [row("", line) for line in str(out.get("answer") or "No answer was reached.").splitlines() if line.strip()]
-    rows += [row("Findings", f["statement"], f.get("evidence", ()), verdict=f["status"], why=f.get("reason", ""))
-             for f in out.get("findings", [])]
+    rows += [row("The record" if f["id"].startswith("M") else "Findings", f["statement"], f.get("evidence", ()),
+                 verdict=f["status"], why=f.get("reason", "")) for f in out.get("findings", [])]
     rows += [row("The other reading", i["interpretation"], i.get("strongest_evidence", ()))
              for i in out.get("competing_interpretations", [])]
     rows += [row("Unknown or missing", str(m)) for m in out.get("missing_evidence", [])]

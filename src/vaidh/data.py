@@ -43,6 +43,12 @@ def judgments() -> dict[str, dict]:
     return _by_id("documents/judgments.jsonl")
 
 
+@lru_cache(maxsize=1)
+def unit_catalogue() -> list[dict]:
+    """What each of the eight supplied analyses contains, in the words of their own manifest."""
+    return [{"unit_id": u["unit_id"], "contains": u["description"]} for u in read_json("units/manifest.json")["units"]]
+
+
 def unit(unit_id: str, document_id: str) -> dict:
     """One saved NLP output with its identity and source hash. Model-generated, so not checked truth."""
     if unit_id not in UNITS:

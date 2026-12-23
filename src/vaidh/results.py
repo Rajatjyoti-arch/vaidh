@@ -35,6 +35,7 @@ def save_run(experiment: str, approach: str, case_id: str, trial: int, raw: dict
             n += 1
             target = folder / f"{case_id}-t{trial}-{phase}-run{n}.json"
     usage = usage or {}
+    cost = config.estimated_cost(model, usage.get("input_tokens"), usage.get("output_tokens")) if cost is None else cost
     base = {"experiment": experiment, "task": task, "question": question, "approach": approach,
             "changed_component": changed_component, "case_id": case_id, "trial": trial, "phase": phase, "model": model,
             "budget": budget, "elapsed_seconds": elapsed_seconds, "cost": "unavailable" if cost is None else cost,

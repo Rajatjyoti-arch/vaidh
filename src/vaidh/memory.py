@@ -13,6 +13,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import retrieval
 from .llm import LLMError
 from .policy import VISIBILITY, authority, most_restricted
 from .prompts import register
@@ -675,17 +676,28 @@ def learn(session: Session, run_summary: Any) -> dict | None:
     return {"id": rid, **lesson}
 
 
+SIMILAR = 0.45  # cosine similarity from which a lesson counts as related in meaning
+
+
 def recall_lessons(session: Session, request: str, limit: int = 2) -> list[dict]:
+    """The kept lessons closest to a request, by shared words or, for an unfamiliar request, by meaning."""
+    rows = session.workspace.records("experience")
+    if not rows:
+        return []
     wanted = _terms(request)
+    asked = retrieval.query_vector(request)  # None without the encoder: then shared words decide
     scored = []
-    for row in session.workspace.records("experience"):
+    for row in rows:
         body = row["body"]
         if body.get("harmful", 0) > body.get("helpful", 0):
             continue  # retired: it has hurt more often than it has helped
-        hits = len(wanted & _terms(" ".join([body["lesson"], *body["trigger"]])))
-        if hits:
-            scored.append((hits, {"id": row["id"], **body}))
-    scored.sort(key=lambda pair: -pair[0])
+        text = " ".join([body["lesson"], *body["trigger"]])
+        hits = len(wanted & _terms(text))
+        vector = retrieval.query_vector(text) if asked is not None else None
+        near = float(asked @ vector) if vector is not None else 0.0
+        if near >= SIMILAR or (vector is None and hits):
+            scored.append(((near, hits), {"id": row["id"], **body}))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
     found = [lesson for _, lesson in scored[:limit]]
     session.event("lessons_recalled", ids=[f["id"] for f in found])
     return found

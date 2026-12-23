@@ -85,11 +85,13 @@ def _experiment(name: str, rows: list[dict]) -> list[str]:
             for key in USAGE:
                 values = [v for t in trials if (v := _number(t[key])) is not None]
                 row.append(f"{sum(values) / len(values):.1f} (n={len(values)})" if values else "unavailable")
-            costs = sorted({t["cost"] for t in trials})
-            table.append(row + [", ".join(costs)])
+            # Tokens are measured; the price is the published one. Rows saved before the price list existed get the same estimate.
+            costs = [c for t in trials if (c := config.estimated_cost(
+                t["model"], _number(t["input_tokens"]), _number(t["output_tokens"]))) is not None]
+            table.append(row + [f"{sum(costs) / len(costs):.5f} (n={len(costs)})" if costs else "no model" if name == "evaluators" else "unavailable"])
         header = ["approach", "trials", *metrics]
         header += ["precision", "recall", "missed violations"] if name == "evaluators" else []
-        header += [f"mean {k}" for k in USAGE] + ["cost"]
+        header += [f"mean {k}" for k in USAGE] + ["mean estimated cost, USD"]
         table = [row + ["not run"] * (len(header) - len(row)) for row in table]
         lines += [f"### Phase: {phase}", ""] + _table(header, table)
         if lost:
@@ -143,7 +145,7 @@ def build() -> str:
              "Phases are reported separately and never pooled: dev is used while building and tuning, final is the "
              "frozen comparison, post_fix is a rerun after a change made in response to final results and is not an "
              "unseen test. Every saved trial is included; reused_run marks a result copied from an identical "
-             "earlier run rather than executed again. Cost is as recorded; unavailable is not zero.", ""]
+             "earlier run rather than executed again. " + config.COST_NOTE, ""]
     for name in names:
         mine = [r for r in rows if r["experiment"] == name]
         if mine:

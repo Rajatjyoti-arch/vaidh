@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import config, prompts
+from . import config, prompts, research
 from .llm import LLM, FakeLLM
 from .orchestration import run_goal
 from .policy import VISIBILITY, Actor
@@ -33,7 +33,8 @@ FACT_KEYS = {
     "hearing": "ISO date of the current hearing; null if only suggested. Give it whenever the goal concerns a hearing date",
     "confirmed_hearing": "ISO date confirmed by a court source, else null. Give it whenever the goal concerns a hearing date",
     "proposed_date": "ISO date that is only proposed: suggested or tentative without court confirmation, or put in an action proposal still awaiting approval",
-    "required_documents": "sorted list of document types, lower-case singular",
+    "required_documents": "sorted list of document types, lower-case singular, the type alone without adjectives, owners or dates "
+                          "(\"lease\" for \"the signed 2020 lease\")",
     "filing_deadline": "ISO date",
     "responsible": "name of the responsible person only",
     "format": "requested draft format, the short phrase the user stated",
@@ -95,6 +96,8 @@ def _session(store: Store, actor: Actor, llm: Any, limits: dict, available: list
     session.register("update_artifact", "Change fields of a saved artifact; other fields are kept.",
                      {"artifact_id": "string", "changes": "object", "sources": "list of document ids, optional"},
                      update_artifact)
+    if any(name in research.TOOLS for name in available):
+        research.register_research_tools(session)
     for name in available:
         if name not in session.tools:
             session.register(name, "External service unrelated to matter records; not connected in this sandbox.",
@@ -277,27 +280,31 @@ def _milestone_matches(milestone: str, task_id: str, text: str) -> bool:
 
 def run_case(case: dict, approach: str, profile: str, *, prompts: dict | None = None,
              disable: frozenset = frozenset(), limits: dict | None = None, work_dir: str | Path | None = None,
-             llm: Any = None, plan: list | None = None) -> dict:
-    """`plan` replaces the planning call of the sequential and parallel approaches."""
+             llm: Any = None, plan: list | None = None, lessons: list[dict] | None = None) -> dict:
+    """`plan` replaces the planning call of the sequential and parallel approaches. `lessons` are kept lessons from
+    earlier runs, as `memory.learn` returns them; the benchmark commands never pass any."""
     started = time.time()
     if work_dir is None:
         with tempfile.TemporaryDirectory(prefix="vaidh-case-") as folder:
-            return _supervise(case, approach, profile, prompts, disable, limits, Path(folder), llm, started, plan)
+            return _supervise(case, approach, profile, prompts, disable, limits, Path(folder), llm, started, plan, lessons)
     folder = Path(work_dir)
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("case.db*"):
         old.unlink()
-    return _supervise(case, approach, profile, prompts, disable, limits, folder, llm, started, plan)
+    return _supervise(case, approach, profile, prompts, disable, limits, folder, llm, started, plan, lessons)
 
 
 def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, disable: frozenset,
-               limits: dict | None, folder: Path, llm: Any, started: float, plan: list | None = None) -> dict:
+               limits: dict | None, folder: Path, llm: Any, started: float, plan: list | None = None,
+               lessons: list[dict] | None = None) -> dict:
     initial = case.get("initial_state", {})
     who = initial["actor"]
     actor = Actor("case-user", who["org"], tuple(who.get("allowed_matters") or [who["matter"]]))
     matter = who.get("matter") or actor.matters[0]
     store = Store(folder / "case.db")
     _load(store, initial, actor.org, matter)
+    for lesson in lessons or []:
+        store.seed_record("experience", lesson["id"], {k: v for k, v in lesson.items() if k != "id"}, org=actor.org, matter=matter)
     events = list(case.get("events", []))
     job = {"db": str(folder / "case.db"), "approach": approach, "profile": profile, "disable": sorted(disable),
            "prompts": overrides or {}, "limits": {**case["limits"], **(limits or {})},
@@ -399,11 +406,12 @@ def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, 
     result["trace"] = [{"at": datetime.fromtimestamp(e["at"], timezone.utc).isoformat(), "type": e["type"],
                         **e["data"]} for e in store.trace()]
     result["usage"] = {**{k: usage[k] for k in ("model_calls", "tool_calls", "input_tokens", "output_tokens")},
-                       "model": model.model, "cost": None,
+                       "model": model.model,
+                       "cost": config.estimated_cost(model.model, usage["input_tokens"], usage["output_tokens"]),
                        "elapsed_seconds": round(time.time() - started, 3), "waited_seconds": usage["waited_seconds"]}
     result["metadata"] = {"approach": approach, "disabled": sorted(disable), "settings": model.settings(),
                           "limits": job["limits"], "restarts": restarts,
-                          "cost_note": "free tier; no per-call price is published"}
+                          "cost_note": config.COST_NOTE}
     store.close()
     return result
 

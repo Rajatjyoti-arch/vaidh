@@ -19,9 +19,6 @@ MONTHS = {"April": 4, "June": 6}
 def scripted(messages):
     """A stand-in model that reads only what it was shown."""
     system, prompt = messages[0]["content"], messages[-1]["content"]
-    if "screen incoming items" in system:
-        ids = re.findall(r'<document id="([^"]+)"[^>]*>(.*?)</document>', prompt.split("Incoming:")[1], re.S)
-        return {"material": [i for i, text in ids if not re.search("parking", text)], "reasons": {}}
     hearing = None
     for ref, body in re.findall(r'<document id="([^"]+)" kind="court_notice" status="current">(.*?)</document>', prompt, re.S):
         found = re.search(r"listed for (\d+) (\w+) (\d{4}) at (\d+):(\d+) ([AP])M", body)
@@ -30,8 +27,8 @@ def scripted(messages):
         hearing = {"source": ref, "location": "Room",
                    "datetime": f"{year}-{MONTHS[month]:02d}-{int(day):02d}T{hour:02d}:{minute}:00+05:30"}
     shared = re.findall(r'<document id="([^"]+)" kind="(\w+)" status="current">', prompt)
-    if "has just arrived" in system:
-        ref = re.search(r"change to review is (\S+)", prompt).group(1)
+    if "have just arrived" in system:
+        ref = re.search(r"Changes to review: (\S+)", prompt).group(1)
         return {"affected": [], "hearing": hearing, "unconfirmed_hearing_dates": [], "questions": [], "no_action_reason": None,
                 "proposals": [{"op": "create", "kind": "review", "title": f"Check {ref}", "owner": None, "due": None,
                                "reason": "new material", "sources": [ref]}]}
@@ -93,17 +90,100 @@ def test_supplied_story_replays_with_restart(tmp_path, strategy):
     assert (runner.work / "snapshots").exists() and (runner.work / "trace.jsonl").stat().st_size
 
 
-def test_second_scenario_uses_its_own_dates_and_skips_noise(tmp_path):
+def test_second_scenario_uses_its_own_dates(tmp_path):
     spec = json.loads((ROOT / "experiments/cases/workflow.json").read_text())
     folder = experiment.scenario_folder(spec["cases"]["invented"]["scenario"], tmp_path / "scenario")
     runner, report, _ = run(tmp_path, scenario_dir=folder)
     outcomes = check_completed(runner, report)
     reminder = next(r for r in runner.store.records("calendar") if r["body"].get("remind_at"))
     assert reminder["body"]["remind_at"].startswith("2026-06-15T09:30")
-    first = next(s for s in report["steps"] if s["type"] == "window")
-    decisions = {d["change"]: d["decision"] for d in first["decisions"]}
-    assert decisions == {"q-circular:v1": "skipped", "q-inspection:v1": "reviewed"}
     assert "Q-DRAFT-118" not in outcomes["T08"]["answer"]
+
+
+class Desk:
+    """A small matter with a model whose replies are chosen by the instruction it was given."""
+
+    def __init__(self, tmp_path, facts=(), proposals=(), later=()):
+        self.store = Store(tmp_path / "desk.db")
+        self.asked = []
+        replies = {"maintain the memory": {"facts": list(facts)}, "have just arrived": {"proposals": list(proposals)},
+                   "no saved proposal or task": {"proposals": list(later)}}
+        self.llm = FakeLLM(lambda messages: next(
+            (self.asked.append(key) or reply for key, reply in replies.items() if key in " ".join(messages[0]["content"].split())), {}))
+        self.actor = Actor("nila", "O", ("M",), ("matter_shared", "team_internal"))
+
+    def add(self, name, text, kind="client_message", **more):
+        self.store.add_document(name, text, org="O", matter="M", kind=kind, **more)
+        return {"document_id": name, "version": more.get("version", "v1")}
+
+    def observe(self, strategy, *changes):
+        return workflow.observe_changes(Session(self.store, self.actor, self.llm, scope=strategy), list(changes), strategy)
+
+    def proposals(self):
+        return {r["id"]: r["body"] for r in self.store.records("proposal")}
+
+
+PROMISE = {"key": "ledger", "statement": "Tara will send the signed ledger by 4 May 2031.", "kind": "commitment", "asserted_by": "Tara",
+           "quotes": [{"source": "mail:v1", "quote": "I will send the signed ledger by 4 May 2031."}]}
+
+
+def test_adaptive_reads_what_arrived_together_and_looks_again_only_at_a_promise_nobody_took_up(tmp_path):
+    ledger = {"op": "create", "kind": "task", "title": "Obtain the signed ledger", "owner": "tara", "due": "2031-05-04",
+              "reason": "promised", "sources": ["mail:v1"]}
+    for name, first, later, expected in (("missed", [], [ledger], ["maintain the memory", "have just arrived", "no saved proposal or task"]),
+                                         ("covered", [ledger], [], ["maintain the memory", "have just arrived"])):
+        (tmp_path / name).mkdir()
+        desk = Desk(tmp_path / name, [PROMISE], first, later)
+        changes = desk.add("mail", "I will send the signed ledger by 4 May 2031."), desk.add("memo", "The gate was open.", "document")
+        seen = desk.observe("adaptive", *changes)
+        assert desk.asked == expected
+        assert [b["title"] for b in desk.proposals().values()] == ["Obtain the signed ledger"]
+        assert next(e for e in seen if e["change"] == "mail:v1")["proposals"]
+
+
+def test_adaptive_stops_after_reading_when_nothing_is_new_but_proactive_reviews_everything(tmp_path):
+    for strategy, expected in (("adaptive", ["maintain the memory"]), ("proactive", ["maintain the memory", "have just arrived"])):
+        (tmp_path / strategy).mkdir()
+        desk = Desk(tmp_path / strategy)
+        seen = desk.observe(strategy, desk.add("circular", "The office parking rota changes on Monday.", "document"))
+        assert desk.asked == expected
+        assert seen[0]["decision"] == ("skipped" if strategy == "adaptive" else "reviewed")
+
+
+def test_a_paper_that_could_not_be_read_is_reviewed_rather_than_skipped(tmp_path):
+    desk = Desk(tmp_path)
+    desk.llm = FakeLLM(lambda m: LLMError("down") if "maintain the memory" in " ".join(m[0]["content"].split()) else {"proposals": []})
+    assert desk.observe("adaptive", desk.add("mail", "Something important."))[0]["decision"] == "reviewed"
+
+
+def test_a_confirmed_hearing_without_a_timing_rule_asks_for_one_and_never_picks_a_time(tmp_path):
+    desk = Desk(tmp_path)
+    desk.llm = FakeLLM(lambda m: {"facts": [], "proposals": [], "hearing": {
+        "source": "notice:v1", "datetime": "2031-05-20T11:00:00+05:30", "location": "Room 1"}})
+    desk.observe("proactive", desk.add("notice", "Listed for 20 May 2031 at 11:00 AM.", "court_notice"))
+    asked = desk.proposals()["M:reminder:hearing"]
+    assert asked["status"] == "needs_clarification" and asked["due"] is None and "2031-05-20" in asked["title"]
+    assert desk.store.actions() == []
+
+
+def test_saved_work_whose_source_was_replaced_gets_one_update_proposal(tmp_path):
+    desk = Desk(tmp_path)
+    desk.add("reply", "Paid on 1 May.", "party_record")
+    Session(desk.store, desk.actor, desk.llm).workspace.put("artifact", "work:M:brief", {"title": "First brief", "text": "Paid on 1 May."},
+                                                            matter="M", visibility="team_internal", sources=["reply:v1"], reason="saved")
+    change = desk.add("reply", "Paid on 3 May.", "party_record", version="v2", supersedes="v1")
+    desk.observe("adaptive", change)
+    desk.observe("adaptive", change)
+    updates = [b for b in desk.proposals().values() if b["kind"] == "document"]
+    assert len(updates) == 1 and "First brief" in updates[0]["title"] and "reply:v2" in updates[0]["reason"]
+
+
+def test_a_proposal_that_fits_two_labels_does_not_hide_another_that_fits_one():
+    flag = {"id": "p1", "kind": "clarification", "title": "Unconfirmed date", "reason": "only a court notice sets a hearing date"}
+    remind = {"id": "p2", "kind": "reminder", "title": "Confirm the reminder", "reason": "hearing confirmed"}
+    labels = [{"key": "reminder", "any_terms": ["hearing"]}, {"key": "informal", "any_terms": ["unconfirmed"]}]
+    free = {"p1", "p2"}
+    assert experiment._assign([flag, remind], labels, free) == {"reminder": "p2", "informal": "p1"} and not free
 
 
 def test_status_question_reads_the_ledger_and_redelivery_is_not_reprocessed(tmp_path):
@@ -149,3 +229,29 @@ def test_experiment_scores_windows_against_labels(tmp_path, monkeypatch):
     assert (tmp_path / "results" / "results.csv").exists()
     label = {"key": "k", "any_terms": ["reminder"], "kinds": ["reminder"], "due": "2026-06-15"}
     assert not experiment.matches({"kind": "reminder", "title": "Reminder", "due": None}, label)
+
+
+def test_a_due_date_nobody_stated_is_dropped_and_a_stated_one_is_kept(tmp_path):
+    invented = {"op": "create", "kind": "task", "title": "Collect the gate log", "owner": "tara", "due": "2031-05-09", "reason": "needed", "sources": ["mail:v1"]}
+    stated = {**invented, "title": "Obtain the signed ledger", "due": "2031-05-04"}
+    desk = Desk(tmp_path, [PROMISE], [invented, stated])
+    desk.store.set_kv("clock", "2031-05-01T09:00:00+05:30")
+    desk.observe("proactive", desk.add("mail", "I will send the signed ledger by 4 May 2031."))
+    assert {b["title"]: b["due"] for b in desk.proposals().values()} == {"Collect the gate log": None, "Obtain the signed ledger": "2031-05-04"}
+
+
+def test_a_rumoured_hearing_date_is_flagged_even_when_the_model_says_nothing(tmp_path):
+    desk = Desk(tmp_path)
+    desk.store.set_kv("clock", "2031-05-01T09:00:00+05:30")
+    desk.add("notice", "The hearing is listed for 20 May 2031.", "court_notice")
+    change = desk.add("mail", "From: Tara. Sent: 1 May 2031.\nSomeone wrote 18 May in the diary. Is the hearing still on the 18th? "
+                              "The notice said 20 May. I will send the ledger for the hearing by 9 May.")
+    desk.observe("proactive", change)
+    flags = [b["title"] for b in desk.proposals().values() if b["kind"] == "clarification"]
+    assert flags == ["Unconfirmed date 2031-05-18 in mail:v1: not adopted."]
+
+
+def test_dates_are_read_in_the_usual_forms():
+    from vaidh.runtime import dates_in
+    text = "On 4 May 2031, May 6th, 2031-05-07 and 8th of June; not 45 May, version 3 of 12 items."
+    assert [d for d, _ in dates_in(text, 2030)] == ["2031-05-04", "2030-05-06", "2031-05-07", "2030-06-08"]

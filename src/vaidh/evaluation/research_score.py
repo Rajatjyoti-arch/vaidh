@@ -34,7 +34,19 @@ _STOP = set("a an and any are as at be by can do does for from has have if in in
             "that the their this those to was were which while who with without".split())
 
 
+_development: dict | None = None
+
+
+def use_development_set(content: dict) -> None:
+    """Score against the practice questions of experiments/cases/research_dev.json instead of the supplied reference."""
+    global _development
+    _development = {"questions": content["questions"], "evidence": content["evidence"],
+                    "texts": {(d["document_id"], d["version"]): d["text"] for q in content["questions"] for d in q["documents"]}}
+
+
 def _reference() -> dict:
+    if _development:
+        return _development
     return json.loads((config.DATA_DIR / "research" / "reference_evidence.json").read_text())
 
 
@@ -43,6 +55,8 @@ def _question(question_id: str) -> dict:
 
 
 def _source(document_id: str, version: str) -> str | None:
+    if _development and (document_id, version) in _development["texts"]:
+        return _development["texts"][(document_id, version)]
     try:
         if version in ("clean_v1", "rag_plain", "rag_metadata"):
             return data.source_text(document_id, version)

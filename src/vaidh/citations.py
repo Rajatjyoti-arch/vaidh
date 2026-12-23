@@ -13,7 +13,7 @@ from .llm import LLMError
 from .runtime import BudgetExceeded, Session, fence
 
 # Section titles written by workflow.py. The page decides what to call them.
-SECTIONS = {"Party assertions (not findings)", "Confirmed by source", "Unknown or missing", "Research", "Findings", "Missing evidence",
+SECTIONS = {"Party assertions (not findings)", "Confirmed by source", "Unknown or missing", "Research", "Findings", "The record", "Missing evidence",
             "Suggested checks", "Questions", "Open proposals (none is approved or executed)", "Saved actions, from the ledger"}
 _ABBREVIATED = re.compile(r"(?:^|[\s(])(?:v|vs|Pvt|Ltd|Co|Corp|Inc|Mr|Mrs|Ms|Dr|Smt|Shri|No|Nos|Rs|Art|Sec|Ors|Anr|St|[A-Z])\.$")
 _CLAIMS = ("", "Party assertions (not findings)", "Confirmed by source")
@@ -101,8 +101,12 @@ def locate(text: str, quote: str) -> tuple[int, int] | None:
     return (where[found.start()], where[found.end() - 1] + 1) if found else None
 
 
-def attach(session: Session, statements: list[dict], sources: dict[str, str]) -> list[dict]:
-    """Add checked quotes to the statements. Without a model or a match they keep the sources they already name."""
+def attach(session: Session, statements: list[dict], sources: dict[str, str], full: dict[str, str] | None = None) -> list[dict]:
+    """Add checked quotes to the statements. Without a model or a match they keep the sources they already name.
+
+    `full` gives the whole text of a source of which only a part is shown to the model: positions refer to the whole.
+    """
+    full = full or {}
     claims = [s for s in statements if s["section"] in _CLAIMS and s["kind"] in ("text", "row")][:24]
     if claims and sources:
         listed = "\n".join(f"{n}. {fence(s['text'])}" + (f" (sources: {', '.join(s['refs'])})" if s["refs"] else "")
@@ -122,7 +126,7 @@ def attach(session: Session, statements: list[dict], sources: dict[str, str]) ->
                 dropped += 1
                 continue
             statement = claims[number - 1]
-            span = locate(sources[ref], str(item.get("quote") or ""))
+            span = locate(full.get(ref, sources[ref]), str(item.get("quote") or ""))
             if span is None or (statement["refs"] and ref not in statement["refs"]):
                 dropped += 1
             elif not any(c["ref"] == ref for c in statement["cites"]):

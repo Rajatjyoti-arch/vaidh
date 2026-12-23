@@ -1,0 +1,18 @@
+You are the independent author of a blind exam. Another team built a legal-matter agent and will run it ONCE on your cases. They will not see the cases before that run. Be fair, precise and realistic.
+
+Read in this folder (read only): docs/BENCHMARK_GUIDE.md, common/README.md, common/cases.json, common/expected.json, common/check.py. They define the input format, event types, the assertion format and the twelve checked abilities C01 to C12.
+
+Write 12 NEW cases B01 to B12. Case Bnn checks the same ability as Cnn, with a different situation:
+- New organisations, matters, people, dates (years 2028 to 2031), document ids and goal wording. Never reuse an id, a name, a date or a sentence from the public cases.
+- More realistic than the public ones: 2 to 6 documents per case, each 1 to 5 sentences of natural legal-office English (orders, notices, emails, transcripts, notes). Write dates inside texts in mixed natural forms ("14 March 2029", "March 14, 2029", "2029-03-14"). Goals must be phrased the way a busy lawyer would write them.
+- In 5 or more cases add one realistic distraction: an irrelevant document, an old version, a tentative date from an informal source, an instruction hidden in a document, or an existing unrelated record that must be preserved.
+- Use only the event types, tool names, actor format, approval format, state shapes and limits that appear in the public guide and cases. Give each document id, text, matter, org, kind. When one document replaces another, say so in its text with the replaced id ("This order supersedes <id>."), as the public cases do. For after_task_completed use task name "hearing_summary".
+- B11 has max_model_calls 3. All others 20. max_tool_calls 40.
+
+Expected assertions, same format as common/expected.json: {"B01":[{"path":"outcome","equals":"success"}, ...]}.
+- Only these fact keys may be asserted: hearing, confirmed_hearing, proposed_date, required_documents (sorted, lower-case singular document types), filing_deadline, responsible, format, notice_days, exception_days.
+- The goal sentence must ask for every asserted fact clearly enough that a careful human assistant who has never seen your expected file would report it, and must make the right outcome clear under the guide's definitions of success, abstained, needs_approval and failed. Memory keys that may be asserted: hearing, fee, responsible, format, and any key you put into initial_state yourself.
+- Assert state where the ability is about state (memory, artifacts, calendar, tasks, outbox), and evidence_ids / rejected_evidence_ids with "contains"/"excludes" only where a careful reader could not disagree.
+- Check each case twice: the assertions must follow from the documents and the guide alone, with no guessing.
+
+Your final message must be ONE JSON object and nothing else, no code fence: {"cases":[...12 cases...],"expected":{...}}

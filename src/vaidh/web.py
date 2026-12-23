@@ -230,10 +230,14 @@ def source(store: Store, actor: Actor, ref: str) -> dict:
 
 # -- live steps, read from the trace the agent writes anyway -------------------------------------------------
 _THINKING = {"extract": "Noted the facts in it", "answer": "Drafted an answer", "route": "Decided how to work", "synthesis": "Put the findings together",
-             "repair": "Corrected the draft", "review": "Worked out what this changes", "gate": "Decided whether it matters",
+             "repair": "Corrected the draft", "review": "Worked out what this changes", "follow_up": "Looked again at what had no follow-up",
              "plan": "Made a plan", "round": "Read court judgments", "verify": "Checked each finding against the judgment",
              "claims": "Tested the claims against the judgments", "position": "Built the case for it", "challenge": "Argued the opposite",
              "reconcile": "Weighed both sides", "reopen": "Looked again at open points", "cite": "Looked for the exact words"}
+
+
+_LIBRARY = {"list_resources": "looked at what the library offers", "search_courts": "searched 230 judgments", "read_judgment": "opened a judgment",
+            "court_unit": "used a saved analysis", "follow_citations": "followed the cases a judgment cites"}
 
 
 def _step(row: dict, names: dict[str, str], seen: dict) -> dict | None:
@@ -245,6 +249,11 @@ def _step(row: dict, names: dict[str, str], seen: dict) -> dict | None:
         titles = list(dict.fromkeys(seen["read"].values()))
         return {"id": "read", "text": f"Read {len(seen['read'])} documents" if len(titles) > 1 else f"Read {titles[0]}",
                 "detail": ", ".join(titles)}
+    if kind == "tool_call" and (label := _LIBRARY.get(event.get("tool"))):
+        used = seen.setdefault("library", [])
+        what = str((event.get("input") or {}).get("unit_id") or "").replace("_", " ")
+        used.append(f"{label}{f' ({what})' if what else ''}" + ("" if event.get("status") == "ok" else ", not available"))
+        return {"id": "library", "text": "Used the court library", "detail": "; ".join(dict.fromkeys(used))}
     if kind == "model_call":
         if event.get("status") != "ok":
             return {"id": f"m{row['seq']}", "text": "The model did not answer this step", "tone": "bad"}
@@ -261,7 +270,8 @@ def _step(row: dict, names: dict[str, str], seen: dict) -> dict | None:
     if kind == "verification":
         return {"id": "facts", "text": "Checked the facts in the draft" if event.get("passed") else "Found a fact without support, so correcting it"}
     if kind == "plan" and event.get("change"):
-        return {"id": f"m{row['seq']}", "text": f"Reviewing {names.get(event['change'], 'a new document')}"}
+        refs = event["change"] if isinstance(event["change"], list) else [event["change"]]
+        return {"id": f"m{row['seq']}", "text": f"Reviewing {' and '.join(names.get(r, 'a new document') for r in refs)}"}
     if kind == "defer" and event.get("change"):
         return {"id": f"m{row['seq']}", "text": f"Nothing to do for {names.get(event['change'], 'a new document')}",
                 "detail": str(event.get("reason") or "")}

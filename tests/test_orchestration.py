@@ -427,3 +427,79 @@ def test_failed_model_calls_are_counted_and_shown():
     assert experiment.verdict([], 0) == "PASS"
     assert experiment.verdict([], 1) == "DEGRADED (1 failed model calls) PASS"
     assert experiment.verdict(["outcome"], 0) == "FAIL ['outcome']"
+
+
+def test_a_kept_lesson_reaches_the_prompt_as_advice_and_an_empty_store_adds_nothing(monkeypatch):
+    from vaidh import retrieval
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
+    seen = []
+    llm = FakeLLM(lambda m: seen.append(m[-1]["content"]) or {"final": {"outcome": "success", "facts": {}, "answer": "Done."}})
+    case = {"goal": "Correct the saved date.", "initial_state": {"actor": {"org": "O", "matter": "M"}, "documents": []},
+            "available_tools": ["read_memory"], "limits": {"max_model_calls": 4, "max_tool_calls": 4}}
+    lesson = {"id": "lesson-1", "lesson": "Correct the saved record, not only the answer.", "trigger": []}
+    run_case(case, "single", "dev", llm=llm, lessons=[lesson])
+    run_case(case, "single", "dev", llm=llm)
+    assert "not facts about this matter" in seen[0] and lesson["lesson"] in seen[0] and "LESSONS" not in seen[-1]
+
+
+def test_a_task_can_use_what_an_earlier_task_found():
+    from vaidh.orchestration import _fill
+    results = {"find": {"result": [{"document_id": "sc-1"}, {"document_id": "sc-2"}]}, "one": {"result": {"total": 3}}, "none": {"result": []}}
+    assert _fill({"document_id": "$find.document_id", "n": "$one.total", "q": "costs $5.50"}, results) == {
+        "document_id": "sc-1", "n": 3, "q": "costs $5.50"}
+    assert _fill({"document_id": "$none.document_id", "x": "$gone.y"}, results) == {"document_id": "$none.document_id", "x": "$gone.y"}
+
+
+def test_library_judgments_can_be_cited_only_after_a_library_tool_returned_them(monkeypatch):
+    from vaidh import retrieval
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
+    real, never = "sc-eeb77cf166077664", "sc-efbf193a24e75f12"
+    script = [{"tool_calls": [{"tool": "court_unit", "args": {"unit_id": "conclusions", "document_id": real}}]},
+              {"final": {"outcome": "success", "facts": {}, "answer": "Sent back.", "evidence_ids": [real, never]}}]
+    case = {"goal": "What was ordered?", "initial_state": {"actor": {"org": "O", "matter": "M"}, "documents": []},
+            "available_tools": ["court_unit", "list_resources"], "limits": {"max_model_calls": 4, "max_tool_calls": 4}}
+    llm = FakeLLM(script)
+    result = run_case(case, "single", "dev", llm=llm)
+    assert result["evidence_ids"] == [real] and "COURT LIBRARY" in llm.calls[0][-1]["content"]
+
+
+def small_case(goal, *docs, calls=8, **state):
+    return {"goal": goal, "initial_state": {"actor": {"org": "O", "matter": "M"}, "documents": [
+        {"id": i, "kind": k, "text": t, "org": "O", "matter": "M"} for i, k, t in docs], **state},
+        "available_tools": ["read_document", "prepare_action", "apply_action", "write_memory"], "limits": {"max_model_calls": calls, "max_tool_calls": 20}}
+
+
+def test_only_the_adaptive_approach_skips_a_separate_reader_for_a_short_paper():
+    plan = {"route": "plan", "tasks": reads("a", analyse="study it")}
+    final = {"final": {"outcome": "success", "facts": {}, "answer": "Done.", "evidence_ids": ["a"]}}
+    reply = lambda m: (final if "RESULTS SO FAR" in m[-1]["content"] else {"finding": "x"} if "TASK:" in m[-1]["content"] else plan)
+    for approach, text, readers in (("proposed", "Short.", 0), ("proposed", "Long. " * 400, 1), ("parallel", "Short.", 1)):
+        result = run_case(small_case("Study a.", ("a", "document", text)), approach, "dev", llm=FakeLLM(reply))
+        assert sum(e["type"] == "model_call" and e["purpose"] == "analyse" for e in result["trace"]) == readers, (approach, len(text))
+
+
+def test_the_agent_is_told_when_few_calls_are_left():
+    final = {"final": {"outcome": "success", "facts": {}, "answer": "Done."}}
+    for calls, told in ((3, True), (12, False)):
+        llm = FakeLLM(lambda m: final)
+        run_case(small_case("Say hello.", calls=calls), "single", "dev", llm=llm)
+        assert ("MODEL CALLS LEFT" in llm.calls[0][-1]["content"]) is told
+
+
+@pytest.mark.parametrize("approach", ["single", "proposed"])
+def test_a_citation_found_not_to_support_its_claim_is_rejected_in_every_approach(approach):
+    docs = ("rule", "legal_source", "The notice period is 12 days."), ("other", "legal_source", "Rent is due in 9 days.")
+    read = {"tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in ("rule", "other")]}
+    final = {"final": {"outcome": "success", "facts": {"notice_days": 12}, "answer": "It is 12 days; the cited rule is about rent.",
+                       "evidence_ids": ["rule", "other"], "citations_checked": [{"source": "other", "supports": False}]}}
+    result = run_case(small_case("Check the memo citing other.", *docs), approach, "dev", llm=FakeLLM([{**read, "route": "direct"}, final]))
+    assert result["evidence_ids"] == ["rule"] and result["rejected_evidence_ids"] == ["other"]
+
+
+def test_a_date_that_is_only_proposed_does_not_make_an_unconfirmed_hearing_a_success():
+    docs = (("mail", "client_email", "Perhaps 2031-04-02 suits the court. Nothing has come from it."),)
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "mail"}}]}
+    final = {"final": {"outcome": "success", "facts": {"confirmed_hearing": None, "proposed_date": "2031-04-02"}, "answer": "Not confirmed.",
+                       "evidence_ids": ["mail"]}}
+    result = run_case(small_case("Has the court confirmed a hearing?", *docs), "proposed", "dev", llm=FakeLLM([read, final]))
+    assert result["outcome"] == "abstained" and result["facts"]["proposed_date"] == "2031-04-02"
