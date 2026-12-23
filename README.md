@@ -61,7 +61,7 @@ Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 
 | Profile | Model | Used for |
 |---|---|---|
-| `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | All measured runs |
+| `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | All measured runs, except the AI judge |
 | `dev` | `deepseek-v4-flash:free` (Token Harbor) | Development only |
 | `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison |
 | `alt`, `local` | DeepSeek V4.1 Flash, Ollama | Spare; not used in measured runs |
@@ -97,7 +97,7 @@ VAIDH_PROFILE=main python check.py --output proposed.json --agent <repo>/.venv/b
 
 Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
 
-**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest.
+**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest. `results/progress.jsonl` records the commit of each cell.
 `post_fix` runs repeat a comparison after a fault was found in its final run; both are kept and never pooled.
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
@@ -140,7 +140,7 @@ I led this project: its direction, its scope and the engineering decisions behin
 ## Reused work and AI assistance
 
 **Libraries and data:** NumPy, Streamlit, Sentence Transformers with the supplied `bge-m3` encoder, pytest and the supplied
-data pack. Published ideas are credited in [docs/INSPIRATION.md](docs/INSPIRATION.md); no source code was copied from them.
+data pack. Published ideas are credited in [docs/INSPIRATION.md](docs/INSPIRATION.md); I did not copy source code from them.
 
 **AI assistance:** I used Claude Code for AI-assisted coding, and OpenAI Codex and Gemini (Antigravity) for code review.
 The review reports are in [docs/reviews](docs/reviews).
