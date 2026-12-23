@@ -293,6 +293,7 @@ function drawTalk(at = state.history.length - 1) { // -1 opens the start page
   if (state.sources.length && (state.updates || state.hearing)) jobs.push(["When is the hearing?", () => ask("When is the hearing?")]);
   if (state.sources.length && !state.updates) jobs.push(["What should happen next?", () => ask("What should happen next in this case, and who should do it?")]);
   if (state.sources.length) jobs.push(["Where do the two sides disagree?", () => ask("Where do the two sides disagree?")]);
+  if (state.sources.length && p.member) jobs.push(["Which judgments help us, and what could the other side answer?", () => ask("Which judgments could help us in this dispute, and what could the other side answer with?")]);
   if (state.research[0]) jobs.push([state.research[0].short, () => researchSheet(state.research[0])]);
   $("talk").replaceChildren(...(history.length ? history.map(e => h("div", { class: "turn" }, mine(e.question), answer(e))) : [h("div", { class: "hello" },
     h("h1", {}, state.sources.length ? `What should we work on, ${p.name}?` : "This case is empty."),

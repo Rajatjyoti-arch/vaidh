@@ -97,14 +97,17 @@ def _tables(stamp: tuple) -> list[dict]:
         mine = [r for r in rows if r["experiment"] == name and r["approach"] in NAMES]
         approaches = {r["approach"] for r in mine}
         # A table shows one phase and one model, never a mix: the one that covers most approaches, then a repeat after a fix
-        # before the first measurement, then the one with most runs. For an evaluator the model is part of what is compared.
+        # before the first measurement, then the latest. For an evaluator the model is part of what is compared.
         groups: dict[tuple, list[dict]] = {}
-        for r in mine:
+        latest: dict[tuple, int] = {}
+        for position, r in enumerate(mine):
             if r["raw_trace"] not in outages:
-                groups.setdefault((r["phase"], "" if name == "evaluators" else r["model"]), []).append(r)
+                key = (r["phase"], "" if name == "evaluators" else r["model"])
+                groups.setdefault(key, []).append(r)
+                latest[key] = position
         (phase, model), good = max(groups.items(), key=lambda g: (
             len({r["approach"] for r in g[1]}), PHASES.index(g[0][0]) if g[0][0] in PHASES else 0,
-            len({r["raw_trace"] for r in g[1]}))) if groups else (("final", ""), [])
+            latest[g[0]])) if groups else (("final", ""), [])
         lines = []
         for approach in [a for a in NAMES if a in approaches]:
             held = [r for r in good if r["approach"] == approach]
