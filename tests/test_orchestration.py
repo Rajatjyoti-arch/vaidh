@@ -1,4 +1,5 @@
 """Offline tests with scripted models. The subprocess tests load these scripts by name in the worker."""
+import importlib.util
 import json
 import os
 import re
@@ -356,3 +357,45 @@ def test_sentences_that_claim_nothing_are_accepted(tmp_path, answer):
 def test_claim_wordings_are_challenged(tmp_path, answer):
     s = approved(tmp_path, [READ, said(answer), said(answer)])
     assert run_goal(s, "g", "proposed").outcome == "failed"
+
+
+@pytest.mark.parametrize("approach", ["sequential", "parallel", "proposed"])
+def test_plan_that_only_lists_documents_is_repaired(tmp_path, approach):
+    listing = [{"id": "list", "tool": "list_documents", "args": {}, "depends_on": []}]
+
+    def script(messages):
+        system = messages[0]["content"]
+        if "Choose how to handle" in system:
+            return {"route": "plan", "tasks": listing}
+        if "Plan only the information" in system:
+            return {"tasks": reads("a", "b") if "only listed documents" in messages[-1]["content"] else listing}
+        return final()
+
+    s = session(tmp_path, [doc("a", "one"), doc("b", "two")], script)
+    assert run_goal(s, "g", approach).outcome == "success"
+    events = s.store.trace()
+    assert [e["data"]["error"] for e in events if e["type"] == "plan_error"] == ["plan_only_lists_documents"]
+    assert [e["data"]["input"]["document_id"] for e in events
+            if e["type"] == "tool_call" and e["data"]["tool"] == "read_document"] in (["a", "b"], ["b", "a"])
+
+
+def test_overlap_metrics_count_real_concurrency():
+    path = Path(__file__).resolve().parents[1] / "experiments" / "orchestration.py"
+    spec = importlib.util.spec_from_file_location("orchestration_experiment", path)
+    experiment = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(experiment)
+
+    def task(start, end, agent="worker:analyst"):
+        return {"type": "task_finished", "agent": agent, "started_at": start, "ended_at": end}
+
+    def call(end, seconds, waited=0.0, cached=False):
+        return {"type": "model_call", "at": f"2031-01-01T00:00:{end:09.6f}+00:00", "seconds": seconds,
+                "waited": waited, "cached": cached}
+
+    # Tasks a, b overlap; b, c overlap; c starts as a ends, which is not overlap. The main task is not counted.
+    trace = [task(0, 4), task(2, 6), task(4, 8), task(0, 9, "main"),
+             call(4, 4), call(6, 4), call(8, 4),  # the third call starts as the first ends
+             call(9, 9, waited=8), call(5, 5, cached=True)]  # mostly waiting for its turn; never sent
+    assert experiment.overlapping_pairs(trace) == 2
+    assert experiment.max_calls_in_flight(trace) == 2
+    assert experiment.overlapping_pairs([]) == experiment.max_calls_in_flight([]) == 0

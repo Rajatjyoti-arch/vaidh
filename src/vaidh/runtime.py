@@ -97,7 +97,7 @@ class Session:
                                cached=reply.cached)
         self.event("model_call", purpose=purpose, status="ok", model=reply.model, attempts=reply.attempts,
                    cached=reply.cached, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
-                   seconds=round(reply.latency, 3), finish_reason=reply.finish_reason, messages=messages, output=reply.text)
+                   seconds=round(reply.latency, 3), waited=round(reply.waited, 3), finish_reason=reply.finish_reason, messages=messages, output=reply.text)
         return reply
 
     # -- tools --------------------------------------------------------------------------------

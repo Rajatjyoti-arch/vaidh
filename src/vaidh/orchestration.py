@@ -58,7 +58,8 @@ Never send a placeholder final with a look-up. A final may accompany tool_calls 
 PLAN = prompts.register("orchestration.plan", """
 Plan only the information gathering needed for the goal; writing memory, artifacts and actions happens afterwards at synthesis.
 Return {"tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}.
-Independent tasks should not depend on each other. Set "analyse" to an instruction only when a result needs separate study (comparing or checking several sources); a task with no tool analyses the results of its depends_on. Use the fewest tasks that cover the goal.
+The documents index is already given: never plan to list documents. Nothing can be read after a fixed plan, so plan one task for each document or question that must be read.
+Independent tasks should not depend on each other. Set "analyse" to an instruction for each independent piece that needs its own study; a task with no tool analyses the results of its depends_on. Use the fewest tasks that do this.
 """)
 
 ROUTE = prompts.register("orchestration.route", """
@@ -66,7 +67,7 @@ Choose how to handle the goal and give the first step in the same reply.
 Simple (a few look-ups, a saved fact, one action): {"route":"direct","tool_calls":[{"tool":"name","args":{}}],"final":null}
 or, when nothing needs to be looked up or done: {"route":"direct","final":{"outcome":"success|abstained|needs_approval|failed","facts":{},"answer":"short","evidence_ids":[],"rejected_evidence_ids":[],"questions":[]}}
 Complex (several sources or parts to cross-check, or a brief to prepare): {"route":"plan","tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}
-In a plan, list only information gathering; set "analyse" only when a result needs separate study.
+In a plan, list only information gathering. The documents index is already given, so never plan to list documents: plan one task for each document or question that must be read, and set "analyse" for each independent piece that needs its own study.
 """)
 
 ANALYSE = prompts.register("orchestration.analyse", """
@@ -308,9 +309,20 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = ()) -> list[
     return ordered
 
 
+def _repair_plan(run: _Run, tasks: list) -> list:
+    """A plan that only lists documents repeats the index and reads nothing: ask once for one that reads."""
+    if not (_documents(run) and tasks and all(isinstance(t, dict) and t.get("tool") == "list_documents" for t in tasks)):
+        return tasks
+    run.session.event("plan_error", error="plan_only_lists_documents")
+    data = _ask(run, "orchestration.plan", _context(run) + "\nYour plan only listed documents, which the index already "
+                "shows. Plan a task for each document that must be read.", "plan",
+                lambda d: isinstance(d.get("tasks"), list))
+    return tasks if data is None else data["tasks"]
+
+
 def _plan(run: _Run) -> list[dict] | None:
     data = _ask(run, "orchestration.plan", _context(run), "plan", lambda d: isinstance(d.get("tasks"), list))
-    return None if data is None else _validate_plan(run, data["tasks"])
+    return None if data is None else _validate_plan(run, _repair_plan(run, data["tasks"]))
 
 
 def _run_task(run: _Run, task: dict, results: dict[str, dict]) -> dict:
@@ -452,7 +464,7 @@ def _proposed(run: _Run) -> dict | None:
         return None
     if isinstance(data.get("tasks"), list):
         run.session.event("route", route="plan")
-        return _planned(run, _validate_plan(run, data["tasks"]), 4, None)
+        return _planned(run, _validate_plan(run, _repair_plan(run, data["tasks"])), 4, None)
     run.session.event("route", route="direct")
     final = _act(run, first=data)
     arrived = _done(run, "synthesis", "answer drafted")
