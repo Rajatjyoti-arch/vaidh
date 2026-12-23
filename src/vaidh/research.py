@@ -868,8 +868,9 @@ def _first_round(work: _Work, seeds: list[str]) -> list[tuple[str, int, int]]:
     opening = re.split(r"(?<=[.?!])\s+", work.question.strip(), maxsplit=1)[0]
     asked = work.search(work.question, 6) if opening != work.question.strip() else []
     stated = work.search(opening, 6)
-    lead = list(dict.fromkeys([*known, *(p[0] for p in _weave(asked, stated))]))[:5]
-    return list(dict.fromkeys((work.search(opening, 3 * len(lead), lead) if lead else []) + _weave(asked, stated)))
+    # Few judgments read far beat many read a little: see experiments/retrieval_check.py.
+    lead = list(dict.fromkeys([*known, *(p[0] for p in _weave(asked, stated))]))[:3]
+    return list(dict.fromkeys((work.search(opening, 5 * len(lead), lead) if lead else []) + _weave(asked, stated)))
 
 
 def _retrieve_verify(work: _Work, draft: _Draft, seeds: list[str]) -> str:

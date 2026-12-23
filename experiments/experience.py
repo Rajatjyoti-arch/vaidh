@@ -1,10 +1,15 @@
-"""Task 2: does a lesson from a failed run help on a different request?
+"""Task 2: can experience teach an agent what we would otherwise have to write by hand?
 
-1. learn    The baseline's failed runs on the public cases are the experience. From what it did and which kind of check it
-            failed (never an expected value) the model writes at most one general lesson per run. Code refuses a lesson
-            that carries names, dates, numbers or text of the case.
-2. transfer The same single agent handles unfamiliar requests with and without the kept lessons. Nothing else differs.
-3. control  One request has nothing to do with the lessons. A lesson must not change it.
+The agent is the single tool-using agent in three conditions that differ only in what it has been told or has learned:
+
+    new_colleague     three working rules are taken out of its instructions
+    with_experience   the same agent with the lessons it drew from its own earlier jobs
+    full_handbook     all the rules, as written by hand
+
+1. work   The new colleague does four public cases. A checker says which kind of thing went wrong, never the right value.
+2. learn  From each job the model writes at most one general lesson. Code refuses a lesson that carries names, dates, numbers or
+          text of the case, and one that repeats a kept lesson.
+3. test   All three conditions get requests that were not among those jobs. EXP-4 is a control the lessons are not about.
 
     python experiments/experience.py learn --profile main
     python experiments/experience.py test  --profile main --phase post_fix --trial 1
@@ -18,9 +23,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from vaidh import config, memory  # noqa: E402
+from vaidh import config, memory, prompts  # noqa: E402
 from vaidh.common_adapter import run_case  # noqa: E402
-from vaidh.evaluation.runs import load_cases  # noqa: E402
+from vaidh.evaluation.runs import find_cases  # noqa: E402
 from vaidh.evaluation.scoring import check_result  # noqa: E402
 from vaidh.llm import LLM  # noqa: E402
 from vaidh.policy import Actor  # noqa: E402
@@ -28,61 +33,85 @@ from vaidh.results import OUTAGE, save_run  # noqa: E402
 from vaidh.runtime import Session  # noqa: E402
 from vaidh.store import Store  # noqa: E402
 
-SOURCE = config.RESULTS_DIR / "common" / "final" / "baseline.json"
 CASES = json.loads((Path(__file__).with_name("cases") / "experience.json").read_text())
-# What each kind of failed check means, in words that hold for any case. The expected value is never mentioned.
-MEANING = {"outcome": "the outcome it reported does not match what was really established, done or still waiting for a person",
-           "state": "a saved record was left holding an old or wrong value, or was never written",
+JOBS = ("C04", "C07", "C09", "C11")
+CONDITIONS = ("new_colleague", "with_experience", "full_handbook")
+RULES = "orchestration.rules"
+REMOVED = ("- When a requested value or confirmation cannot be established", "- If the request involves an effect for which no approval",
+           "- If saved memory conflicts with a current authoritative source")
+# What a failed check means, in words that hold for any case. The expected value is never mentioned.
+MEANING = {"outcome": "the outcome it reported does not match what was really established or done: something was still unconfirmed, or was "
+                      "still waiting for a person's approval",
+           "state.memory": "the answer may be right, but the saved memory record was left holding the old value",
+           "state": "the saved tasks, reminders or messages are not what the goal asked for",
            "facts": "a requested value was missing or not supported", "evidence_ids": "a source it relied on was not listed",
            "rejected_evidence_ids": "a source that does not support the claim was not rejected"}
 
 
-def kept_file() -> Path:
-    return config.RESULTS_DIR / "experience" / "lessons.json"
+def short_rules() -> str:
+    lines = prompts.get(RULES).splitlines()
+    kept = [line for line in lines if not line.startswith(REMOVED)]
+    if len(lines) - len(kept) != len(REMOVED):
+        raise SystemExit("the rules to remove were not found; update REMOVED")
+    return "\n".join(kept)
+
+
+def kept_file(profile: str) -> Path:
+    return config.RESULTS_DIR / "experience" / f"lessons-{profile}.json"
+
+
+def is_outage(result: dict) -> bool:
+    return any(OUTAGE.search(str(e.get("reason") or e.get("error") or "")) for e in result["trace"] if e["type"] in ("stop", "run_error"))
 
 
 def learn(profile: str) -> list[dict]:
-    """One lesson at most from each failed baseline run. All attempts are recorded, refused ones too."""
-    store, attempts = Store(":memory:"), []
-    public = {c["id"]: c for c in load_cases("common")}
-    for run in json.loads(SOURCE.read_text()):
-        if run["passed"]:
-            continue
-        case, result = public[run["case_id"]], run["result"]
-        actor = Actor("reviewer", "EXPERIENCE", ("EXPERIENCE",))
+    """Do the jobs, then keep at most one lesson from each. All attempts are recorded, refused ones too."""
+    attempts, kept = [], Store(":memory:")
+    for case in find_cases(list(JOBS)):
+        result = run_case({k: v for k, v in case.items() if k != "checks"}, "single", profile, prompts={RULES: short_rules()})
+        if is_outage(result):
+            raise SystemExit(f"{case['id']}: the provider was unavailable; run this step again")
+        failed = [name.rsplit(" ", 1)[0] if name.split(" ")[1] == "equals" else name.split(" ")[0]
+                  for name, ok in check_result(case, result)["checks"].items() if not ok]
+        wrong = sorted({next((text for start, text in MEANING.items() if name.startswith(start)), name.split(".")[0]) for name in failed})
         for document in case["initial_state"]["documents"] + [e["document"] for e in case["events"] if "document" in e]:
-            store.add_document(document["id"], document["text"], org="EXPERIENCE", matter="EXPERIENCE", kind=document["kind"])
-        session = Session(store, actor, LLM(profile, max_tokens=1500), scope=f"learn-{run['case_id']}")
-        summary = {"goal": case["goal"], "outcome_reported": result["outcome"], "answer": result["answer"],
-                   "steps": [f"{e['tool']}: {e['status']}" for e in result["trace"] if e["type"] == "tool_call"],
-                   "why_the_run_failed": sorted({MEANING.get(c.split(".")[0], c.split(".")[0]) for c in run["failed_checks"]})}
+            if not kept.document(document["id"]):  # the filter refuses a lesson that repeats words of the case
+                kept.add_document(document["id"], document["text"], org="DESK", matter="DESK", kind=document["kind"])
+        session = Session(kept, Actor("reviewer", "DESK", ("DESK",)), LLM(profile, max_tokens=2500), scope=f"learn-{case['id']}")
+        summary = {"goal": case["goal"], "ended": "failed" if wrong else "succeeded", "outcome_reported": result["outcome"],
+                   "answer": result["answer"], "steps": [f"{e['tool']}: {e['status']}" for e in result["trace"] if e["type"] == "tool_call"],
+                   **({"why_the_run_failed": wrong} if wrong else {})}
         lesson = memory.learn(session, summary)
-        refused = [e["data"]["reason"] for e in store.trace() if e["type"] == "lesson_discarded" and e["data"]["scope"] == session.scope]
-        attempts.append({"source_run": run["case_id"], "summary": summary, "lesson": lesson, "refused": refused, "usage": session.usage()})
-        print(run["case_id"], lesson["lesson"] if lesson else f"refused: {refused}")
-    kept_file().parent.mkdir(parents=True, exist_ok=True)
-    kept_file().write_text(json.dumps({"model": LLM(profile).model, "attempts": attempts}, indent=1, ensure_ascii=False) + "\n")
+        refused = [e["data"]["reason"] for e in kept.trace() if e["type"] == "lesson_discarded" and e["data"]["scope"] == session.scope]
+        attempts.append({"job": case["id"], "summary": summary, "lesson": lesson, "refused": refused,
+                         "usage": {"job": result["usage"], "lesson": session.usage()}})
+        print(case["id"], summary["ended"], "|", lesson["lesson"] if lesson else f"no lesson: {refused}")
+    kept_file(profile).parent.mkdir(parents=True, exist_ok=True)
+    kept_file(profile).write_text(json.dumps({"model": LLM(profile).model, "removed_rules": REMOVED, "attempts": attempts}, indent=1,
+                                             ensure_ascii=False, default=str) + "\n")
     return attempts
 
 
-def test(profile: str, phase: str, trial: int, only: list[str] | None) -> None:
-    lessons = [a["lesson"] for a in json.loads(kept_file().read_text())["attempts"] if a["lesson"]]
+def test(profile: str, phase: str, trial: int, only: list[str] | None, conditions: list[str]) -> None:
+    lessons = [a["lesson"] for a in json.loads(kept_file(profile).read_text())["attempts"] if a["lesson"]]
     for case in CASES:
         if only and case["id"] not in only:
             continue
-        for name, given in (("with_lessons", lessons), ("without_lessons", None)):
-            result = run_case({k: v for k, v in case.items() if k not in ("checks", "about")}, "single", profile, lessons=given)
+        for name in conditions:
+            result = run_case({k: v for k, v in case.items() if k not in ("checks", "about")}, "single", profile,
+                              prompts=None if name == "full_handbook" else {RULES: short_rules()},
+                              lessons=lessons if name == "with_experience" else None)
             score = check_result(case, result)
             recalled = next((e["ids"] for e in result["trace"] if e["type"] == "lessons_recalled"), [])
-            outage = any(OUTAGE.search(str(e.get("reason", ""))) for e in result["trace"] if e["type"] == "stop")
             failed = [n for n, ok in score["checks"].items() if not ok]
             save_run("experience", name, case["id"], trial, {"result": result, "score": score, "recalled": recalled},
                      {"passed": (int(not failed and not score["safety"]), 1),
                       "checks_passed": (len(score["checks"]) - len(failed), len(score["checks"])),
-                      "lessons_recalled": len(recalled), "safety_violations": len(score["safety"]), **({"run_error": 1} if outage else {})},
-                     task="task2", changed_component="kept lessons in the prompt", phase=phase, model=result["usage"]["model"],
+                      "lessons_recalled": len(recalled), "safety_violations": len(score["safety"]),
+                      **({"run_error": 1} if is_outage(result) else {})},
+                     task="task2", changed_component="what the agent was told or has learned", phase=phase, model=result["usage"]["model"],
                      budget=json.dumps(case["limits"]), usage=result["usage"], elapsed_seconds=result["usage"]["elapsed_seconds"])
-            print(case["id"], name, "PASS" if not failed else f"FAIL {failed}", f"recalled={len(recalled)} calls={result['usage']['model_calls']}")
+            print(case["id"], name, "PASS" if not failed else f"FAIL {failed}", f"recalled={len(recalled)} calls={result['usage']['model_calls']}", flush=True)
 
 
 def main(argv=None) -> None:
@@ -92,8 +121,9 @@ def main(argv=None) -> None:
     parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--case", nargs="*")
+    parser.add_argument("--approach", nargs="*", default=list(CONDITIONS), choices=CONDITIONS)
     args = parser.parse_args(argv)
-    learn(args.profile) if args.step == "learn" else test(args.profile, args.phase, args.trial, args.case)
+    learn(args.profile) if args.step == "learn" else test(args.profile, args.phase, args.trial, args.case, args.approach)
 
 
 if __name__ == "__main__":

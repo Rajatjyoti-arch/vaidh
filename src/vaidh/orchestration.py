@@ -49,6 +49,7 @@ Actions (effects happen only through prepare_action then apply_action). A calend
 - An action already committed (has a receipt) is done; a repeated notification gives no new approval. After a timeout the effect may be saved: repeat apply_action with the SAME action_id; never invent a new id.
 Memory and artifacts:
 - Memory keys: hearing, fee, responsible, format (another short key only if needed). A value is the bare value: a person's name without role words, an ISO date, or the short phrase as stated. Save only confirmed facts or facts the user states.
+- Saved memory can be older than the papers. When a listed document that has not been read could bear on the question, read it before answering from memory.
 - If saved memory conflicts with a current authoritative source, correct it with write_memory (with sources), then update_artifact every artifact whose depends_on names that key. Change nothing else.
 """)
 
