@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -47,13 +48,17 @@ class Reply:
 
 def parse_json(text: str) -> Any:
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S).strip()
-    decoder = json.JSONDecoder()
-    for match in re.finditer(r"[{\[]", text):
+    decoder, found, position = json.JSONDecoder(), None, 0
+    while match := re.compile(r"[{\[]").search(text, position):
         try:
-            return decoder.raw_decode(text[match.start():])[0]
+            value, position = decoder.raw_decode(text, match.start())
         except json.JSONDecodeError:
+            position = match.end()
             continue
-    return None
+        if isinstance(value, dict):
+            return value
+        found = value if found is None else found  # a list counts only when no object follows
+    return found
 
 
 def _pace(profile: config.ModelProfile) -> float:
@@ -118,14 +123,14 @@ class LLM:
                     self._cache_put(key, reply)
                 return reply
             except urllib.error.HTTPError as error:
-                last = f"HTTP {error.code}: {self._scrub(error.read().decode(errors='replace')[:1500])}"
+                last = f"HTTP {error.code}: {self._scrub(error.read().decode(errors='replace'))[:1500]}"
                 self._log(None, last)
                 if error.code not in (400, 408, 409, 429) and error.code < 500:
                     raise LLMError(last, attempt) from None
                 if error.code == 400 and "json" not in last.lower():
                     raise LLMError(last, attempt) from None
                 delay = _retry_delay(error.headers.get("retry-after"), last, attempt)
-            except (urllib.error.URLError, TimeoutError, KeyError, IndexError, json.JSONDecodeError, OSError) as error:
+            except (OSError, http.client.HTTPException, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
                 last = self._scrub(f"{type(error).__name__}: {error}")
                 self._log(None, last)
                 delay = 2.0 * attempt

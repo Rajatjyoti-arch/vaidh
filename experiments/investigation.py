@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from vaidh import config, data, research, retrieval  # noqa: E402
 from vaidh.llm import LLM  # noqa: E402
 from vaidh.policy import Actor  # noqa: E402
-from vaidh.results import save_run  # noqa: E402
+from vaidh.results import OUTAGE, save_run  # noqa: E402
 from vaidh.runtime import Session  # noqa: E402
 from vaidh.store import Store  # noqa: E402
 
@@ -95,7 +95,8 @@ def run_cell(question_id: str, strategy: str, profile: str, args, llm) -> Path:
 
 def score_cell(question_id: str, strategy: str, profile: str, args, llm, scorer) -> None:
     folder = config.RESULTS_DIR / "raw" / "investigation" / f"{strategy}-{profile}"
-    runs = sorted(folder.glob(f"{question_id}-t{args.trial}-{args.phase}*.json"), key=lambda p: p.stat().st_mtime)
+    runs = sorted((p for p in folder.glob(f"{question_id}-t{args.trial}-{args.phase}*.json")
+                   if not OUTAGE.search(p.read_text())), key=lambda p: p.stat().st_mtime)
     if not runs:
         print(f"{question_id} {strategy}/{profile}: no saved run to score")
         return

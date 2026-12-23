@@ -12,7 +12,7 @@ from typing import Any
 
 from . import data, prompts, retrieval
 from .llm import LLMError
-from .runtime import BudgetExceeded, Session, words
+from .runtime import BudgetExceeded, Session, fence, words
 
 STRATEGIES = ("retrieve_verify", "iterative", "adversarial")
 TOOLS = ("search_courts", "read_judgment", "court_unit", "follow_citations")
@@ -357,6 +357,9 @@ class _Work:
     def load_client_documents(self) -> None:
         listing = self.tool("list_documents") or []
         for row in listing:
+            if row["visibility"] == "lawyer_private":  # an investigation is shared with the team
+                self.note("Lawyer-private documents were left out of this investigation.")
+                continue
             doc = self.tool("read_document", document_id=row["document_id"], version=row["version"])
             if doc:
                 self.client[(row["document_id"], row["version"])] = {**doc, "sentences": _split(doc["text"])}
@@ -400,8 +403,8 @@ class _Work:
                 if (document_id, i) in done:
                     continue
                 label = self.role(document_id, i)
-                text = _court_sentences()[document_id][i]["text"][:1500].replace("</passage", "< /passage")
-                lines.append(f"{self.tag(document_id, 'clean_v1', i)} {f'[{label}] ' if label else ''}{text}")
+                text = _court_sentences()[document_id][i]["text"][:1500]
+                lines.append(f"{self.tag(document_id, 'clean_v1', i)} {f'[{label}] ' if label else ''}{fence(text)}")
                 done.add((document_id, i))
             block = (f'<passage doc="{document_id}" case="{record["title"]}" date="{record["decision_date"]}">\n'
                      + "\n".join(lines) + "\n</passage>")
@@ -418,7 +421,7 @@ class _Work:
     def client_block(self, budget: int = 6500) -> str:
         blocks, size = [], 0
         for (document_id, version), doc in self.client.items():
-            lines = [f"{self.tag(document_id, version, i)} {s['text']}" for i, s in enumerate(doc["sentences"])]
+            lines = [f"{self.tag(document_id, version, i)} {fence(s['text'])}" for i, s in enumerate(doc["sentences"])]
             block = (f'<client_document doc="{document_id}" version="{version}" kind="{doc["kind"]}" '
                      f'status="{doc["status"]}">\n' + "\n".join(lines) + "\n</client_document>")
             if size + len(block) > budget:
@@ -491,6 +494,8 @@ class _Work:
 
     def exists(self, item: dict) -> bool:
         text = self.full_text(item.get("document_id"), item.get("source_version"))
+        if not all(type(item.get(k)) is int for k in ("start", "end")):
+            return False
         return text is not None and bool(item.get("text")) and text[item.get("start"):item.get("end")] == item["text"]
 
     def context(self, item: dict, around: int = 450, cap: int = 1800) -> str | None:
@@ -514,8 +519,8 @@ class _Work:
             doc = self.client[(document_id, version)]
             who = f"client document {document_id}:{version} ({doc['kind']})"
         cited = text[start:end][:cap]
-        return (f"<passage from=\"{who}\">\n{text[max(0, start - around):start]}\n>> {cited}\n"
-                f"{text[end:end + around]}\n</passage>")
+        return (f"<passage from=\"{who}\">\n{fence(text[max(0, start - around):start])}\n>> {fence(cited)}\n"
+                f"{fence(text[end:end + around])}\n</passage>")
 
 
 # -- drafting ------------------------------------------------------------------------------------
@@ -878,7 +883,7 @@ def _claim_block(work: _Work, number: int, claim: str, evidence: list[dict]) -> 
             parts.append(work.render([(document_id, inside[0], inside[-1])], 2000))
         else:
             parts.append(f'<client_document doc="{document_id}" version="{version}">\n' + "\n".join(
-                f"{work.tag(document_id, version, i)} {sentences[i]['text']}" for i in inside) + "\n</client_document>")
+                f"{work.tag(document_id, version, i)} {fence(sentences[i]['text'])}" for i in inside) + "\n</client_document>")
     flag = " (uses absolute wording)" if _ABSOLUTE.search(claim) else ""
     return f"CLAIM Q{number}{flag}: {claim}\n" + ("\n".join(parts) or "(no passage found)")
 

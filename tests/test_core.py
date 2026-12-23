@@ -72,7 +72,10 @@ def test_only_permitted_people_approve_or_execute(store):
         store.record_approval("x", DEV, REMINDER, SOURCE, matter="A", action_id="r1")
     session(store).tool("prepare_action", action_id="r1", payload=REMINDER, sources=SOURCE)
     approve(store)
-    assert "actor_may_not_execute" in session(store, MEERA).tool("apply_action", action_id="r1").error
+    reader = Actor("reader", "O1", ("A",), ("matter_shared", "team_internal"), can_execute=False)
+    assert "actor_may_not_execute" in session(store, reader).tool("apply_action", action_id="r1").error
+    # The client is not told that an internal action exists.
+    assert session(store, MEERA).tool("apply_action", action_id="r1").error == "denied: unknown_action"
     assert "unknown_action" in session(store, FARAH).tool("apply_action", action_id="r1").error
     with pytest.raises(PolicyError):
         Workspace(store, NISHA).put("calendar", "sneaky", {})

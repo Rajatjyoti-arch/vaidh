@@ -17,6 +17,12 @@ No source code was copied from these projects. Ideas marked *adopted* were built
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT) | Everything is a plugin | Not adopted: one application, few tools |
 | [Anthropic, long-running harnesses](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents) | Structured handoff between sessions; separate evaluator | Confirms saved-state context after restart and an independent judge model |
 
+## Review methods used
+
+- [Cloudflare security-audit skill](https://github.com/cloudflare/security-audit-skill): attack classes and evidence rules for a
+  focused, source-only audit.
+- [ponytail](https://github.com/DietrichGebert/ponytail) (MIT): quality audit, smallest complete fix, delete before adding.
+
 ## Research that shapes our hypotheses
 
 - [Towards a Science of Scaling Agent Systems](https://arxiv.org/abs/2512.08296): extra agents tend to have negative

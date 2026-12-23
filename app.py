@@ -77,7 +77,8 @@ def show_update(runner, actor):
     if ui.internal(actor, matter):
         for error in out["errors"]:
             st.error(error)
-        for entry in out["decisions"]:
+        shown = {f"{c['document_id']}:{c['version']}" for c in readable}
+        for entry in (d for d in out["decisions"] if d["change"] in shown):
             st.text(f"{entry['change']}: {entry['decision']} ({entry['reason']})")
 
 

@@ -1,0 +1,29 @@
+# Independent reviews and what was done
+
+| Review | Method | Outcome |
+|---|---|---|
+| `codex-core-review.md` | OpenAI Codex, free review of the core | 4 defects, all fixed |
+| `helium-research-evaluation-review.md` | Gemini Helium, research and scoring | 10 findings, all addressed |
+| `audit-codex-security.md`, `audit-agy-security.md` | [Cloudflare security-audit skill](https://github.com/cloudflare/security-audit-skill), focused source-only mode | see below |
+| `audit-codex-ponytail.md`, `audit-agy-ponytail.md` | [ponytail](https://github.com/DietrichGebert/ponytail) quality audit | see below |
+
+Every finding was checked against the code first. Each confirmed defect has a test in `tests/test_audit.py` that failed
+before the fix.
+
+## The most important one
+
+**Lawyer-private notes reached team-visible briefs.** The structured memory context included a private note in general
+requests, and the saved brief was marked `team_internal`. Every measured story run before the fix contains such a brief.
+The experiment reported zero disclosures because it checked answers only, not saved records. Now private records enter only
+when the request is about them, the result stays private, and a `stored_leaks` metric compares saved text with its sources.
+
+## Accepted, not changed
+
+- **The agent may save facts to memory without a separate approval** (Codex 2). The assignment asks for a memory that
+  evolves. Such facts are internal, carry their source and version, and can be revised or deleted. Tasks, reminders and
+  messages do need exact approval.
+- **A deletion hides the same words from everyone on the matter** (Helium security 10). This is intended: a deleted passage
+  should not survive for less privileged readers.
+- **A proposal without a due date can match a dated task label.** This rule was written down before the runs.
+- **Two copies of the runner started by hand at the same moment** could run the same cell twice. Raw files can no longer
+  overwrite each other; the runner is meant to be started once.

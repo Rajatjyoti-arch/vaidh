@@ -173,22 +173,12 @@ def records(store: Store, actor: Actor, kind: str) -> list[dict]:
 
 
 # -- approvals ---------------------------------------------------------------------------------------
-def _may_see(store: Store, actor: Actor, action: dict) -> bool:
-    if not actor.may_access(action["org"], action["matter"], "team_internal"):
-        return False
-    for ref in action["sources"]:
-        doc = store.document(ref["document_id"], ref["version"])
-        if doc and not actor.may_access(doc["org"], doc["matter"], doc["visibility"]):
-            return False
-    return True
-
-
 def actions(store: Store, actor: Actor, status: str) -> list[dict]:
-    return [a for a in store.actions(status) if _may_see(store, actor, a)]
+    return [a for a in store.actions(status) if store.may_see_action(a, actor)]
 
 
 def ledger(store: Store, actor: Actor) -> list[dict]:
-    visible = {a["action_id"] for a in store.actions() if _may_see(store, actor, a)}
+    visible = {a["action_id"] for a in store.actions() if store.may_see_action(a, actor)}
     return [r for r in store.ledger() if r["action_id"] in visible]
 
 

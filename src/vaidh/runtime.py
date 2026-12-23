@@ -9,12 +9,13 @@ import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from . import prompts as prompt_registry
 from .llm import LLMError, Reply
 from .policy import Actor, PolicyError
-from .store import Store, Workspace
+from .store import Store, Workspace, source_ref
 
 
 class BudgetExceeded(RuntimeError):
@@ -181,6 +182,31 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKC", text).lower())
 
 
+def fence(text: str) -> str:
+    """Untrusted text that cannot close the tag it is quoted in."""
+    return text.replace("</", "< /")
+
+
+def distinctive(text: str) -> set[str]:
+    """Long numbers and five-word runs: specific enough that finding one elsewhere means it was copied."""
+    numbers = {n.replace(",", "") for n in re.findall(r"\b(?!(?:19|20)\d\d\b)\d[\d,]{3,}\b", text)}  # years are common
+    tokens = re.findall(r"[a-z0-9]+", text.lower())
+    return numbers | {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4)}
+
+
+def mentions_date(text: str, value: str) -> bool:
+    """Whether the text states this ISO date, day, month and year, in a usual form."""
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return False
+    name = f"(?:{day:%B}|{day:%b})"
+    patterns = [value, rf"\b0?{day.day}(?:st|nd|rd|th)?\s+(?:of\s+)?{name},?\s+{day.year}",
+                rf"\b{name}\s+0?{day.day}(?:st|nd|rd|th)?,?\s+{day.year}",
+                rf"\b0?{day.day}[/.-]0?{day.month}[/.-]{day.year}"]
+    return any(re.search(p, text, re.I) for p in patterns)
+
+
 def _doc_summary(doc: dict) -> dict:
     return {"document_id": doc["doc_id"], "version": doc["version"], "kind": doc["kind"], "status": doc["status"],
             "superseded_by": doc["superseded_by"], "visibility": doc["visibility"]}
@@ -218,9 +244,9 @@ def register_matter_tools(s: Session) -> None:
         matter = payload.get("matter") or s.actor.matters[0]
         if matter not in s.actor.matters:
             raise PolicyError("matter not permitted")
-        for ref in sources:
-            ref = ref if isinstance(ref, dict) else {"document_id": str(ref).split(":")[0]}
-            ws.document(ref["document_id"])
+        for ref in map(source_ref, sources):
+            if ws.document(ref["document_id"], ref["version"])["matter"] != matter:
+                raise PolicyError("source belongs to another matter")
         store.propose_action(action_id, payload, sources, org=s.actor.org, matter=matter, intent_id=intent_id,
                              proposed_by=s.actor.actor_id)
         decision = store.check_action(action_id, s.actor)
@@ -238,7 +264,7 @@ def register_matter_tools(s: Session) -> None:
 
     def check_action(action_id: str) -> dict:
         action = store.action(action_id)
-        if not action or not s.actor.may_access(action["org"], action["matter"], "team_internal"):
+        if not store.may_see_action(action, s.actor):
             raise PolicyError("unknown_action")
         decision = store.check_action(action_id, s.actor)
         return {"action_id": action_id, "status": action["status"], "receipt": store.receipt(action_id),

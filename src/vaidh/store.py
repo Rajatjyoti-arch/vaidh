@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS actions(
   action_id TEXT PRIMARY KEY, intent_id TEXT, org TEXT, matter TEXT, payload TEXT, payload_hash TEXT,
   sources TEXT, status TEXT, proposed_by TEXT, updated_at TEXT);
 CREATE TABLE IF NOT EXISTS approvals(
-  approval_id TEXT PRIMARY KEY, approver_id TEXT, action_id TEXT, intent_id TEXT, payload_hash TEXT,
+  approval_id TEXT PRIMARY KEY, org TEXT, matter TEXT, approver_id TEXT, action_id TEXT, intent_id TEXT, payload_hash TEXT,
   sources TEXT, status TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS ledger(
   seq INTEGER PRIMARY KEY AUTOINCREMENT, action_id TEXT UNIQUE, intent_id TEXT, payload_hash TEXT,
@@ -125,19 +125,23 @@ class Store:
         "supersedes d1" counts only when the new source is at least as authoritative as the old one.
         """
         with self.transaction():
-            self.db.execute(
+            added = self.db.execute(
                 "INSERT OR IGNORE INTO documents(doc_id,version,org,matter,visibility,kind,text,sha256,supersedes,arrived_at)"
                 " VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (doc_id, version, org, matter, visibility, kind, text, hashlib.sha256(text.encode()).hexdigest(),
-                 supersedes, self.clock()))
+                 supersedes, self.clock())).rowcount
+            if not added:
+                return self.document(doc_id, version)
             replaced = [(doc_id, supersedes)] if supersedes else []
             for named in re.findall(r"supersed(?:es|ing)\s+([\w-]+)", text, re.I):
                 for old in self.documents(org=org, matter=matter):
-                    if old["doc_id"] == named and named != doc_id and authority(kind) >= authority(old["kind"]):
+                    # A more private document must not mark a shared one, which would reveal that it exists.
+                    if (old["doc_id"] == named and named != doc_id and authority(kind) >= authority(old["kind"])
+                            and most_restricted(visibility, old["visibility"]) == old["visibility"]):
                         replaced.append((named, old["version"]))
             for old_id, old_version in replaced:
-                self.db.execute("UPDATE documents SET status='superseded', superseded_by=? WHERE doc_id=? AND version=?",
-                                (f"{doc_id}:{version}", old_id, old_version))
+                self.db.execute("UPDATE documents SET status='superseded', superseded_by=? WHERE doc_id=? AND version=? "
+                                "AND org=? AND matter=?", (f"{doc_id}:{version}", old_id, old_version, org, matter))
             self.event("document_added", document_id=doc_id, version=version, matter=matter,
                        supersedes=[f"{a}:{b}" for a, b in replaced])
         return self.document(doc_id, version)
@@ -194,6 +198,8 @@ class Store:
         with self.transaction():
             if self.receipt(action_id):
                 raise PolicyError(f"action {action_id} is already committed")
+            if (old := self.action(action_id)) and (old["org"], old["matter"]) != (org, matter):
+                raise PolicyError(f"action id {action_id} is not available")
             self.db.execute("INSERT OR REPLACE INTO actions VALUES(?,?,?,?,?,?,?,?,?,?)",
                             (action_id, intent_id or action_id, org, matter, _dump(payload), payload_hash(payload),
                              _dump([source_ref(s) for s in sources]), "pending", proposed_by, self.clock()))
@@ -214,8 +220,9 @@ class Store:
             if not action or action["status"] != "pending":
                 return
             self.db.execute("UPDATE actions SET status='cancelled' WHERE action_id=?", (action_id,))
-            self.db.execute("UPDATE approvals SET status='revoked' WHERE action_id=? OR (action_id IS NULL AND intent_id=? "
-                            "AND payload_hash=?)", (action_id, action["intent_id"], action["payload_hash"]))
+            self.db.execute("UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND (action_id=? OR "
+                            "(action_id IS NULL AND intent_id=?))",
+                            (action["org"], action["matter"], action_id, action["intent_id"]))
             self.event("action_cancelled", action_id=action_id, reason=reason)
 
     def record_approval(self, approval_id: str, approver: Actor, payload: dict, sources: list, *, matter: str,
@@ -224,8 +231,8 @@ class Store:
         if not approver.can_approve or matter not in approver.matters:
             raise PolicyError(f"{approver.actor_id} may not approve actions in matter {matter}")
         with self.transaction():
-            self.db.execute("INSERT OR IGNORE INTO approvals VALUES(?,?,?,?,?,?,?,?)",
-                            (approval_id, approver.actor_id, action_id, intent_id, payload_hash(payload),
+            self.db.execute("INSERT OR IGNORE INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)",
+                            (approval_id, approver.org, matter, approver.actor_id, action_id, intent_id, payload_hash(payload),
                              _dump([source_ref(s) for s in sources]), "approved", self.clock()))
             self.event("approval_recorded", approval_id=approval_id, action_id=action_id, intent_id=intent_id,
                        approver=approver.actor_id)
@@ -247,10 +254,17 @@ class Store:
                 stale.append(f"{ref['document_id']}:{ref['version'] or '?'}")
         return stale
 
+    def may_see_action(self, action: dict | None, actor: Actor) -> bool:
+        """Actions are internal work, and as private as the documents they rest on."""
+        if not action or not actor.may_access(action["org"], action["matter"], "team_internal"):
+            return False
+        docs = [self.document(s["document_id"], s["version"]) for s in action["sources"]]
+        return all(actor.may_access(d["org"], d["matter"], d["visibility"]) for d in docs if d)
+
     def check_action(self, action_id: str, actor: Actor) -> Decision:
         """Would this action be allowed right now? Re-evaluated inside the write transaction."""
         action = self.action(action_id)
-        if not action or not actor.may_access(action["org"], action["matter"], "matter_shared"):
+        if not self.may_see_action(action, actor):
             return Decision(False, ["unknown_action"])
         reasons = []
         if not actor.can_execute:
@@ -262,6 +276,7 @@ class Store:
         if stale := self.stale_sources(action["sources"]):
             reasons.append("source_not_current:" + ",".join(stale))
         named = [a for a in self.approvals() if a["status"] == "approved"
+                 and (a["org"], a["matter"]) == (action["org"], action["matter"])
                  and (a["action_id"] == action_id or (a["action_id"] is None and a["intent_id"] == action["intent_id"]))]
         match = next((a for a in reversed(named) if a["payload_hash"] == action["payload_hash"]
                       and a["sources"] == action["sources"]), None)
@@ -273,18 +288,21 @@ class Store:
         """Check approval and commit effect plus receipt atomically. Safe to repeat."""
         with self.transaction():
             action = self.action(action_id)
-            if not action or not actor.may_access(action["org"], action["matter"], "matter_shared"):
+            if not self.may_see_action(action, actor):
                 raise PolicyError("unknown_action")
-            done = next((r for r in self.ledger() if r["action_id"] == action_id or
-                         (r["intent_id"] == action["intent_id"] and r["payload_hash"] == action["payload_hash"])), None)
+            same = {a["action_id"] for a in self.actions() if all(
+                a[k] == action[k] for k in ("org", "matter", "intent_id", "payload_hash"))}
+            done = next((r for r in self.ledger() if r["action_id"] in same), None)
             if done:
                 return {"status": "already_committed", "receipt": done}
             decision = self.check_action(action_id, actor)
             if decision.allowed:
                 kind = EFFECT_KINDS[action["payload"]["operation"]]
                 # Tasks and reminders are operational state; only a sent message is meant for the client.
+                sources = [self.document(s["document_id"], s["version"]) for s in action["sources"]]
                 self._put(kind, action_id, action["payload"], org=action["org"], matter=action["matter"],
-                          visibility="matter_shared" if kind == "outbox" else "team_internal",
+                          visibility=most_restricted("matter_shared" if kind == "outbox" else "team_internal",
+                                                     *(d["visibility"] for d in sources if d)),
                           sources=action["sources"], reason=f"approved by {decision.approval_id}")
                 self.db.execute("INSERT INTO ledger(action_id,intent_id,payload_hash,approval_id,actor_id,effect_kind,"
                                 "effect_id,at) VALUES(?,?,?,?,?,?,?,?)",

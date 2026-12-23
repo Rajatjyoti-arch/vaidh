@@ -4,12 +4,13 @@ from __future__ import annotations
 import csv
 import fcntl
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from . import config
 
-OUTAGE = "failed after"  # LLMError text once every retry of a call has been refused
+OUTAGE = re.compile(r"failed after \d+ attempts:")  # LLMError text once every retry of a call was refused
 
 FIELDS = ["experiment", "task", "question", "approach", "changed_component", "case_id", "trial", "phase", "model",
           "budget", "metric", "value", "numerator", "denominator", "input_tokens", "output_tokens", "model_calls",
@@ -24,10 +25,14 @@ def save_run(experiment: str, approach: str, case_id: str, trial: int, raw: dict
     folder = config.RESULTS_DIR / "raw" / experiment / approach
     folder.mkdir(parents=True, exist_ok=True)
     n, target = 1, folder / f"{case_id}-t{trial}-{phase}.json"
-    while target.exists():
-        n += 1
-        target = folder / f"{case_id}-t{trial}-{phase}-run{n}.json"
-    target.write_text(json.dumps(raw, indent=1, ensure_ascii=False, default=str))
+    while True:
+        try:
+            with target.open("x") as handle:  # exclusive, so two runners can never share one raw file
+                handle.write(json.dumps(raw, indent=1, ensure_ascii=False, default=str))
+            break
+        except FileExistsError:
+            n += 1
+            target = folder / f"{case_id}-t{trial}-{phase}-run{n}.json"
     usage = usage or {}
     base = {"experiment": experiment, "task": task, "question": question, "approach": approach,
             "changed_component": changed_component, "case_id": case_id, "trial": trial, "phase": phase, "model": model,
@@ -65,7 +70,7 @@ def mark_outages(paths: list[Path]) -> list[Path]:
         for path in paths:
             name = str(path.relative_to(config.RESULTS_DIR.parent))
             mine = [r for r in rows if r["raw_trace"] == name]
-            if mine and name not in flagged and OUTAGE in path.read_text():
+            if mine and name not in flagged and OUTAGE.search(path.read_text()):
                 writer.writerow({**mine[0], "metric": "run_error", "value": 1, "numerator": "", "denominator": ""})
                 hit.append(path)
     return hit

@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .llm import LLMError
-from .policy import VISIBILITY, PolicyError, authority, most_restricted
+from .policy import VISIBILITY, authority, most_restricted
 from .prompts import register
-from .runtime import BudgetExceeded, Outcome, Session, words
+from .runtime import BudgetExceeded, Outcome, Session, fence, words
 from .store import source_ref
 
 STRATEGIES = ("recent_history", "full_history", "summary", "structured")
@@ -211,8 +211,7 @@ def _material(session: Session, doc_refs: list | None, text: str | None) -> list
 
 def _block(doc: dict) -> str:
     replaces = f' replaces="{doc["supersedes"]}"' if doc.get("supersedes") else ""
-    body = doc["text"].replace("</source>", "")
-    return f'<source id="{_ref(doc)}" type="{doc["kind"]}"{replaces}>\n{body}\n</source>'
+    return f'<source id="{_ref(doc)}" type="{doc["kind"]}"{replaces}>\n{fence(doc["text"])}\n</source>'
 
 
 _INSTRUCTION = re.compile(
@@ -412,11 +411,17 @@ def repair(session: Session, changed_doc_ref: Any) -> dict:
                         verdicts[item["id"]] = {**item, "quotes": quotes, "kind_of_source": new_doc["kind"]}
         for (kind, rid), row in affected.items():
             verdict = verdicts.get(rid)
-            if kind == "memory" and verdict and verdict.get("change") in ("unchanged", "revised") and verdict["quotes"]:
+            usable = verdict and verdict["quotes"] and (verdict.get("change") == "unchanged" or (
+                verdict.get("change") == "revised" and str(verdict.get("statement") or "").strip()))
+            if kind == "memory" and usable:
                 body = row["body"]
                 kept = [q for q in body["quotes"] if _ref(q) not in old_refs]
-                update = {**body, "quotes": kept + verdict["quotes"], "authority": authority(verdict["kind_of_source"])}
-                if verdict["change"] == "revised" and str(verdict.get("statement") or "").strip():
+                kinds = [(session.store.document(q["document_id"], q["version"]) or {}).get("kind")
+                         for q in kept + verdict["quotes"]]
+                level = min(map(authority, kinds))
+                update = {**body, "quotes": kept + verdict["quotes"], "authority": level,
+                          "kind": "assertion" if body["kind"] == "court_confirmed" and level < 3 else body["kind"]}
+                if verdict["change"] == "revised":
                     previous = {k: v for k, v in body.items() if k != "previous"}
                     update.update(statement=str(verdict["statement"]).strip(), previous=[*body.get("previous", []), previous],
                                   qualifications=_strings(verdict.get("qualifications")))
@@ -438,6 +443,7 @@ class Context:
     items: list[dict] = field(default_factory=list)
     tokens: int = 0  # characters / 4, see TOKEN_LABEL
     dropped: list[str] = field(default_factory=list)
+    visibility: str = "matter_shared"  # strictest record considered, so work built on it can inherit this
 
 
 class _Packer:
@@ -543,11 +549,10 @@ def _line(row: dict, conflicts: set[str]) -> str:
     return f"{text} | source: {refs}"
 
 
-def _structured_context(session: Session, question: str, budget: int) -> Context:
-    ws = session.workspace
+def _structured_context(session: Session, question: str, budget: int, include_private: bool) -> Context:
     stones = _tombstones(session)
-    rows = [r for r in _facts(session, None)
-            if r["matter"] in session.actor.matters and r["status"] != "deleted"]
+    rows = [r for r in _facts(session, None) if r["matter"] in session.actor.matters and r["status"] != "deleted"
+            and (include_private or r["visibility"] != "lawyer_private")]
     current = [r for r in rows if r["status"] == "active" and not _superseded(session, r["sources"])]
     conflicts: dict[str, set[str]] = {r["id"]: set() for r in current}
     for a in current:
@@ -588,17 +593,21 @@ def _structured_context(session: Session, question: str, budget: int) -> Context
             refs = sorted({_ref(q) for q in body.get("quotes", [])})
             pack.add(f"{row['id']} (history)",
                      _redact(f"- [{row['id']}] {why}: {body['statement']} | source: {', '.join(refs)}", stones), refs)
-    return pack.done()
+    context = pack.done()
+    context.visibility = most_restricted("matter_shared", *(r["visibility"] for r in rows))
+    return context
 
 
-def build_context(session: Session, question: str, strategy: str, budget_tokens: int) -> Context:
+def build_context(session: Session, question: str, strategy: str, budget_tokens: int, *,
+                  include_private: bool = True) -> Context:
+    """`include_private=False` keeps lawyer-private facts out of structured context meant for team work."""
     if strategy not in STRATEGIES:
         raise ValueError(f"unknown strategy {strategy}; choose from {STRATEGIES}")
     with session.task(f"context:{strategy}", agent="memory"):
         if strategy == "summary":
             context = _summary_context(session, budget_tokens)
         elif strategy == "structured":
-            context = _structured_context(session, question, budget_tokens)
+            context = _structured_context(session, question, budget_tokens, include_private)
         else:
             context = _raw_context(session, budget_tokens, recent=strategy == "recent_history")
     session.event("context_built", strategy=strategy, tokens=context.tokens, token_measure=TOKEN_LABEL,
@@ -608,7 +617,7 @@ def build_context(session: Session, question: str, strategy: str, budget_tokens:
 
 # -- experience --------------------------------------------------------------------------------
 _MONTHS = r"january|february|march|april|june|july|august|september|october|november|december"
-_SPECIFIC = re.compile(rf"\d|\b({_MONTHS})\b|\b(lakh|crore|inr|rupees?|usd|dollars?)\b|\bsc-[0-9a-f]+", re.I)
+_SPECIFIC = re.compile(rf"\d|\b({_MONTHS})\b|\b(lakhs?|crores?|millions?|inr|rupees?|usd|dollars?)\b|\bsc-[0-9a-f]+", re.I)
 
 
 def _leak(session: Session, lesson_text: str, run_text: str) -> str:
@@ -659,7 +668,9 @@ def learn(session: Session, run_summary: Any) -> dict | None:
             return None
         lesson["source_run"] = session.scope
         rid = f"lesson-{_hash(_norm(lesson['lesson']))}"
-        session.workspace.put("experience", rid, lesson, reason="learned")
+        # The filter above is a safety net, not the boundary: lessons come from internal work, so they stay internal.
+        level = "team_internal" if "team_internal" in session.actor.visibility else "matter_shared"
+        session.workspace.put("experience", rid, lesson, visibility=level, reason="learned")
     session.event("lesson_kept", id=rid)
     return {"id": rid, **lesson}
 

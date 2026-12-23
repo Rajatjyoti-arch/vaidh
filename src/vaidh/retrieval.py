@@ -10,7 +10,7 @@ import math
 import os
 import unicodedata
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
@@ -31,15 +31,10 @@ class Hit:
     profile: str
     mode: str  # the mode actually used, which is "lexical" when the encoder is unavailable
     score: float
-    chunk_id: str
     source_version: str  # rag_plain or rag_metadata
     start: int
     end: int
     text: str
-    discovery_context: str | None = None  # generated prefix: never quote it as court text
-
-    def to_dict(self) -> dict:
-        return asdict(self)
 
 
 def encoder_status() -> dict:
@@ -150,8 +145,8 @@ def search(query: str, profile: str = "plain", k: int = 5, document_ids: list[st
             continue
         taken[group] += 1
         hits.append(Hit(chunk["document_id"], record["title"], record["decision_date"], profile, used,
-                        round(float(scores[row]), 6), chunk["chunk_id"], chunk["source_version"],
-                        int(chunk["source_start"]), int(chunk["source_end"]), chunk["text"], chunk.get("context_text")))
+                        round(float(scores[row]), 6), chunk["source_version"],
+                        int(chunk["source_start"]), int(chunk["source_end"]), chunk["text"]))
         if len(hits) >= k:
             break
     return hits

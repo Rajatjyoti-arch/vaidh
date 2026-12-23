@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -69,9 +70,13 @@ def optimise(profile: str, rounds: int, llm=None, run_case=None) -> dict:
         raise SystemExit("prompts are frozen; further tuning would invalidate the final results")
 
     def run(case, overrides):
-        return cached_run("prompt_optimisation", "tuning", case, profile, prompt_overrides=overrides,
-                          changed=f"{PROMPT_NAME}:{prompts.version(overrides[PROMPT_NAME])}",
-                          run_case=run_case)["result"]
+        for _ in range(3):
+            out = cached_run("prompt_optimisation", "tuning", case, profile, prompt_overrides=overrides,
+                             changed=f"{PROMPT_NAME}:{prompts.version(overrides[PROMPT_NAME])}", run_case=run_case)
+            if not out["outage"]:
+                return out["result"]
+            time.sleep(60)
+        raise SystemExit("provider unavailable; rerun to resume from the finished cases")  # never score an outage
 
     history = optimiser.optimise(run, check_result, load_cases("dev"), PROMPT_NAME, prompts.get(PROMPT_NAME),
                                  llm or LLM(profile, max_tokens=1500), max_rounds=rounds)

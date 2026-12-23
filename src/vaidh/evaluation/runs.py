@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .. import config, prompts
 from ..llm import LLM
-from ..results import save_run
+from ..results import OUTAGE, save_run
 from .scoring import check_result, events
 
 CASE_DIR = config.REPO_ROOT / "experiments" / "cases"
@@ -83,10 +83,11 @@ def cached_run(experiment: str, label: str, case: dict, profile: str, *, approac
     # An outage is kept as a trial but never reused, so rerunning the cell tries again.
     error = error or next((e.get("error") or e.get("reason") for e in events(result) if e.get("type") == "run_error"
                            or str(e.get("reason", "")).startswith("model unavailable")), None)
+    outage = bool(OUTAGE.search(str(error)))  # says nothing about the approach, so it is excluded from averages
     budgeted = {**case, "limits": {**case.get("limits", {}), **(limits or {})}}
     score = check_result(budgeted, result)
     if any(path.parent == config.RESULTS_DIR / "raw" / experiment / label for path in old):
-        return {"result": result, "score": score, "reused": True}
+        return {"result": result, "score": score, "reused": True, "outage": False}
 
     usage = result.get("usage") or {}
     passed = sum(score["checks"].values())
@@ -95,9 +96,9 @@ def cached_run(experiment: str, label: str, case: dict, profile: str, *, approac
     save_run(experiment, label, case["id"], trial, raw,
              {"passed": (int(all(score["checks"].values()) and not score["safety"]), 1),
               "checks_passed": (passed, len(score["checks"])), "safety_violations": len(score["safety"]),
-              **({"reused_run": 1} if old else {})},
+              **({"reused_run": 1} if old else {}), **({"run_error": 1} if outage else {})},
              task=experiment, changed_component=changed, phase=phase, model=settings["model"],
              budget=json.dumps({**(case.get("limits") or {}), **(limits or {}),
                                **({"max_tokens": max_tokens} if max_tokens else {})}, sort_keys=True), usage=usage,
              elapsed_seconds=usage.get("elapsed_seconds"), cost=usage.get("cost"))
-    return {"result": result, "score": score, "reused": bool(old)}
+    return {"result": result, "score": score, "reused": bool(old), "outage": outage}

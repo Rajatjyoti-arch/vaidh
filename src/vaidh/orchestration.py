@@ -14,13 +14,12 @@ import threading
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from datetime import date
 from typing import Any
 
 from . import prompts
 from .llm import LLMError
 from .policy import authority
-from .runtime import BudgetExceeded, Outcome, Session
+from .runtime import BudgetExceeded, Outcome, Session, mentions_date
 
 APPROACHES = ("single", "sequential", "parallel", "proposed")
 OUTCOMES = ("success", "abstained", "needs_approval", "failed")
@@ -140,7 +139,7 @@ def _context(run: _Run) -> str:
               "superseded_by": d["superseded_by"]} for d in _documents(run)]
     actions = [{"action_id": a["action_id"], "status": a["status"], "payload": a["payload"], "sources": a["sources"],
                 "receipt": bool(session.store.receipt(a["action_id"]))}
-               for a in session.store.actions() if actor.may_access(a["org"], a["matter"], "matter_shared")]
+               for a in session.store.actions() if session.store.may_see_action(a, actor)]
     saved = {
         "documents_index": index,
         "memory": {r["id"]: {"value": r["body"], "sources": [s["document_id"] for s in r["sources"]]}
@@ -369,15 +368,15 @@ def _execute(run: _Run, tasks: list[dict], workers: int) -> None:
 
 def _replan_arrival(run: _Run, arrived: list[dict], pending: dict, results: dict) -> None:
     """Read what arrived and drop only the work that relied on a source it replaced."""
-    stale = {d["doc_id"] for d in _documents(run) if d["status"] != "current"}
+    stale = {(d["doc_id"], d["version"]) for d in _documents(run) if d["status"] != "current"}
     affected = []
     for name, result in results.items():
         rows = result.get("result")
         rows = rows if isinstance(rows, list) else [rows]
-        used = {r.get("document_id") for r in rows if isinstance(r, dict)}
+        used = {(r.get("document_id"), r.get("version")) for r in rows if isinstance(r, dict)}
         if used & stale:
             affected.append(name)
-            results[name] = {"task": name, "ok": True, "invalidated": f"source superseded: {sorted(used & stale)}"}
+            results[name] = {"task": name, "ok": True, "invalidated": f"source superseded: {sorted(':'.join(ref) for ref in used & stale)}"}
     added = []
     for doc in arrived:
         name = f"reread_{doc['doc_id']}"
@@ -467,29 +466,14 @@ _SOLVERS = {"single": _single, "sequential": _sequential, "parallel": _parallel,
 
 
 # -- verification --------------------------------------------------------------------------------
-_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
-           "november", "december"]
 _DATE_AUTHORITY = {"hearing": 2, "confirmed_hearing": 3, "filing_deadline": 2, "proposed_date": 1}
 _NUMBER_KEYS = ("notice_days", "exception_days")
 _TEXT_KEYS = ("responsible", "format", "required_documents")
 
 
-def _mentions_date(text: str, value: str) -> bool:
-    try:
-        day = date.fromisoformat(value)
-    except ValueError:
-        return False
-    month = _MONTHS[day.month - 1]
-    name = f"(?:{month}|{month[:3]})"
-    patterns = [value, rf"\b0?{day.day}(?:st|nd|rd|th)?\s+{name},?\s+{day.year}",
-                rf"\b{name}\s+0?{day.day}(?:st|nd|rd|th)?,?\s+{day.year}",
-                rf"\b0?{day.day}[/.-]0?{day.month}[/.-]{day.year}"]
-    return any(re.search(p, text, re.I) for p in patterns)
-
-
 def _supports(key: str, value: Any, text: str) -> bool:
     if key in _DATE_AUTHORITY:
-        return _mentions_date(text, str(value))
+        return mentions_date(text, str(value))
     if key in _NUMBER_KEYS:
         return re.search(rf"\b{re.escape(str(value))}\b", text) is not None
     wanted = re.findall(r"\w+", str(value).lower())
@@ -549,6 +533,7 @@ def _check_work(run: _Run, final: dict) -> list[str]:
                         "read the relevant ones first")
     if outcome == "needs_approval" and not run.proposed:
         problems.append("needs_approval was reported but no proposal was saved; use prepare_action")
+    readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
     for row in session.workspace.records("memory"):
         value = facts.get(row["id"])
         if isinstance(value, (str, int)) and isinstance(row["body"], (str, int)) and str(value) != str(row["body"]):
@@ -558,8 +543,8 @@ def _check_work(run: _Run, final: dict) -> list[str]:
                if e["type"] == "record_written" and e["data"]["kind"] == "memory" and e["data"]["version"] > 1}
     for row in session.workspace.records("artifact"):
         if isinstance(row["body"], dict):
-            stale = [k for k in row["depends_on"] or [] if k in changed and k in row["body"]
-                     and row["body"][k] != session.workspace.record("memory", k)["body"]]
+            stale = [k for k in row["depends_on"] or [] if k in changed and k in readable
+                     and k in row["body"] and row["body"][k] != readable[k]]
             if stale:
                 problems.append(f"artifact {row['id']!r} still shows an old value for {stale}; use update_artifact")
     return problems

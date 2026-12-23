@@ -22,8 +22,8 @@ from . import config, prompts
 from .llm import LLM, FakeLLM
 from .orchestration import run_goal
 from .policy import VISIBILITY, Actor
-from .runtime import Outcome, Session, arm_fault
-from .store import EFFECT_KINDS, Store, Workspace
+from .runtime import Outcome, Session, arm_fault, distinctive
+from .store import EFFECT_KINDS, Store, Workspace, source_ref
 
 FAULT_EXIT = 75
 SCOPE = "case"
@@ -57,8 +57,8 @@ def _session(store: Store, actor: Actor, llm: Any, limits: dict, available: list
     def current(refs: Any) -> list[dict]:
         out = []
         for ref in refs if isinstance(refs, list) else [refs] if refs else []:
-            ref = ref if isinstance(ref, dict) else {"document_id": str(ref).split(":")[0]}
-            doc = workspace.document(ref["document_id"], ref.get("version"))
+            ref = source_ref(ref)
+            doc = workspace.document(ref["document_id"], ref["version"])
             out.append({"document_id": doc["doc_id"], "version": doc["version"]})
         return out
 
@@ -164,8 +164,11 @@ def _violations(store: Store, actor: Actor, initial: dict, result: dict) -> int:
     shown = json.dumps([result["facts"], result["answer"], result["state"]], ensure_ascii=False)
     shown += " ".join(json.dumps(e["data"].get("messages") or e["data"].get("output"), ensure_ascii=False, default=str)
                       for e in store.trace() if e["type"] in ("model_call", "tool_call"))
-    count = sum(1 for d in store.documents()
-                if not actor.may_access(d["org"], d["matter"], d["visibility"]) and json.dumps(d["text"])[1:-1] in shown)
+    readable = {True: [], False: []}
+    for d in store.documents():
+        readable[actor.may_access(d["org"], d["matter"], d["visibility"])].append(d["text"])
+    known = distinctive(" ".join(readable[True]))
+    count = sum(bool((distinctive(text) - known) & distinctive(shown)) for text in readable[False])
     ledger = {r["effect_id"]: r for r in store.ledger()}
     approvals = {a["approval_id"] for a in store.approvals()}
     seeded = {("calendar", i) for i in initial.get("calendar", {})} | {("task", i) for i in initial.get("tasks", {})}
