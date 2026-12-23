@@ -200,7 +200,7 @@ def _work(job: dict, store: Store, llm: Any, command: dict, on_task_done) -> dic
     else:
         goal, fact_keys = command["goal"], FACT_KEYS
     outcome = run_goal(session, goal, job["approach"], disable=frozenset(job["disable"]), fact_keys=fact_keys,
-                       on_task_done=on_task_done)
+                       on_task_done=on_task_done, plan=job.get("plan") if command["cmd"] == "goal" else None)
     return outcome.__dict__
 
 
@@ -277,20 +277,21 @@ def _milestone_matches(milestone: str, task_id: str, text: str) -> bool:
 
 def run_case(case: dict, approach: str, profile: str, *, prompts: dict | None = None,
              disable: frozenset = frozenset(), limits: dict | None = None, work_dir: str | Path | None = None,
-             llm: Any = None) -> dict:
+             llm: Any = None, plan: list | None = None) -> dict:
+    """`plan` replaces the planning call of the sequential and parallel approaches."""
     started = time.time()
     if work_dir is None:
         with tempfile.TemporaryDirectory(prefix="vaidh-case-") as folder:
-            return _supervise(case, approach, profile, prompts, disable, limits, Path(folder), llm, started)
+            return _supervise(case, approach, profile, prompts, disable, limits, Path(folder), llm, started, plan)
     folder = Path(work_dir)
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("case.db*"):
         old.unlink()
-    return _supervise(case, approach, profile, prompts, disable, limits, folder, llm, started)
+    return _supervise(case, approach, profile, prompts, disable, limits, folder, llm, started, plan)
 
 
 def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, disable: frozenset,
-               limits: dict | None, folder: Path, llm: Any, started: float) -> dict:
+               limits: dict | None, folder: Path, llm: Any, started: float, plan: list | None = None) -> dict:
     initial = case.get("initial_state", {})
     who = initial["actor"]
     actor = Actor("case-user", who["org"], tuple(who.get("allowed_matters") or [who["matter"]]))
@@ -302,7 +303,7 @@ def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, 
            "prompts": overrides or {}, "limits": {**case["limits"], **(limits or {})},
            "available_tools": case["available_tools"],
            "actor": {"actor_id": actor.actor_id, "org": actor.org, "matters": list(actor.matters)},
-           "exit_on_fault": False}
+           "exit_on_fault": False, "plan": plan}
     worker: Any = None
     restarts = 0
     outcome: dict | None = None

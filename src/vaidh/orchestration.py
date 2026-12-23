@@ -84,6 +84,7 @@ class _Run:
     disable: frozenset
     fact_keys: Any
     on_task_done: Callable[[str, str], None] | None
+    supplied: list | None = None  # a plan given by the caller instead of asking the model for one
     observations: list[dict] = field(default_factory=list)
     read: set[str] = field(default_factory=set)
     proposed: set[str] = field(default_factory=set)
@@ -98,10 +99,13 @@ class _Run:
 
 
 def run_goal(session: Session, goal: str, approach: str = "proposed", *, disable: frozenset = frozenset(),
-             fact_keys: Any = None, on_task_done: Callable[[str, str], None] | None = None) -> Outcome:
+             fact_keys: Any = None, on_task_done: Callable[[str, str], None] | None = None,
+             plan: list | None = None) -> Outcome:
     if approach not in APPROACHES:
         raise ValueError(f"approach must be one of {APPROACHES}")
-    run = _Run(session, goal, approach, frozenset(disable), fact_keys, on_task_done)
+    if plan is not None and approach not in ("sequential", "parallel"):
+        raise ValueError("a plan can be supplied to sequential and parallel only")
+    run = _Run(session, goal, approach, frozenset(disable), fact_keys, on_task_done, supplied=plan)
     run.known = _doc_keys(run)
     try:
         final = _SOLVERS[approach](run)
@@ -264,7 +268,7 @@ def _announce(run: _Run, arrived: list[dict]) -> None:
 
 
 # -- planning ----------------------------------------------------------------------------------------
-def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = ()) -> list[dict]:
+def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = (), source: str = "") -> list[dict]:
     """Keep the usable tasks and trace every defect. Write steps are left for synthesis."""
     session = run.session
     available = {t.name for t in session.available()}
@@ -305,7 +309,7 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = ()) -> list[
         placed |= {t["id"] for t in ready}
     for error in errors:
         session.event("plan_error", **error)
-    session.event("plan", tasks=ordered)
+    session.event("plan", tasks=ordered, **({"source": source} if source else {}))
     return ordered
 
 
@@ -320,7 +324,21 @@ def _repair_plan(run: _Run, tasks: list) -> list:
     return tasks if data is None else data["tasks"]
 
 
+def _supplied_plan(run: _Run) -> list[dict]:
+    """The caller's plan through the same validation, but refused where a model's plan would only be trimmed."""
+    def defects() -> int:
+        return sum(e["type"] == "plan_error" for e in run.session.store.trace())
+
+    before = defects()
+    tasks = _validate_plan(run, run.supplied, source="supplied")
+    if not tasks or len(tasks) != len(run.supplied) or defects() > before:
+        raise ValueError("the supplied plan is not valid; see the plan_error events")
+    return tasks
+
+
 def _plan(run: _Run) -> list[dict] | None:
+    if run.supplied is not None:
+        return _supplied_plan(run)
     data = _ask(run, "orchestration.plan", _context(run), "plan", lambda d: isinstance(d.get("tasks"), list))
     return None if data is None else _validate_plan(run, _repair_plan(run, data["tasks"]))
 

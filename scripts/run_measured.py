@@ -48,6 +48,8 @@ def cells(stage: str, phase: str) -> list[list[str]]:
     if stage == "orchestration":
         return [[PY, "experiments/orchestration.py", *common, "--approach", a]
                 for a in ("single", "sequential", "parallel", "proposed")]
+    if stage == "parallelism":
+        return [[PY, "experiments/parallelism.py", *common, "--trial", str(t)] for t in (1, 2, 3)]
     if stage == "evaluators":
         return [[PY, "experiments/evaluators.py", "--profile", "judge", "--phase", phase]]
     if stage in ("ablation", "budget"):
