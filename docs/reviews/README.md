@@ -6,7 +6,7 @@
 | `helium-research-evaluation-review.md` | Gemini Helium, research and scoring | 10 findings, all addressed |
 | `audit-codex-security.md`, `audit-agy-security.md` | [Cloudflare security-audit skill](https://github.com/cloudflare/security-audit-skill), focused source-only mode | see below |
 | `audit-codex-ponytail.md`, `audit-agy-ponytail.md` | [ponytail](https://github.com/DietrichGebert/ponytail) quality audit | see below |
-| `audit-codex-web-security.md`, `audit-agy-web-ponytail.md` | The same two methods on the new web app | 3 security and 16 quality findings, each checked against the code. All security and behaviour findings fixed, with tests for the server side |
+| `audit-codex-web-security.md`, `audit-agy-web-ponytail.md` | The same two methods on the new web app | 3 security and 18 quality findings, each checked against the code. All fixed, with tests for the server side, except two small points: the results page has no second back button (the breadcrumb does this), and saved answers still store their source list |
 | `audit-fix-verification.md` | Both reviewers check the fixes themselves | 8 gaps confirmed and fixed, one of them caused by a first fix |
 
 Every finding was checked against the code first. The privacy, approval, date, scoring and outage defects have tests in
