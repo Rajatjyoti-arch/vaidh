@@ -1,6 +1,7 @@
 # Design of the app
 
-**One screen.** A black index on the left holds everything one can go to: the case, its sources, earlier questions and the results.
+**One screen.** A black index on the left is a tree: the open case with its new question, sources
+and earlier questions, then the other cases. What belongs to the whole app stands at its foot.
 The page beside it is warm grey with white cards: the assistant, and what needs you. Opening a source places it next to the
 answer, so a claim and its proof are read together.
 

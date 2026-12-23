@@ -89,6 +89,10 @@ function crumbs() {
 const KIND = { "Court notice": "court", "Court order": "court", Message: "mail", Email: "mail", "Meeting record": "people" };
 const AUDIENCE = { team_internal: "Team only", lawyer_private: "Lawyers only" };
 const label = s => [s.from, s.version ? `Version ${s.version}` : null, s.date].filter(Boolean).join(", ");
+function startNew() {
+  if (busy) return toast("The assistant is still working. One moment.");
+  go("#/"); drawTalk(-1); question.focus();
+}
 const CLOTH = ["#24324c", "#6b2b28", "#2d4650", "#75562a", "#45404f"]; // a case keeps its colour on the shelf and in the index
 const cloth = c => CLOTH[state.cases.findIndex(x => x.id === c.id) % CLOTH.length];
 function square(c) { const i = h("i", { class: "face" }, c.title[0]); i.classList.add("bound"); i.style.background = cloth(c); return i; }
@@ -98,11 +102,17 @@ function drawSources() {
     icon(AUDIENCE[s.visibility] ? "lock" : KIND[s.kind] || "doc"), h("span", {}, s.title), h("small", {}, short(s.date)));
   const now = state.sources.filter(s => s.current).reverse(), old = state.sources.filter(s => !s.current).reverse();
   const asked = [...new Map(state.history.map((entry, i) => [entry.question, i]))].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const shelf = state.cases.length < 2 ? [] : [h("p", { class: "group" }, "Cases"), ...state.cases.slice(0, 5).map(c => h("button", { class: "nav", "data-case": c.id, title: c.title, onclick: () => (c.id === at ? go("#/") : move(person, c.id)) }, square(c), h("span", {}, c.title)))];
-  $("sources").replaceChildren(...shelf, h("p", { class: "group" }, "Sources"), ...now.map(row),
-    now.length ? "" : h("p", { class: "none" }, "Papers you may see will appear here."),
-    old.length ? h("details", { open: old.some(s => fresh.has(s.ref)) || location.hash.includes("source") && old.some(s => location.hash.includes(encodeURIComponent(s.ref))) }, h("summary", {}, `Replaced (${old.length})`), old.map(row)) : "",
-    ...(asked.length ? [h("p", { class: "group" }, "Recent questions"), ...asked.map(([q, i]) => h("button", { class: "nav", title: q, onclick: () => { go("#/"); drawTalk(i); } }, icon("dot"), h("span", {}, q)))] : []));
+  const volume = c => h("button", { class: "nav", "data-case": c.id, "aria-expanded": String(c.id === at), title: c.title, onclick: () => (c.id === at ? go("#/") : move(person, c.id)) }, square(c), h("span", {}, c.title));
+  // A part of the open case that can be folded. It stays as the reader left it.
+  const part = (name, title, rows, force) => { const box = h("details", { open: force || keep(`fold:${name}`, "open") === "open" }, h("summary", {}, title), rows); box.addEventListener("toggle", () => save(`fold:${name}`, box.open ? "open" : "shut")); return box; };
+  const opened = state.cases.find(c => c.id === at), others = state.cases.filter(c => c.id !== at), reading = r => location.hash.includes(encodeURIComponent(r.ref));
+  $("sources").replaceChildren(volume(opened), h("div", { class: "branch" },
+    h("button", { class: "nav", onclick: startNew }, icon("plus"), h("span", {}, "New question")),
+    part("sources", `Sources (${now.length})`, [now.map(row), now.length ? null : h("p", { class: "none" }, "Papers you may see will appear here."),
+      old.length ? h("details", { open: old.some(s => fresh.has(s.ref) || reading(s)) }, h("summary", {}, `Replaced (${old.length})`), old.map(row)) : null], fresh.size > 0),
+    asked.length ? part("asked", "Questions", asked.map(([q, i]) => h("button", { class: "nav", title: q, onclick: () => { go("#/"); drawTalk(i); } }, icon("dot"), h("span", {}, q)))) : null),
+    ...others.slice(0, 6).map(volume), ...(others.length > 6 ? [h("a", { class: "nav", href: "#/cases" }, icon("dots"), h("span", {}, `${others.length - 6} more on the shelf`))] : []),
+    ...(state.person.member ? [h("button", { class: "nav quietly", onclick: caseSheet }, icon("plus"), h("span", {}, "New case"))] : []));
   fresh = new Set();
 }
 
@@ -592,7 +602,6 @@ question.addEventListener("input", grow);
 question.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $("ask").requestSubmit(); } });
 $("ask").addEventListener("submit", e => { e.preventDefault(); const words = question.value.trim(); if (!words || busy) return; question.value = ""; grow(); ask(words); });
 $("find").addEventListener("click", () => state && finder());
-$("new").addEventListener("click", () => { if (!state) return; if (busy) return toast("The assistant is still working. One moment."); go("#/"); drawTalk(-1); question.focus(); });
 $("add").addEventListener("click", () => state && addSheet());
 $("person").addEventListener("click", () => state && personMenu());
 $("more").addEventListener("click", () => state && demoMenu());
