@@ -3,6 +3,9 @@
 python experiments/prompts.py --optimise --profile main           # development cases only
 python experiments/prompts.py --profile main --phase final        # freezes, then runs the two stress cases
 
+`--round 2` repeats both steps on dev2.json and stress2.json, with its own folder, freeze and experiment names.
+`--dev-common C11` adds public common cases to its development set.
+
 Only one instruction changes between conditions. The manual text is the static text plus MANUAL_ADDENDUM,
 written by reasoning about general failure modes (which source governs the item asked, later corrections,
 scope of approvals, completeness of citations). Its author also wrote the stress cases, so the manual condition
@@ -34,29 +37,53 @@ Before giving the final answer, check:
 """
 
 
-def folder():
-    return config.RESULTS_DIR / "prompts"
+# Per round: development file, final file, results folder and the two experiment names.
+ROUNDS = {1: ("dev", "stress", "prompts", "prompt_optimisation", "prompts"),
+          2: ("dev2", "stress2", "prompts/round2", "prompt_optimisation_round2", "prompts_round2")}
 
 
-def texts() -> dict:
+def folder(number: int = 1):
+    return config.RESULTS_DIR / ROUNDS[number][2]
+
+
+def development_cases(number: int, dev_common) -> list[dict]:
+    """The round's development cases; refuses any that is also one of its final cases."""
+    if dev_common and number == 1:
+        raise SystemExit("common cases can be added in round 2 only")
+    public = {c["id"]: c for c in load_cases("common")} if dev_common else {}
+    if unknown := sorted(set(dev_common) - set(public)):
+        raise SystemExit(f"unknown common cases: {', '.join(unknown)}")
+    cases = load_cases(ROUNDS[number][0]) + [public[i] for i in dev_common]
+    if both := sorted({c["id"] for c in cases} & {c["id"] for c in load_cases(ROUNDS[number][1])}):
+        raise SystemExit(f"final cases may not be used in development: {', '.join(both)}")
+    return cases
+
+
+def added_common(number: int) -> list[str]:
+    chosen = folder(number) / "optimiser.json"
+    return json.loads(chosen.read_text()).get("dev_common", []) if chosen.exists() else []
+
+
+def texts(number: int = 1) -> dict:
     static = prompts.get(PROMPT_NAME)
     out = {"static": static, "manual": static + "\n" + MANUAL_ADDENDUM.strip()}
-    chosen = folder() / "optimiser.json"
+    chosen = folder(number) / "optimiser.json"
     if chosen.exists():
         out["automatic"] = json.loads(chosen.read_text())["best_text"]
     return out
 
 
-def check_freeze() -> dict:
+def check_freeze(number: int = 1) -> dict:
     """Write the freeze on the first final run; afterwards refuse to run if anything in it changed."""
     now = {"prompt_name": PROMPT_NAME,
-           **{name: hashlib.sha256(text.encode()).hexdigest() for name, text in texts().items()},
-           **{f: hashlib.sha256((CASE_DIR / f).read_bytes()).hexdigest() for f in ("dev.json", "stress.json")}}
+           **{name: hashlib.sha256(text.encode()).hexdigest() for name, text in texts(number).items()},
+           **{f"{n}.json": hashlib.sha256((CASE_DIR / f"{n}.json").read_bytes()).hexdigest() for n in ROUNDS[number][:2]},
+           **({"dev_common": added_common(number)} if number > 1 else {})}
     if "automatic" not in now:
         raise SystemExit("run --optimise before the final comparison")
-    path = folder() / "freeze.json"
+    path = folder(number) / "freeze.json"
     if not path.exists():
-        folder().mkdir(parents=True, exist_ok=True)
+        folder(number).mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(now, indent=1))
     frozen = json.loads(path.read_text())
     if frozen != now:
@@ -65,41 +92,48 @@ def check_freeze() -> dict:
     return frozen
 
 
-def optimise(profile: str, rounds: int, llm=None, run_case=None) -> dict:
-    if (folder() / "freeze.json").exists():
+def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1, dev_common=()) -> dict:
+    if (folder(number) / "freeze.json").exists():
         raise SystemExit("prompts are frozen; further tuning would invalidate the final results")
+
+    cases = development_cases(number, list(dev_common))
 
     def run(case, overrides):
         for _ in range(3):
-            out = cached_run("prompt_optimisation", "tuning", case, profile, prompt_overrides=overrides,
+            out = cached_run(ROUNDS[number][3], "tuning", case, profile, prompt_overrides=overrides,
                              changed=f"{PROMPT_NAME}:{prompts.version(overrides[PROMPT_NAME])}", run_case=run_case)
             if not out["outage"]:
                 return out["result"]
             time.sleep(60)
         raise SystemExit("provider unavailable; rerun to resume from the finished cases")  # never score an outage
 
-    history = optimiser.optimise(run, check_result, load_cases("dev"), PROMPT_NAME, prompts.get(PROMPT_NAME),
+    history = optimiser.optimise(run, check_result, cases, PROMPT_NAME, prompts.get(PROMPT_NAME),
                                  llm or LLM(profile, max_tokens=1500), max_rounds=rounds)
-    folder().mkdir(parents=True, exist_ok=True)
-    (folder() / "optimiser.json").write_text(json.dumps(history, indent=1, ensure_ascii=False, default=str))
+    if dev_common:
+        history["dev_common"] = list(dev_common)
+    folder(number).mkdir(parents=True, exist_ok=True)
+    (folder(number) / "optimiser.json").write_text(json.dumps(history, indent=1, ensure_ascii=False, default=str))
     for version in history["versions"]:
         print(version["round"], version["kind"], version["decision"], version.get("score"), version.get("reason", ""))
+    if "note" in history:
+        print(history["note"])
     print("proposer usage", history["usage"])
     return history
 
 
-def compare(conditions, case_ids, profile, phase, trial=1, run_case=None) -> None:
+def compare(conditions, case_ids, profile, phase, trial=1, run_case=None, number: int = 1) -> None:
+    development_cases(number, added_common(number))  # refuses overlap between development and final cases
     if phase != "dev":
-        check_freeze()
-    cases = load_cases("dev" if phase == "dev" else "stress")
-    available = texts()
+        check_freeze(number)
+    cases = load_cases(ROUNDS[number][0 if phase == "dev" else 1])
+    available = texts(number)
     for condition in conditions:
         if condition not in available:
             raise SystemExit("run --optimise first")
         for case in cases:
             if case_ids and case["id"] not in case_ids:
                 continue
-            out = cached_run("prompts", condition, case, profile, phase=phase, trial=trial,
+            out = cached_run(ROUNDS[number][4], condition, case, profile, phase=phase, trial=trial,
                              prompt_overrides={PROMPT_NAME: available[condition]},
                              changed=f"{PROMPT_NAME}:{prompts.version(available[condition])}", run_case=run_case)
             failed = [n for n, ok in out["score"]["checks"].items() if not ok]
@@ -116,11 +150,13 @@ def main(argv=None):
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--optimise", action="store_true")
     parser.add_argument("--rounds", type=int, default=1)
+    parser.add_argument("--round", type=int, default=1, choices=list(ROUNDS))
+    parser.add_argument("--dev-common", nargs="*", default=[], help="common case ids added to round 2 development")
     args = parser.parse_args(argv)
     if args.optimise:
-        optimise(args.profile, args.rounds)
+        optimise(args.profile, args.rounds, number=args.round, dev_common=args.dev_common)
     else:
-        compare(args.approach, args.case, args.profile, args.phase, args.trial)
+        compare(args.approach, args.case, args.profile, args.phase, args.trial, number=args.round)
 
 
 if __name__ == "__main__":

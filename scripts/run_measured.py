@@ -38,6 +38,11 @@ def cells(stage: str, phase: str) -> list[list[str]]:
         return [[PY, "experiments/prompts.py", "--optimise", "--profile", "main"]]
     if stage == "prompts":
         return [[PY, "experiments/prompts.py", *common, "--approach", a] for a in ("static", "manual", "automatic")]
+    if stage == "optimise2":
+        return [[PY, "experiments/prompts.py", "--optimise", "--round", "2", "--dev-common", "C11", "--profile", "main"]]
+    if stage == "prompts2":
+        return [[PY, "experiments/prompts.py", "--round", "2", *common, "--approach", a]
+                for a in ("static", "manual", "automatic")]
     if stage == "common":
         return [["scripts/run_common.sh", phase, part, who] for part in ("full", "repeat") for who in ("baseline", "agent")]
     if stage == "orchestration":

@@ -15,6 +15,8 @@ from vaidh import config
 _CELLS = ["retrieve_verify-plain", "iterative-plain", "adversarial-plain", "retrieve_verify-metadata"]
 EXPECTED = {
     "prompts": ["static", "manual", "automatic"],
+    "prompt_optimisation_round2": ["tuning"],
+    "prompts_round2": ["static", "manual", "automatic"],
     "evaluators": ["outcome_only", "state_checks", "llm_judge", "hybrid"],
     "ablation": ["full", "no_verification"],
     "budget": ["normal", "reduced"],

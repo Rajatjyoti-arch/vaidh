@@ -14,13 +14,14 @@ CASE_DIR = config.REPO_ROOT / "experiments" / "cases"
 
 
 def load_cases(name: str) -> list[dict]:
-    """'common', 'dev' or 'stress'."""
+    """'common', or a file in CASE_DIR such as 'dev', 'stress', 'dev2' or 'stress2'."""
     path = config.DATA_DIR / "common" / "cases.json" if name == "common" else CASE_DIR / f"{name}.json"
     return json.loads(path.read_text())
 
 
 def find_cases(ids: list[str]) -> list[dict]:
-    known = {c["id"]: c for name in ("common", "dev", "stress") for c in load_cases(name)}
+    names = ["common", "dev", "stress"] + [n for n in ("dev2", "stress2") if (CASE_DIR / f"{n}.json").exists()]
+    known = {c["id"]: c for name in names for c in load_cases(name)}
     return [known[i] for i in ids]
 
 
