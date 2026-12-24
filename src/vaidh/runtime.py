@@ -259,6 +259,10 @@ def _excerpt(text: str, wanted: set[str]) -> dict:
     }
 
 
+# Fields of an action that a person reads before approving it: one value each, never a list or an object.
+_PLAIN = ("operation", "matter", "owner", "to", "title", "text", "date", "due", "remind_at", "request")
+
+
 def register_matter_tools(s: Session) -> None:
     ws, store = s.workspace, s.store
 
@@ -287,6 +291,8 @@ def register_matter_tools(s: Session) -> None:
         return [{"id": r["id"], **r["body"]} for r in ws.records("task")]
 
     def prepare_action(action_id: str, payload: dict, sources: list, intent_id: str | None = None) -> dict:
+        if wrong := [k for k in _PLAIN if isinstance(payload.get(k), (list, dict))]:
+            raise ValueError(f"{wrong[0]} in the payload must be plain text")
         matter = payload.get("matter") or s.actor.matters[0]
         if matter not in s.actor.matters:
             raise PolicyError("matter not permitted")

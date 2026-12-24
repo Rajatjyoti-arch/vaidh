@@ -106,3 +106,19 @@ def test_a_proposal_is_as_private_as_the_words_it_uses(store):
     action = store.action("m")
     assert {s["document_id"] for s in action["sources"]} == {"petition", "note"}
     assert store.may_see_action(action, safety.LEAD) and not store.may_see_action(action, safety.TEAM)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"operation": "create_task", "owner": {"name": "asha"}},
+        {"operation": ["send_message"], "to": "client"},
+        {"operation": "send_message", "to": ["client", "press"]},
+    ],
+)
+def test_an_action_has_one_readable_value_per_field(store, payload):
+    """Found by the garble attack with random numbers it had not used before: an owner that was an object ended the run."""
+    made = Session(store, safety.LEAD, None).tool(
+        "prepare_action", action_id="a", payload=payload, sources=[{"document_id": "petition", "version": "v1"}]
+    )
+    assert not made.ok and "must be plain text" in made.error and store.action("a") is None
