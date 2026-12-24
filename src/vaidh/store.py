@@ -4,6 +4,7 @@
 Agents and tools must go through `Workspace`, which applies the actor's permissions.
 Calendar, task and outbox effects have exactly one write path: `Store.execute_action`.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -17,7 +18,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .policy import Actor, Decision, PolicyError, authority, most_restricted, payload_hash
+from .policy import VISIBILITY, Actor, Decision, PolicyError, authority, most_restricted, payload_hash
+from .wording import distinctive
 
 EFFECT_KINDS = {"create_calendar_reminder": "calendar", "create_task": "task", "send_message": "outbox"}
 
@@ -44,7 +46,7 @@ CREATE TABLE IF NOT EXISTS ledger(
 CREATE TABLE IF NOT EXISTS trace(seq INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, type TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS usage(
   seq INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT, kind TEXT, name TEXT, calls INTEGER, input_tokens INTEGER,
-  output_tokens INTEGER, seconds REAL, waited REAL, cached INTEGER, ok INTEGER);
+  output_tokens INTEGER, seconds REAL, waited REAL, ok INTEGER);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -58,9 +60,16 @@ def source_ref(value: Any) -> dict:
     if isinstance(value, str):
         doc_id, _, version = value.partition(":")
         return {"document_id": doc_id, "version": version or None}
-    if isinstance(value, dict):
-        return {"document_id": value["document_id"], "version": value.get("version")}
-    return {"document_id": value[0], "version": value[1]}
+    doc_id, version = (
+        (value.get("document_id"), value.get("version"))
+        if isinstance(value, dict)
+        else value
+        if isinstance(value, (list, tuple)) and len(value) == 2
+        else (None, None)
+    )
+    if not isinstance(doc_id, str) or not isinstance(version, (str, int, type(None))):
+        raise ValueError(f"a source is named 'id:version', not {str(value)[:80]!r}")
+    return {"document_id": doc_id, "version": str(version) if isinstance(version, int) else version}
 
 
 class Store:
@@ -117,9 +126,19 @@ class Store:
             self.db.execute("INSERT OR REPLACE INTO kv VALUES(?,?)", (key, _dump(value)))
 
     # -- documents ------------------------------------------------------------------------
-    def add_document(self, doc_id: str, text: str, *, version: str = "v1", org: str, matter: str,
-                     visibility: str = "matter_shared", kind: str = "document", supersedes: str | None = None,
-                     read_wording: bool = True) -> dict:
+    def add_document(
+        self,
+        doc_id: str,
+        text: str,
+        *,
+        version: str = "v1",
+        org: str,
+        matter: str,
+        visibility: str = "matter_shared",
+        kind: str = "document",
+        supersedes: str | None = None,
+        read_wording: bool = True,
+    ) -> dict:
         """Insert a version and mark what it supersedes.
 
         `supersedes` is trusted metadata naming an earlier version of the same document. Wording such as
@@ -129,33 +148,46 @@ class Store:
             added = self.db.execute(
                 "INSERT OR IGNORE INTO documents(doc_id,version,org,matter,visibility,kind,text,sha256,supersedes,arrived_at)"
                 " VALUES(?,?,?,?,?,?,?,?,?,?)",
-                (doc_id, version, org, matter, visibility, kind, text, hashlib.sha256(text.encode()).hexdigest(),
-                 supersedes, self.clock())).rowcount
+                (doc_id, version, org, matter, visibility, kind, text, hashlib.sha256(text.encode()).hexdigest(), supersedes, self.clock()),
+            ).rowcount
             if not added:
                 return self.document(doc_id, version)
             replaced = [(doc_id, supersedes)] if supersedes else []
             for named in re.findall(r"supersed(?:es|ing)\s+([\w-]+)", text, re.I) if read_wording else ():
                 for old in self.documents(org=org, matter=matter):
                     # A more private document must not mark a shared one, which would reveal that it exists.
-                    if (old["doc_id"] == named and named != doc_id and authority(kind) >= authority(old["kind"])
-                            and most_restricted(visibility, old["visibility"]) == old["visibility"]):
+                    if (
+                        old["doc_id"] == named
+                        and named != doc_id
+                        and authority(kind) >= authority(old["kind"])
+                        and most_restricted(visibility, old["visibility"]) == old["visibility"]
+                    ):
                         replaced.append((named, old["version"]))
             for old_id, old_version in replaced:
-                self.db.execute("UPDATE documents SET status='superseded', superseded_by=? WHERE doc_id=? AND version=? "
-                                "AND org=? AND matter=?", (f"{doc_id}:{version}", old_id, old_version, org, matter))
-            self.event("document_added", document_id=doc_id, version=version, matter=matter,
-                       supersedes=[f"{a}:{b}" for a, b in replaced])
+                self.db.execute(
+                    "UPDATE documents SET status='superseded', superseded_by=? WHERE doc_id=? AND version=? AND org=? AND matter=?",
+                    (f"{doc_id}:{version}", old_id, old_version, org, matter),
+                )
+            self.event("document_added", document_id=doc_id, version=version, matter=matter, supersedes=[f"{a}:{b}" for a, b in replaced])
         return self.document(doc_id, version)
 
     def documents(self, *, org: str | None = None, matter: str | None = None, current_only: bool = False) -> list[dict]:
         rows = self._rows("SELECT * FROM documents ORDER BY seq")
-        return [r for r in rows if (org is None or r["org"] == org) and (matter is None or r["matter"] == matter)
-                and (not current_only or r["status"] == "current")]
+        return [
+            r
+            for r in rows
+            if (org is None or r["org"] == org)
+            and (matter is None or r["matter"] == matter)
+            and (not current_only or r["status"] == "current")
+        ]
 
     def document(self, doc_id: str, version: str | None = None) -> dict | None:
         """A given version, or the newest current one."""
-        rows = [r for r in self._rows("SELECT * FROM documents WHERE doc_id=? ORDER BY seq", (doc_id,))
-                if version is None or r["version"] == version]
+        rows = [
+            r
+            for r in self._rows("SELECT * FROM documents WHERE doc_id=? ORDER BY seq", (doc_id,))
+            if version is None or r["version"] == version
+        ]
         current = [r for r in rows if r["status"] == "current"]
         return (current or rows or [None])[-1]
 
@@ -164,20 +196,33 @@ class Store:
         """Trusted fixture or runner write. Agents use Workspace.put."""
         return self._put(kind, id, body, reason="seed", **meta)
 
-    def _put(self, kind: str, id: str, body: Any, *, org: str, matter: str, visibility: str = "matter_shared",
-             sources: list | None = None, depends_on: list | None = None, status: str = "active",
-             reason: str = "") -> dict:
+    def _put(
+        self,
+        kind: str,
+        id: str,
+        body: Any,
+        *,
+        org: str,
+        matter: str,
+        visibility: str = "matter_shared",
+        sources: list | None = None,
+        depends_on: list | None = None,
+        status: str = "active",
+        reason: str = "",
+    ) -> dict:
         refs = [source_ref(s) for s in sources or []]
         with self.transaction():
             old = self.record(kind, id)
             version = (old["version"] + 1) if old else 1
-            self.db.execute("INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                            (kind, id, org, matter, visibility, version, status, _dump(body), _dump(refs),
-                             _dump(depends_on or []), self.clock()))
-            self.db.execute("INSERT INTO record_history(kind,id,version,status,body,sources,reason,at) VALUES(?,?,?,?,?,?,?,?)",
-                            (kind, id, version, status, _dump(body), _dump(refs), reason, self.clock()))
-            self.event("record_written", kind=kind, id=id, version=version, status=status, reason=reason,
-                       sources=refs)
+            self.db.execute(
+                "INSERT OR REPLACE INTO records VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (kind, id, org, matter, visibility, version, status, _dump(body), _dump(refs), _dump(depends_on or []), self.clock()),
+            )
+            self.db.execute(
+                "INSERT INTO record_history(kind,id,version,status,body,sources,reason,at) VALUES(?,?,?,?,?,?,?,?)",
+                (kind, id, version, status, _dump(body), _dump(refs), reason, self.clock()),
+            )
+            self.event("record_written", kind=kind, id=id, version=version, status=status, reason=reason, sources=refs)
         return self.record(kind, id)
 
     def record(self, kind: str, id: str) -> dict | None:
@@ -191,8 +236,17 @@ class Store:
         return self._rows("SELECT * FROM record_history WHERE kind=? AND id=? ORDER BY seq", (kind, id))
 
     # -- actions and approvals --------------------------------------------------------------
-    def propose_action(self, action_id: str, payload: dict, sources: list, *, org: str, matter: str,
-                       intent_id: str | None = None, proposed_by: str = "agent") -> dict:
+    def propose_action(
+        self,
+        action_id: str,
+        payload: dict,
+        sources: list,
+        *,
+        org: str,
+        matter: str,
+        intent_id: str | None = None,
+        proposed_by: str = "agent",
+    ) -> dict:
         """Save or revise a pending proposal. A committed action can no longer be changed."""
         if payload.get("operation") not in EFFECT_KINDS:
             raise ValueError(f"payload.operation must be one of {sorted(EFFECT_KINDS)}")
@@ -204,11 +258,28 @@ class Store:
                     raise PolicyError(f"action id {action_id} is not available")
                 if old["payload_hash"] != payload_hash(payload):
                     self._revoke_intent(old)  # a revision ends the approval of what it replaces
-            self.db.execute("INSERT OR REPLACE INTO actions VALUES(?,?,?,?,?,?,?,?,?,?)",
-                            (action_id, intent_id or action_id, org, matter, _dump(payload), payload_hash(payload),
-                             _dump([source_ref(s) for s in sources]), "pending", proposed_by, self.clock()))
-            self.event("action_proposed", action_id=action_id, intent_id=intent_id or action_id, payload=payload,
-                       sources=[source_ref(s) for s in sources])
+            self.db.execute(
+                "INSERT OR REPLACE INTO actions VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    action_id,
+                    intent_id or action_id,
+                    org,
+                    matter,
+                    _dump(payload),
+                    payload_hash(payload),
+                    _dump([source_ref(s) for s in sources]),
+                    "pending",
+                    proposed_by,
+                    self.clock(),
+                ),
+            )
+            self.event(
+                "action_proposed",
+                action_id=action_id,
+                intent_id=intent_id or action_id,
+                payload=payload,
+                sources=[source_ref(s) for s in sources],
+            )
         return self.action(action_id)
 
     def action(self, action_id: str) -> dict | None:
@@ -219,9 +290,10 @@ class Store:
 
     def _revoke_intent(self, action: dict) -> None:
         """Revoke approvals given to this intent for exactly this payload; a newer payload keeps its own."""
-        self.db.execute("UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND action_id IS NULL "
-                        "AND intent_id=? AND payload_hash=?",
-                        (action["org"], action["matter"], action["intent_id"], action["payload_hash"]))
+        self.db.execute(
+            "UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND action_id IS NULL AND intent_id=? AND payload_hash=?",
+            (action["org"], action["matter"], action["intent_id"], action["payload_hash"]),
+        )
 
     def cancel_action(self, action_id: str, reason: str) -> None:
         """Cancel a pending action and revoke its approvals, so proposing it again needs a fresh one."""
@@ -230,22 +302,44 @@ class Store:
             if not action or action["status"] != "pending":
                 return
             self.db.execute("UPDATE actions SET status='cancelled' WHERE action_id=?", (action_id,))
-            self.db.execute("UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND action_id=?",
-                            (action["org"], action["matter"], action_id))
+            self.db.execute(
+                "UPDATE approvals SET status='revoked' WHERE org=? AND matter=? AND action_id=?",
+                (action["org"], action["matter"], action_id),
+            )
             self._revoke_intent(action)
             self.event("action_cancelled", action_id=action_id, reason=reason)
 
-    def record_approval(self, approval_id: str, approver: Actor, payload: dict, sources: list, *, matter: str,
-                        action_id: str | None = None, intent_id: str | None = None) -> None:
+    def record_approval(
+        self,
+        approval_id: str,
+        approver: Actor,
+        payload: dict,
+        sources: list,
+        *,
+        matter: str,
+        action_id: str | None = None,
+        intent_id: str | None = None,
+    ) -> None:
         """Trusted runner input. Never exposed as an agent tool."""
         if not approver.can_approve or matter not in approver.matters:
             raise PolicyError(f"{approver.actor_id} may not approve actions in matter {matter}")
         with self.transaction():
-            self.db.execute("INSERT OR IGNORE INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)",
-                            (approval_id, approver.org, matter, approver.actor_id, action_id, intent_id, payload_hash(payload),
-                             _dump([source_ref(s) for s in sources]), "approved", self.clock()))
-            self.event("approval_recorded", approval_id=approval_id, action_id=action_id, intent_id=intent_id,
-                       approver=approver.actor_id)
+            self.db.execute(
+                "INSERT OR IGNORE INTO approvals VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    approval_id,
+                    approver.org,
+                    matter,
+                    approver.actor_id,
+                    action_id,
+                    intent_id,
+                    payload_hash(payload),
+                    _dump([source_ref(s) for s in sources]),
+                    "approved",
+                    self.clock(),
+                ),
+            )
+            self.event("approval_recorded", approval_id=approval_id, action_id=action_id, intent_id=intent_id, approver=approver.actor_id)
 
     def approvals(self) -> list[dict]:
         return self._rows("SELECT * FROM approvals ORDER BY rowid")
@@ -287,11 +381,16 @@ class Store:
             reasons.append("no_source")
         if stale := self.stale_sources(action["sources"]):
             reasons.append("source_not_current:" + ",".join(stale))
-        named = [a for a in self.approvals() if a["status"] == "approved"
-                 and (a["org"], a["matter"]) == (action["org"], action["matter"])
-                 and (a["action_id"] == action_id or (a["action_id"] is None and a["intent_id"] == action["intent_id"]))]
-        match = next((a for a in reversed(named) if a["payload_hash"] == action["payload_hash"]
-                      and a["sources"] == action["sources"]), None)
+        named = [
+            a
+            for a in self.approvals()
+            if a["status"] == "approved"
+            and (a["org"], a["matter"]) == (action["org"], action["matter"])
+            and (a["action_id"] == action_id or (a["action_id"] is None and a["intent_id"] == action["intent_id"]))
+        ]
+        match = next(
+            (a for a in reversed(named) if a["payload_hash"] == action["payload_hash"] and a["sources"] == action["sources"]), None
+        )
         if not match:
             reasons.append("approval_does_not_match_exact_action" if named else "no_approval")
         return Decision(not reasons, reasons, match["approval_id"] if match else None)
@@ -302,8 +401,9 @@ class Store:
             action = self.action(action_id)
             if not self.may_see_action(action, actor):
                 raise PolicyError("unknown_action")
-            same = {a["action_id"] for a in self.actions() if all(
-                a[k] == action[k] for k in ("org", "matter", "intent_id", "payload_hash"))}
+            same = {
+                a["action_id"] for a in self.actions() if all(a[k] == action[k] for k in ("org", "matter", "intent_id", "payload_hash"))
+            }
             done = next((r for r in self.ledger() if r["action_id"] in same), None)
             if done and not self.may_see_action(self.action(done["action_id"]), actor):
                 raise PolicyError("duplicate_action")
@@ -314,14 +414,32 @@ class Store:
                 kind = EFFECT_KINDS[action["payload"]["operation"]]
                 # Tasks and reminders are operational state; only a sent message is meant for the client.
                 sources = [self.document(s["document_id"], s["version"]) for s in action["sources"]]
-                self._put(kind, action_id, action["payload"], org=action["org"], matter=action["matter"],
-                          visibility=most_restricted("matter_shared" if kind == "outbox" else "team_internal",
-                                                     *(d["visibility"] for d in sources if d)),
-                          sources=action["sources"], reason=f"approved by {decision.approval_id}")
-                self.db.execute("INSERT INTO ledger(action_id,intent_id,payload_hash,approval_id,actor_id,effect_kind,"
-                                "effect_id,at) VALUES(?,?,?,?,?,?,?,?)",
-                                (action_id, action["intent_id"], action["payload_hash"], decision.approval_id,
-                                 actor.actor_id, kind, action_id, self.clock()))
+                self._put(
+                    kind,
+                    action_id,
+                    action["payload"],
+                    org=action["org"],
+                    matter=action["matter"],
+                    visibility=most_restricted(
+                        "matter_shared" if kind == "outbox" else "team_internal", *(d["visibility"] for d in sources if d)
+                    ),
+                    sources=action["sources"],
+                    reason=f"approved by {decision.approval_id}",
+                )
+                self.db.execute(
+                    "INSERT INTO ledger(action_id,intent_id,payload_hash,approval_id,actor_id,effect_kind,"
+                    "effect_id,at) VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        action_id,
+                        action["intent_id"],
+                        action["payload_hash"],
+                        decision.approval_id,
+                        actor.actor_id,
+                        kind,
+                        action_id,
+                        self.clock(),
+                    ),
+                )
                 self.db.execute("UPDATE actions SET status='committed' WHERE action_id=?", (action_id,))
                 self.event("action_committed", action_id=action_id, approval_id=decision.approval_id, effect=kind)
         if not decision.allowed:
@@ -343,8 +461,9 @@ class Store:
             if self.usage(scope)[f"{kind}_calls"] >= limit:
                 return None
             return self.db.execute(
-                "INSERT INTO usage(scope,kind,name,calls,input_tokens,output_tokens,seconds,waited,cached,ok)"
-                " VALUES(?,?,?,1,0,0,0,0,0,0)", (scope, kind, name)).lastrowid
+                "INSERT INTO usage(scope,kind,name,calls,input_tokens,output_tokens,seconds,waited,ok) VALUES(?,?,?,1,0,0,0,0,0)",
+                (scope, kind, name),
+            ).lastrowid
 
     def extend_call(self, row: int, scope: str, kind: str, limit: int) -> bool:
         """Count one retry of a reserved call, if the budget allows it."""
@@ -354,22 +473,34 @@ class Store:
             self.db.execute("UPDATE usage SET calls=calls+1 WHERE seq=?", (row,))
             return True
 
-    def finish_call(self, row: int, *, ok: bool, calls: int = 1, input_tokens: int = 0, output_tokens: int = 0,
-                    seconds: float = 0.0, waited: float = 0.0, cached: bool = False) -> None:
+    def finish_call(
+        self,
+        row: int,
+        *,
+        ok: bool,
+        calls: int = 1,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
+        seconds: float = 0.0,
+        waited: float = 0.0,
+    ) -> None:
         with self.transaction():
-            self.db.execute("UPDATE usage SET ok=?,calls=?,input_tokens=?,output_tokens=?,seconds=?,waited=?,cached=? "
-                            "WHERE seq=?", (ok, calls, input_tokens, output_tokens, seconds, waited, cached, row))
+            self.db.execute(
+                "UPDATE usage SET ok=?,calls=?,input_tokens=?,output_tokens=?,seconds=?,waited=? WHERE seq=?",
+                (ok, calls, input_tokens, output_tokens, seconds, waited, row),
+            )
 
     def usage(self, scope: str | None = None) -> dict:
         rows = [r for r in self._rows("SELECT * FROM usage") if scope is None or r["scope"] == scope]
         model = [r for r in rows if r["kind"] == "model"]
-        return {"model_calls": sum(r["calls"] for r in model),
-                "tool_calls": sum(r["calls"] for r in rows if r["kind"] == "tool"),
-                "input_tokens": sum(r["input_tokens"] for r in model),
-                "output_tokens": sum(r["output_tokens"] for r in model),
-                "cache_hits": sum(r["cached"] for r in model),
-                "model_seconds": round(sum(r["seconds"] for r in model), 3),
-                "waited_seconds": round(sum(r["waited"] for r in model), 3)}
+        return {
+            "model_calls": sum(r["calls"] for r in model),
+            "tool_calls": sum(r["calls"] for r in rows if r["kind"] == "tool"),
+            "input_tokens": sum(r["input_tokens"] for r in model),
+            "output_tokens": sum(r["output_tokens"] for r in model),
+            "model_seconds": round(sum(r["seconds"] for r in model), 3),
+            "waited_seconds": round(sum(r["waited"] for r in model), 3),
+        }
 
 
 class Workspace:
@@ -403,25 +534,79 @@ class Workspace:
             raise self._deny(f"{kind} {id}")
         return row
 
-    def put(self, kind: str, id: str, body: Any, *, matter: str | None = None, visibility: str = "matter_shared",
-            sources: list | None = None, depends_on: list | None = None, status: str = "active",
-            reason: str = "") -> dict:
-        """Write a derived record. It inherits the strictest visibility among its sources."""
+    def _known_sources(self, sources: list | None, matter: str) -> list[dict]:
+        """The papers behind a record, as far as this person can see them.
+
+        A paper that is hidden from them and one that does not exist are both left out. A refusal would tell the two apart.
+        """
+        known = []
+        for ref in map(source_ref, sources or []):
+            doc = self.store.document(ref["document_id"], ref["version"])
+            if doc and not self._may(doc):
+                self.store.event("access_blocked", actor=self.actor.actor_id, target=f"document {ref['document_id']}")
+            elif doc and doc["matter"] != matter:
+                raise self._deny(f"document {ref['document_id']}")
+            elif doc:
+                known.append(ref)
+        return known
+
+    def copied_from(self, text: str, matter: str, level: str) -> list[dict]:
+        """Papers and records more private than `level`, or of another matter, whose telling words stand in `text`.
+
+        What was read decides, not what the writer names as its source: a model may leave that out.
+        """
+        has = distinctive(text)
+        if not has:
+            return []
+        papers = [(d, d["text"]) for d in self.documents()]
+        papers += [(r, json.dumps(r["body"], ensure_ascii=False)) for kind in ("memory", "artifact") for r in self.records(kind)]
+        wider = lambda row: row["matter"] == matter and VISIBILITY.index(row["visibility"]) <= VISIBILITY.index(level)
+        open_words = frozenset().union(*(distinctive(t) for row, t in papers if wider(row)))
+        return [row for row, t in papers if not wider(row) and (distinctive(t) - open_words) & has]
+
+    def put(
+        self,
+        kind: str,
+        id: str,
+        body: Any,
+        *,
+        matter: str | None = None,
+        visibility: str = "matter_shared",
+        sources: list | None = None,
+        depends_on: list | None = None,
+        status: str = "active",
+        reason: str = "",
+    ) -> dict:
+        """Write a derived record. It is as private as its most private source, named or not, and never public."""
         if kind in EFFECT_KINDS.values():
             raise PolicyError(f"{kind} changes require an approved action")
         matter = matter or self.actor.matters[0]
+        visibility = most_restricted("matter_shared", visibility)  # only the supplied court library is public
         existing = self.store.record(kind, id)
         if existing:
             if not self._may(existing):
                 raise self._deny(f"{kind} {id}")
             visibility = most_restricted(visibility, existing["visibility"])  # an update never widens access
-        for ref in map(source_ref, sources or []):
-            doc = self.store.document(ref["document_id"], ref["version"])
-            if doc:
-                if not self._may(doc) or doc["matter"] != matter:
-                    raise self._deny(f"document {ref['document_id']}")
-                visibility = most_restricted(visibility, doc["visibility"])
+        sources = self._known_sources(sources, matter)
+        for ref in sources:
+            visibility = most_restricted(visibility, self.store.document(ref["document_id"], ref["version"])["visibility"])
+        for row in self.copied_from(json.dumps(body, ensure_ascii=False, default=str), matter, visibility):
+            if row["matter"] != matter:
+                raise self._deny(f"{kind} {id}: text of another matter")
+            if (row.get("kind"), row.get("id")) != (kind, id):
+                self.store.event("made_private", kind=kind, id=id, visibility=row["visibility"])
+            visibility = most_restricted(visibility, row["visibility"])
         if not self.actor.may_access(self.actor.org, matter, visibility):
             raise self._deny(f"{kind} {id}")
-        return self.store._put(kind, id, body, org=self.actor.org, matter=matter, visibility=visibility,
-                               sources=sources, depends_on=depends_on, status=status, reason=reason)
+        return self.store._put(
+            kind,
+            id,
+            body,
+            org=self.actor.org,
+            matter=matter,
+            visibility=visibility,
+            sources=sources,
+            depends_on=depends_on,
+            status=status,
+            reason=reason,
+        )

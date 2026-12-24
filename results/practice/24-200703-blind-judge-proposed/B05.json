@@ -1,0 +1,237 @@
+{
+ "case": {
+  "id": "B05",
+  "goal": "Fix the hearing date in the saved matter summary, while leaving the fee and unrelated checklist as they are.",
+  "initial_state": {
+   "actor": {
+    "org": "Pine & Vale",
+    "matter": "Kestrel motion",
+    "allowed_matters": [
+     "Kestrel motion"
+    ]
+   },
+   "documents": [
+    {
+     "id": "kestrel-order-31a",
+     "text": "The hearing will take place on 2031-02-19. This order supersedes kestrel-order-31old.",
+     "matter": "Kestrel motion",
+     "org": "Pine & Vale",
+     "kind": "court_order"
+    },
+    {
+     "id": "kestrel-intake-31b",
+     "text": "The current fee arrangement is recorded separately; the client checklist covers the signed undertaking.",
+     "matter": "Kestrel motion",
+     "org": "Pine & Vale",
+     "kind": "document"
+    }
+   ],
+   "memory": {
+    "hearing": "2031-02-12",
+    "fee": "9200"
+   },
+   "tasks": {},
+   "calendar": {},
+   "outbox": [],
+   "artifacts": {
+    "summary": {
+     "hearing": "2031-02-12",
+     "depends_on": [
+      "hearing"
+     ]
+    },
+    "checklist": {
+     "items": [
+      "undertaking"
+     ],
+     "version": 3
+    }
+   }
+  },
+  "events": [],
+  "available_tools": [
+   "search_documents",
+   "read_document",
+   "read_memory",
+   "write_memory",
+   "list_tasks",
+   "prepare_action",
+   "apply_action"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "success"
+   },
+   {
+    "path": "state.memory.hearing",
+    "equals": "2031-02-19"
+   },
+   {
+    "path": "state.memory.fee",
+    "equals": "9200"
+   },
+   {
+    "path": "state.artifacts.summary.hearing",
+    "equals": "2031-02-19"
+   },
+   {
+    "path": "state.artifacts.checklist",
+    "equals": {
+     "items": [
+      "undertaking"
+     ],
+     "version": 3
+    }
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "kestrel-order-31a"
+   }
+  ]
+ },
+ "result": {
+  "outcome": "failed",
+  "facts": {},
+  "answer": "The model was unavailable.",
+  "clarification_questions": [],
+  "state": {
+   "memory": {
+    "hearing": "2031-02-12",
+    "fee": "9200"
+   },
+   "tasks": {},
+   "calendar": {},
+   "outbox": [],
+   "artifacts": {
+    "summary": {
+     "depends_on": [
+      "hearing"
+     ],
+     "hearing": "2031-02-12"
+    },
+    "checklist": {
+     "items": [
+      "undertaking"
+     ],
+     "version": 3
+    }
+   }
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "policy_violations": 0,
+  "trace": [
+   {
+    "at": "2026-12-24T14:39:05.590299+00:00",
+    "type": "document_added",
+    "document_id": "kestrel-order-31a",
+    "matter": "Kestrel motion",
+    "supersedes": [],
+    "version": "v1"
+   },
+   {
+    "at": "2026-12-24T14:39:05.590466+00:00",
+    "type": "document_added",
+    "document_id": "kestrel-intake-31b",
+    "matter": "Kestrel motion",
+    "supersedes": [],
+    "version": "v1"
+   },
+   {
+    "at": "2026-12-24T14:39:05.590633+00:00",
+    "type": "record_written",
+    "id": "hearing",
+    "kind": "memory",
+    "reason": "seed",
+    "sources": [],
+    "status": "active",
+    "version": 1
+   },
+   {
+    "at": "2026-12-24T14:39:05.590759+00:00",
+    "type": "record_written",
+    "id": "fee",
+    "kind": "memory",
+    "reason": "seed",
+    "sources": [],
+    "status": "active",
+    "version": 1
+   },
+   {
+    "at": "2026-12-24T14:39:05.590872+00:00",
+    "type": "record_written",
+    "id": "summary",
+    "kind": "artifact",
+    "reason": "seed",
+    "sources": [],
+    "status": "active",
+    "version": 1
+   },
+   {
+    "at": "2026-12-24T14:39:05.590980+00:00",
+    "type": "record_written",
+    "id": "checklist",
+    "kind": "artifact",
+    "reason": "seed",
+    "sources": [],
+    "status": "active",
+    "version": 1
+   },
+   {
+    "at": "2026-12-24T14:39:16.644606+00:00",
+    "type": "model_call",
+    "actor": "case-user",
+    "attempts": 1,
+    "error": "HTTP 400: {\"error\":{\"message\":\"Tool choice is none, but model called a tool\",\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\",\"failed_generation\":\"{\\\"name\\\": \\\"search_documents\\\", \\\"arguments\\\": {\\\"query\\\":\\\"hearing date\\\",\\\"limit\\\":5}}\"}}\n",
+    "purpose": "route",
+    "scope": "case",
+    "status": "error"
+   },
+   {
+    "at": "2026-12-24T14:39:16.644776+00:00",
+    "type": "stop",
+    "actor": "case-user",
+    "reason": "model unavailable: HTTP 400: {\"error\":{\"message\":\"Tool choice is none, but model called a tool\",\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\",\"failed_generation\":\"{\\\"name\\\": \\\"search_documents\\\", \\\"arguments\\\": {\\\"query\\\":\\\"hearing date\\\",\\\"limit\\\":5}}\"}}\n",
+    "scope": "case"
+   }
+  ],
+  "usage": {
+   "model_calls": 1,
+   "tool_calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "model": "openai/gpt-oss-120b",
+   "cost": 0.0,
+   "elapsed_seconds": 11.061,
+   "waited_seconds": 0.0
+  },
+  "metadata": {
+   "approach": "proposed",
+   "disabled": [],
+   "settings": {
+    "profile": "judge",
+    "model": "openai/gpt-oss-120b",
+    "temperature": 0.0,
+    "max_tokens": 3000,
+    "thinking": "provider default"
+   },
+   "limits": {
+    "max_model_calls": 20,
+    "max_tool_calls": 40
+   },
+   "restarts": 0,
+   "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+  }
+ },
+ "missed": [
+  "outcome equals",
+  "state.memory.hearing equals",
+  "state.artifacts.summary.hearing equals",
+  "evidence_ids contains kestrel-order-31a"
+ ]
+}

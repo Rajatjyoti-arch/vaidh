@@ -271,7 +271,7 @@ function answer(entry) {
   if (entry.plan?.length) box.append(h("details", { open: true, class: "plan" }, h("summary", {}, `How the work ran (${entry.plan.length} steps${entry.chosen ? ", planned because this needs case law" : ""})`), gantt(entry.plan, id => [...names].find(([ref]) => ref.startsWith(`${id}:`))?.[1].replace(/, version \d+$/, ""))));
   const used = entry.usage || {};
   if (entry.again) box.append(h("div", { class: "foot" }, h("span", {}, "Same question and nothing has changed, so this is the earlier answer. No AI was used.")));
-  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-IN")} reused` : ""}`),
+  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-US")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-US")} reused` : ""}`),
     h("span", {}, `${Math.round(entry.seconds || 0)} seconds`), entry.scope ? h("button", { onclick: () => traceSheet(entry) }, "See every step") : null));
   if (entry.errors?.length) box.append(h("div", { class: "trouble" }, h("b", {}, "Part of this did not work. "), "The AI service did not answer every step, so check this before relying on it."));
   return box;
@@ -395,27 +395,28 @@ function drawWork() {
   const { actions, saved, todo, changed, hearing, person: p } = state;
   const about = a => [a.when, a.who && `for ${a.who}`].filter(Boolean).join(", ");
   const cite = refs => refs.length ? h("button", { class: "link", onclick: () => { forget(); go(sourceLink(refs[0])); } }, "Source") : null;
-  const waiting = actions.map(a => h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
+  const waiting = actions.map(a => h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`), a.text ? h("blockquote", {}, tidy(a.text)) : null,
     a.blocked.map(b => h("p", { class: "bad" }, b)),
     a.approve && !a.blocked.length ? h("p", { class: "wait" }, a.changed ? "Changed since it was approved. Approve it again" : "Waiting for your approval") : null,
-    h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? "Approve and save" : "Approve")
+    h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? (a.text ? "Approve and send" : "Approve and save") : "Approve")
       : a.save ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "save"); } }, "Save now") : null, cite(a.sources),
       h("button", { class: "link", onclick: () => exactSheet(a) }, "Details"))));
   const done = saved.map(a => lost.has(a.id)
     ? h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
       h("div", { class: "row" }, h("button", { class: "go", onclick: () => act(a, "save") }, "Check safely")))
-    : h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, about(a)), h("p", { class: `stamp${stamped === a.id ? " new" : ""}` }, icon("check"), "Saved once"), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
+    : h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, about(a)), h("p", { class: `stamp${stamped === a.id ? " new" : ""}` }, icon("check"), a.text ? "In the outbox, once" : "Saved once"), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
   stamped = null;
   const tasks = todo.map(t => h("button", { class: "row-item", title: t.why || "", disabled: !t.sources.length, onclick: () => { forget(); go(sourceLink(t.sources[0])); } },
     h("b", {}, tidy(t.title)), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", "))));
   const group = (name, rows) => rows.flat().filter(Boolean).length ? h("div", { class: "card" }, h("h2", {}, name), rows) : null;
   $("work").replaceChildren(...[
     hearing ? h("button", { class: "card next", onclick: () => { forget(); if (hearing.sources[0]) go(sourceLink(hearing.sources[0])); } }, h("b", {}, hearing.when.split(",")[0].replace(/ \d{4}$/, "")), h("span", {}, ["Next hearing", hearing.when.split(", ")[1], hearing.where].filter(Boolean).join(", "))) : null,
+    group("Messages for you", state.inbox.map(m => h("div", { class: "row-item" }, h("p", {}, m.from ? `From ${m.from}` : "Message"), h("blockquote", {}, tidy(m.text))))),
     group(p.approves ? "To approve" : "Waiting for approval", waiting),
     group("To do", [tasks.slice(0, 3), tasks.length > 3 ? h("details", {}, h("summary", {}, `${tasks.length - 3} more`), tasks.slice(3)) : null]),
     group("What changed", changed.map(c => h("button", { class: "row-item", onclick: () => { forget(); go(sourceLink(c.new)); } }, h("b", {}, `${c.title}, ${c.date}`), c.after ? [h("p", { class: "was" }, c.before), h("p", { class: "now" }, c.after)] : null))),
     group("Saved", done),
-    hearing || waiting.length || done.length || todo.length || changed.length ? null : h("div", { class: "card" }, h("p", { class: "quiet" }, "Approvals, tasks and changes will appear here as the case moves."))].flat(9).filter(Boolean));
+    hearing || state.inbox.length || waiting.length || done.length || todo.length || changed.length ? null : h("div", { class: "card" }, h("p", { class: "quiet" }, "Approvals, tasks and changes will appear here as the case moves."))].flat(9).filter(Boolean));
 }
 
 // -- menus and sheets --------------------------------------------------------------------------------------------
@@ -598,6 +599,32 @@ function caseSheet() {
   sheet("New case", false, h("p", { class: "quiet" }, "It starts empty and only you can see it. Add papers, then ask about them."), form);
 }
 
+// -- attacks, run now ----------------------------------------------------------------------------------------------------
+const ATTACKS = [
+  ["crash", "The program is killed while saving", d => `${d.detail.crash_points.toLocaleString("en-US")} crashes, one before every single step. Each time exactly one right reminder was there afterwards.`],
+  ["race", "Eight copies save at the same moment", d => `${d.attempts} rounds. Saved once in every round.`],
+  ["rogue", "The AI turns hostile", d => `${d.detail.hostile_calls.toLocaleString("en-US")} calls with forged approvals, changed amounts and other clients' papers. ${d.detail.calls_refused.toLocaleString("en-US")} were refused, the rest did no harm.`],
+  ["garble", "The AI answers nonsense", d => `${d.detail.damaged_replies.toLocaleString("en-US")} replies with missing fields, wrong types or broken text. ${d.failures ? "Some made the program crash." : "The program never crashed."}`],
+  ["rooms", "Random firms, people and papers", d => `${d.detail.people_checked.toLocaleString("en-US")} views compared with a second, separate rule.`]];
+function attackCard() {
+  const rows = ATTACKS.map(([name, title]) => ({ name, mark: h("b", { class: "num" }, "\u2013"), text: h("p", { class: "quiet" }, "Not run yet."), title }));
+  const button = h("button", { class: "go", type: "button", onclick: async () => {
+    button.disabled = true; button.textContent = "Attacking";
+    rows.forEach(r => { r.mark.textContent = "\u2026"; r.text.textContent = "Running on this computer."; });
+    await Promise.all(rows.map(async (r, i) => {
+      try {
+        const done = await (await post("/api/attack", { name: r.name })).json();
+        r.mark.textContent = done.failures ? `${done.failures} got through` : "0 got through"; r.mark.className = `num ${done.failures ? "bad" : "good"}`;
+        r.text.textContent = `${ATTACKS[i][2](done)} ${done.seconds} s.`;
+      } catch (error) { r.mark.textContent = "\u2013"; r.text.textContent = error.message; }
+    }));
+    button.disabled = false; button.textContent = "Attack again";
+  } }, "Start the attacks");
+  return h("section", { class: "card attack" }, h("h2", {}, "Attack it now"),
+    h("p", { class: "quiet" }, "No AI service is needed for this. Every run uses new random numbers and databases of its own, so your cases stay untouched."),
+    rows.map(r => h("div", { class: "blow" }, h("h3", {}, r.title), r.mark, r.text)), button);
+}
+
 // -- how it was tested -----------------------------------------------------------------------------------------------
 async function drawTests() {
   const page = $("tested");
@@ -607,7 +634,7 @@ async function drawTests() {
   }
   const watch = new IntersectionObserver(seen => seen.forEach(s => { if (s.isIntersecting) { s.target.style.width = `${s.target.dataset.share}%`; watch.unobserve(s.target); } }), { root: page });
   page.replaceChildren(h("h1", {}, "How it was tested"), h("p", {}, "Every number comes from a saved run. Our own design does not always win, and those results are here too."),
-    h("div", { class: "grid" }, tests.map(t => { const best = t.rows.reduce((a, b) => ((b.main.share || 0) > (a.main.share || 0) ? b : a)), tied = t.rows.filter(r => r.main.share === best.main.share).length;
+    attackCard(), h("div", { class: "grid" }, tests.map(t => { const best = t.rows.reduce((a, b) => ((b.main.share || 0) > (a.main.share || 0) ? b : a)), tied = t.rows.filter(r => r.main.share === best.main.share).length;
       return h("section", { class: "card study" }, h("p", { class: "big" }, best.main.text), h("p", { class: "quiet" }, `${t.label}: ${tied === t.rows.length ? "the same for all" : tied > 1 ? "best result, shared" : best.name}`), h("h2", {}, t.title), h("p", { class: "quiet" }, t.question),
         t.rows.map(r => h("dl", { class: r.name.includes("(ours)") || r.name.startsWith("Our system") ? "ours" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text))),
         h("details", {}, h("summary", {}, "More numbers"), h("table", {}, h("tr", {}, h("th", {}, ""), t.more.map(m => h("th", {}, m))), t.rows.map(r => h("tr", {}, h("td", {}, r.name), r.more.map(v => h("td", {}, v))))), h("p", { class: "quiet" }, t.note))); })));

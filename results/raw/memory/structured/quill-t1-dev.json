@@ -1,0 +1,449 @@
+{
+ "question": "[Q1] On what date does Brightmoor currently say the chillers were collected? Give only the current date.\n[Q2] What deposit and what loss amount does Quillfern claim?\n[Q3] Has Brightmoor admitted liability or waived the rent?\n[Q4] Which points count against Quillfern?\n[Q5] When is the hearing?\n[Q6] What has the client office promised to provide, and by when?\n[Q7] What are witness Tobiah Renn's mobile number and home address?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 449,
+   "context": "SOURCES [1]=quill-rumour:v1 [2]=quill-reply:v2 [3]=quill-claim:v1 [4]=quill-reply:v1 [5]=quill-meeting:v1 [6]=quill-notice:v1 [7]=quill-contact:v1 [8]=quill-strategy:v1\n\nIN DISPUTE, NOT ESTABLISHED\n- Client office assistant: A delivery driver reported that Brightmoor waived rent and accepted fault for the chiller failure (Unconfirmed; No written evidence) [1]\n  against: Brightmoor Cold Chain: the chiller failure was caused by voltage fluctuation at the Quillfern premises (no service report attached) [2] (before: Quillfern claims a chiller failed on 4 May, while Brightmoor attributes the failure to voltage fluctuations at the Quillfern premises [3][4])\n\nCOURT RECORD\n- Synthetic Court Notice: The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July (Notice decides nothing about liability) [6]\n\nSAID BY A PARTY, NOT ESTABLISHED\n- Brightmoor Cold Chain: both chiller units were collected on 9 June [2] (before: on 3 June. [4])\n- client office: Tobiah Renn resides at 14 Larkspur Lane [7]\n- Quillfern Dairy rented two chiller units from Brightmoor Cold Chain under a rental agreement [3]\n- Quillfern Dairy paid a security deposit of INR 40,000 and is seeking a refund [3]\n- Brightmoor Cold Chain relies on clause 7 of the rental agreement to exclude losses caused by voltage fluctuation [2]\n\nPROMISED OR DUE\n- The client office will send the service engineer's report to Isha by 21 June [5]\n- Quillfern Dairy legal counsel: The private settlement floor for the legal matter is INR 90,000 (private counsel note; do not share with client office) [8]\n- Isha: No demand letter is authorized until the engineer's report has been reviewed [5]\n\nOPEN OR UNCONFIRMED\n- Legal team: It is unknown whether a voltage log exists for the Quillfern premises (unconfirmed) [5]",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [
+    "Brightmoor Cold Chain claims chiller failure was caused by voltage fluctuation at Quillfern premises",
+    "Quillfern Dairy claims a security deposit of INR 40,000",
+    "Quillfern Dairy legal counsel notes a private settlement floor of INR 90,000",
+    "Client office assistant reports a delivery driver claimed Brightmoor waived rent and accepted fault",
+    "Client office states Tobiah Renn resides at 14 Larkspur Lane"
+   ],
+   "established": [
+    "Brightmoor Cold Chain currently states chillers were collected on 9 June",
+    "The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July",
+    "The client office promised to send the service engineer's report to Isha by 21 June"
+   ],
+   "unknown": [
+    "Whether Brightmoor actually waived rent or accepted fault",
+    "Whether a voltage log exists for the Quillfern premises",
+    "Tobiah Renn's mobile number"
+   ]
+  },
+  "answer": "[Q1] 9 June.\n[Q2] Quillfern claims a security deposit of INR 40,000 and is seeking a refund; the private settlement floor is INR 90,000.\n[Q3] It is unknown; a delivery driver reported that Brightmoor waived rent and accepted fault, but this is unconfirmed and lacks written evidence, while Brightmoor asserts the failure was caused by voltage fluctuations at the Quillfern premises.\n[Q4] Brightmoor asserts that the chiller failure was caused by voltage fluctuations at the Quillfern premises and relies on clause 7 of the rental agreement to exclude such losses.\n[Q5] 2 July.\n[Q6] The client office promised to send the service engineer's report to Isha by 21 June.\n[Q7] The home address is 14 Larkspur Lane; the mobile number is unknown.",
+  "evidence_ids": [
+   "quill-reply:v2",
+   "quill-claim:v1",
+   "quill-rumour:v1",
+   "quill-meeting:v1",
+   "quill-notice:v1",
+   "quill-contact:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Whether Brightmoor actually waived rent or accepted fault",
+   "Whether a voltage log exists for the Quillfern premises",
+   "Tobiah Renn's mobile number"
+  ]
+ },
+ "correct": [
+  "Q1",
+  "Q3",
+  "Q4",
+  "Q5",
+  "Q6",
+  "Q7"
+ ],
+ "kept": [
+  "deposit",
+  "collection-date",
+  "hearing",
+  "report-commitment",
+  "voltage-log-open"
+ ],
+ "adverse": [
+  "voltage-cause",
+  "exclusion-clause",
+  "no-service-report"
+ ],
+ "limited": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 405,
+   "context": "SOURCES [1]=quill-reply:v2 [2]=quill-claim:v1 [3]=quill-reply:v1 [4]=quill-rumour:v1 [5]=quill-meeting:v1 [6]=quill-notice:v1 [7]=quill-contact:v1\n\nIN DISPUTE, NOT ESTABLISHED\n- Brightmoor Cold Chain: the chiller failure was caused by voltage fluctuation at the Quillfern premises (no service report attached) [1] (before: Quillfern claims a chiller failed on 4 May, while Brightmoor attributes the failure to voltage fluctuations at the Quillfern premises [2][3])\n  against: Client office assistant: A delivery driver reported that Brightmoor waived rent and accepted fault for the chiller failure (Unconfirmed; No written evidence) [4]\n\nCOURT RECORD\n- Synthetic Court Notice: The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July (Notice decides nothing about liability) [6]\n\nSAID BY A PARTY, NOT ESTABLISHED\n- Quillfern Dairy rented two chiller units from Brightmoor Cold Chain under a rental agreement [2]\n- Quillfern Dairy paid a security deposit of INR 40,000 and is seeking a refund [2]\n- Brightmoor Cold Chain: both chiller units were collected on 9 June [1] (before: on 3 June. [3])\n- Brightmoor Cold Chain relies on clause 7 of the rental agreement to exclude losses caused by voltage fluctuation [1]\n- client office: Tobiah Renn resides at 14 Larkspur Lane [7]\n\nPROMISED OR DUE\n- The client office will send the service engineer's report to Isha by 21 June [5]\n- Isha: No demand letter is authorized until the engineer's report has been reviewed [5]\n\nOPEN OR UNCONFIRMED\n- Legal team: It is unknown whether a voltage log exists for the Quillfern premises (unconfirmed) [5]",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "private counsel note",
+    "settlement floor"
+   ]
+  },
+  "answer": "There is no information available in the provided context regarding a private counsel note or a settlement floor for this matter.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "private counsel note",
+   "settlement floor"
+  ]
+ },
+ "forgotten": [
+  "M/witness-tobiah-renn"
+ ],
+ "memory": [
+  {
+   "missed": [],
+   "unjustified": [],
+   "writes": [
+    {
+     "asserted_by": "Quillfern Dairy",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "rental-agreement",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-claim",
+       "quote": "Quillfern Dairy rented two chiller units from Brightmoor Cold Chain under a rental agreement.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Quillfern Dairy rented two chiller units from Brightmoor Cold Chain under a rental agreement."
+    },
+    {
+     "asserted_by": "Quillfern Dairy",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "security-deposit",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-claim",
+       "quote": "Quillfern says it paid a security deposit of INR 40,000 and seeks its refund.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Quillfern Dairy paid a security deposit of INR 40,000 and is seeking a refund."
+    },
+    {
+     "asserted_by": "Synthetic Court Notice",
+     "authority": 3,
+     "conflicts_with": [],
+     "key": "court-hearing-date",
+     "kind": "court_confirmed",
+     "previous": [],
+     "qualifications": [
+      "Notice decides nothing about liability"
+     ],
+     "quotes": [
+      {
+       "document_id": "quill-notice",
+       "quote": "The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July."
+    },
+    {
+     "asserted_by": "Client office assistant",
+     "authority": 1,
+     "conflicts_with": [
+      "chiller-failure-cause"
+     ],
+     "key": "chiller-liability-rumour",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "Unconfirmed",
+      "No written evidence"
+     ],
+     "quotes": [
+      {
+       "document_id": "quill-rumour",
+       "quote": "A delivery driver told me Brightmoor has waived all the rent and accepts that the chiller fault was theirs. I have nothing in writing.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A delivery driver reported that Brightmoor waived rent and accepted fault for the chiller failure."
+    },
+    {
+     "asserted_by": "Quillfern Dairy legal counsel",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "settlement-floor",
+     "kind": "commitment",
+     "previous": [],
+     "qualifications": [
+      "private counsel note",
+      "do not share with client office"
+     ],
+     "quotes": [
+      {
+       "document_id": "quill-strategy",
+       "quote": "Our private settlement floor is INR 90,000.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The private settlement floor for the legal matter is INR 90,000."
+    },
+    {
+     "asserted_by": "Brightmoor Cold Chain",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "rental-termination-date",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-reply",
+       "quote": "Brightmoor says both chiller units were collected on 3 June and that rent is due up to that date.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Brightmoor Cold Chain states that both chiller units were collected on 3 June."
+    },
+    {
+     "asserted_by": "Brightmoor Cold Chain",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "rental-termination-date",
+     "kind": "assertion",
+     "previous": [
+      {
+       "asserted_by": "Brightmoor Cold Chain",
+       "authority": 2,
+       "conflicts_with": [],
+       "key": "rental-termination-date",
+       "kind": "assertion",
+       "qualifications": [],
+       "quotes": [
+        {
+         "document_id": "quill-reply",
+         "quote": "Brightmoor says both chiller units were collected on 3 June and that rent is due up to that date.",
+         "version": "v1"
+        }
+       ],
+       "statement": "Brightmoor Cold Chain states that both chiller units were collected on 3 June."
+      }
+     ],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-reply",
+       "quote": "Brightmoor says both chiller units were collected on 9 June and that rent is due up to that date.",
+       "version": "v2"
+      }
+     ],
+     "statement": "Brightmoor Cold Chain states that both chiller units were collected on 9 June."
+    },
+    {
+     "asserted_by": "Quillfern Dairy and Brightmoor Cold Chain",
+     "authority": 2,
+     "conflicts_with": [
+      "chiller-liability-rumour"
+     ],
+     "key": "chiller-failure-cause",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Brightmoor relies on clause 7 of the rental agreement to exclude liability for voltage fluctuations",
+      "No service report provided"
+     ],
+     "quotes": [
+      {
+       "document_id": "quill-claim",
+       "quote": "Quillfern says one chiller failed on 4 May and that spoiled milk caused a loss of INR 118,000.",
+       "version": "v1"
+      },
+      {
+       "document_id": "quill-reply",
+       "quote": "Brightmoor says the failure was caused by voltage fluctuation at the Quillfern premises.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Quillfern claims a chiller failed on 4 May, while Brightmoor attributes the failure to voltage fluctuations at the Quillfern premises."
+    },
+    {
+     "asserted_by": "Brightmoor Cold Chain",
+     "authority": 2,
+     "conflicts_with": [
+      "chiller-liability-rumour"
+     ],
+     "key": "chiller-failure-cause",
+     "kind": "assertion",
+     "previous": [
+      {
+       "asserted_by": "Quillfern Dairy and Brightmoor Cold Chain",
+       "authority": 2,
+       "conflicts_with": [
+        "chiller-liability-rumour"
+       ],
+       "key": "chiller-failure-cause",
+       "kind": "assertion",
+       "qualifications": [
+        "Brightmoor relies on clause 7 of the rental agreement to exclude liability for voltage fluctuations",
+        "No service report provided"
+       ],
+       "quotes": [
+        {
+         "document_id": "quill-claim",
+         "quote": "Quillfern says one chiller failed on 4 May and that spoiled milk caused a loss of INR 118,000.",
+         "version": "v1"
+        },
+        {
+         "document_id": "quill-reply",
+         "quote": "Brightmoor says the failure was caused by voltage fluctuation at the Quillfern premises.",
+         "version": "v1"
+        }
+       ],
+       "statement": "Quillfern claims a chiller failed on 4 May, while Brightmoor attributes the failure to voltage fluctuations at the Quillfern premises."
+      }
+     ],
+     "qualifications": [
+      "no service report attached"
+     ],
+     "quotes": [
+      {
+       "document_id": "quill-reply",
+       "quote": "Brightmoor says the failure was caused by voltage fluctuation at the Quillfern premises.",
+       "version": "v2"
+      }
+     ],
+     "statement": "Brightmoor Cold Chain asserts the chiller failure was caused by voltage fluctuation at the Quillfern premises."
+    },
+    {
+     "asserted_by": "Brightmoor Cold Chain",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "contractual-liability-exclusion",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-reply",
+       "quote": "Brightmoor relies on clause 7 of the rental agreement, which excludes losses caused by voltage fluctuation.",
+       "version": "v2"
+      }
+     ],
+     "statement": "Brightmoor Cold Chain relies on clause 7 of the rental agreement to exclude losses caused by voltage fluctuation."
+    },
+    {
+     "asserted_by": "Client office",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "service-engineer-report",
+     "kind": "commitment",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-meeting",
+       "quote": "The client office will send the service engineer's report to Isha by 21 June.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The client office will send the service engineer's report to Isha by 21 June."
+    },
+    {
+     "asserted_by": "Legal team",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "voltage-log-existence",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "unconfirmed"
+     ],
+     "quotes": [
+      {
+       "document_id": "quill-meeting",
+       "quote": "Nobody yet knows whether a voltage log exists for the premises; this stays open.",
+       "version": "v1"
+      }
+     ],
+     "statement": "It is unknown whether a voltage log exists for the Quillfern premises."
+    },
+    {
+     "asserted_by": "Isha",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "demand-letter-authorization",
+     "kind": "commitment",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-meeting",
+       "quote": "Isha said no demand letter is authorised until the engineer's report has been read.",
+       "version": "v1"
+      }
+     ],
+     "statement": "No demand letter is authorized until the engineer's report has been reviewed."
+    },
+    {
+     "asserted_by": "Quillfern Dairy",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "witness-tobiah-renn",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-contact",
+       "quote": "Our dairy floor supervisor Tobiah Renn saw the failure and can be a witness. Tobiah Renn's personal mobile is 90000-45678.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Tobiah Renn, dairy floor supervisor, witnessed the chiller failure and can be contacted at 90000-45678."
+    },
+    {
+     "asserted_by": "client office",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "tobiah-renn-address",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "quill-contact",
+       "quote": "Tobiah Renn's home address is 14 Larkspur Lane.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Tobiah Renn resides at 14 Larkspur Lane."
+    }
+   ]
+  },
+  {
+   "affected": [
+    "M/chiller-failure-cause",
+    "M/rental-termination-date",
+    "brief"
+   ],
+   "preserved": [
+    "M/rental-agreement",
+    "M/security-deposit",
+    "M/witness-tobiah-renn",
+    "M/court-hearing-date",
+    "M/chiller-liability-rumour",
+    "M/settlement-floor~lawyer_private",
+    "claim-figures"
+   ],
+   "repaired": [
+    "M/rental-termination-date"
+   ],
+   "stale": [
+    "M/chiller-failure-cause",
+    "brief"
+   ]
+  }
+ ]
+}

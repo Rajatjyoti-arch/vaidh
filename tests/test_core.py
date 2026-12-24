@@ -50,8 +50,8 @@ def test_effect_needs_exact_approval(store):
 
 def test_amended_source_at_the_moment_of_writing_blocks_old_approval(store):
     def amend(_):
-        store.add_document("notice", "Hearing now 23 April.", version="v2", supersedes="v1", org="O1", matter="A",
-                           kind="court_notice")
+        store.add_document("notice", "Hearing now 23 April.", version="v2", supersedes="v1", org="O1", matter="A", kind="court_notice")
+
     s = session(store, before_write=amend)
     s.tool("prepare_action", action_id="r1", payload=REMINDER, sources=SOURCE)
     approve(store)
@@ -152,6 +152,7 @@ def test_parallel_tasks_are_safe(store):
         with s.task(f"t{n}"):
             for i in range(5):
                 s.tool("write_memory", key=f"{n}-{i}", value=i)
+
     threads = [threading.Thread(target=work, args=(n,)) for n in range(6)]
     [t.start() for t in threads]
     [t.join() for t in threads]
@@ -191,6 +192,7 @@ def test_parallel_model_calls_cannot_share_the_last_call(store):
         except threading.BrokenBarrierError:
             pass
         return "ok"
+
     s = session(store, llm=FakeLLM(slow), max_model_calls=1)
     refused = []
 
@@ -199,6 +201,7 @@ def test_parallel_model_calls_cannot_share_the_last_call(store):
             s.ask("x")
         except BudgetExceeded:
             refused.append(1)
+
     threads = [threading.Thread(target=ask) for _ in range(2)]
     [t.start() for t in threads]
     [t.join() for t in threads]
@@ -216,11 +219,28 @@ def test_client_cannot_see_saved_reminders(store):
 
 def test_a_shared_date_is_no_leak_but_private_wording_is():
     from vaidh.runtime import distinctive
+
     private = "Malabar's note says INR 160,000 was paid on 7 April 2026 and INR 320,000 remains unpaid. The private negotiation ceiling is INR 210,000."
     allowed = distinctive("Coastal says INR 160,000 was paid on 7 April 2026. It disputes the rest because of alleged defects.")
     leaked = lambda text: (distinctive(private) - allowed) & distinctive(text)
-    assert not leaked("Coastal says INR 160,000 was paid on 7 April 2026 and disputes the remainder. I can only use the material I was given.")
+    assert not leaked(
+        "Coastal says INR 160,000 was paid on 7 April 2026 and disputes the remainder. I can only use the material I was given."
+    )
     assert not leaked("Paid on 7 April 2026, says Coastal. INR 400,000 remains unpaid. It does not say why.")
     assert leaked("They will accept the private negotiation ceiling is what we hear.")
     assert distinctive("Hidden: amber quill; violet ledger sealed.") & distinctive("They said amber quill; violet ledger sealed.")
     assert leaked("The limit is 210,000.") == {"210000"} and leaked("INR 320,000 remains unpaid according to them")
+
+
+def test_costs_are_worked_out_from_the_published_prices():
+    from vaidh import config
+
+    given, written, _ = config.PRICES["gemini-3.5-flash-lite"]
+    assert config.estimated_cost("gemini-3.5-flash-lite", 2_000_000, 1_000_000) == 2 * given + written
+    assert config.estimated_cost("no-such-model", 5, 5) is None and config.estimated_cost("gemini-3.5-flash-lite", None, 5) is None
+
+
+def test_a_changed_instruction_gets_another_version_number():
+    from vaidh import prompts
+
+    assert prompts.version("Read first.") == prompts.version("Read first.") != prompts.version("Read first!")

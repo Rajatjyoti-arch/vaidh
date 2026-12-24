@@ -2,6 +2,7 @@
 
 The two scoring-only files cannot be opened here. Only vaidh.evaluation may read them.
 """
+
 from __future__ import annotations
 
 import json
@@ -14,8 +15,16 @@ import numpy as np
 from . import config
 
 EVALUATION_ONLY = {"expected.json", "reference_evidence.json"}
-UNITS = ["metadata", "document_type", "ner", "citations", "rhetorical_roles", "extractive_summaries",
-         "abstractive_summaries", "conclusions"]
+UNITS = [
+    "metadata",
+    "document_type",
+    "ner",
+    "citations",
+    "rhetorical_roles",
+    "extractive_summaries",
+    "abstractive_summaries",
+    "conclusions",
+]
 
 
 def path(relative: str) -> Path:
@@ -59,8 +68,11 @@ def unit(unit_id: str, document_id: str) -> dict:
 
 def source_text(document_id: str, source_version: str = "clean_v1") -> str:
     """Full court text for a capture. Offsets are only valid within the same source_version."""
-    files = {"clean_v1": "documents/judgments.jsonl", "rag_plain": "rag/plain/documents.jsonl",
-             "rag_metadata": "rag/metadata/documents.jsonl"}
+    files = {
+        "clean_v1": "documents/judgments.jsonl",
+        "rag_plain": "rag/plain/documents.jsonl",
+        "rag_metadata": "rag/metadata/documents.jsonl",
+    }
     return _by_id(files[source_version])[document_id]["text"]
 
 

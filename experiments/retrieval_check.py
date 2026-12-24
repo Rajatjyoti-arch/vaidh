@@ -11,6 +11,7 @@ checked court passages are inside the text the first round would show, in the sp
     python experiments/retrieval_check.py --phase post_fix
 Only counts are written: the reference passages are read here, in evaluation, and never shown to the agent.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -23,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import json  # noqa: E402
 
 from investigation import CASES, PRACTICE, make_session, question  # noqa: E402
+
 from vaidh import research  # noqa: E402
 from vaidh.evaluation import research_score  # noqa: E402
 from vaidh.results import save_run  # noqa: E402
@@ -71,19 +73,24 @@ def measure(question_id: str, variant: str, profile: str) -> dict:
 
     def covered(e: dict) -> bool:
         sentences = research._court_sentences()[e["document_id"]]
-        overlap = sum(max(0, min(e["end"], sentences[i]["end"]) - max(e["start"], sentences[i]["start"])) for i in seen.get(e["document_id"], ()))
+        overlap = sum(
+            max(0, min(e["end"], sentences[i]["end"]) - max(e["start"], sentences[i]["start"])) for i in seen.get(e["document_id"], ())
+        )
         return overlap >= research_score.MIN_OVERLAP * (e["end"] - e["start"])
 
-    return {"passages_shown": (sum(map(covered, court)), len(court)),
-            "judgments_found": (len({e["document_id"] for e in court} & set(seen)), len({e["document_id"] for e in court})),
-            "prompt_characters": used}
+    return {
+        "passages_shown": (sum(map(covered, court)), len(court)),
+        "judgments_found": (len({e["document_id"] for e in court} & set(seen)), len({e["document_id"] for e in court})),
+        "prompt_characters": used,
+    }
 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
+    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix", "round2", "round3"))
     parser.add_argument("--profile-set", nargs="*", default=["plain", "metadata"], choices=("plain", "metadata"))
     parser.add_argument("--practice", action="store_true", help="the practice questions D01 to D03 instead of R01 and R02")
+    parser.add_argument("--dry", action="store_true", help="print only, save nothing")
     args = parser.parse_args(argv)
     if args.practice:
         research_score.use_development_set(json.loads(PRACTICE.read_text()))
@@ -92,10 +99,23 @@ def main(argv=None) -> None:
             total = [0, 0, 0, 0, 0]
             for question_id in ("D01", "D02", "D03") if args.practice else CASES:
                 row = measure(question_id, variant, profile)
-                save_run("retrieval_check", f"{variant}-{profile}", question_id, 1, {"variant": variant, "profile": profile, "metrics": row}, row,
-                         task="task3", question=question_id, changed_component="what is read before the model is asked", phase=args.phase)
+                args.dry or save_run(
+                    "retrieval_check",
+                    f"{variant}-{profile}",
+                    question_id,
+                    1,
+                    {"variant": variant, "profile": profile, "metrics": row},
+                    row,
+                    task="task3",
+                    question=question_id,
+                    changed_component="what is read before the model is asked",
+                    phase=args.phase,
+                )
                 total = [a + b for a, b in zip(total, (*row["passages_shown"], *row["judgments_found"], row["prompt_characters"]))]
-            print(f"{profile:9s} {variant:14s} passages shown {total[0]}/{total[1]}  judgments found {total[2]}/{total[3]}  {total[4]} characters", flush=True)
+            print(
+                f"{profile:9s} {variant:14s} passages shown {total[0]}/{total[1]}  judgments found {total[2]}/{total[3]}  {total[4]} characters",
+                flush=True,
+            )
 
 
 if __name__ == "__main__":

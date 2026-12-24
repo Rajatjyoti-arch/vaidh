@@ -259,6 +259,37 @@ All trials:
 
 ## investigation
 
+### Phase: dev, model: gemini-3.1-flash-lite
+
+| approach | trials | model_calls | input_tokens | output_tokens | latency_seconds | findings_accepted | findings_unchecked | evidence_items_verified | offsets_exact | citation_links_resolved | resource_uses | semantic_hits | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| retrieve_verify-plain | 3 | total 10 over 3 | total 33074 over 3 | total 4677 over 3 | total 233.23 over 3 | 17/20 (85%) | total 0 over 3 | total 30 over 3 | 45/45 (100%) | 0/54 (0%) | total 51 over 3 | 78/78 (100%) | 3.3 (n=3) | 15.0 (n=3) | 11024.7 (n=3) | 1559.0 (n=3) | 77.7 (n=3) | 0.00509 (n=3) |
+| iterative-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| adversarial-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| retrieve_verify-metadata | 8 | total 37 over 8 | total 96352 over 8 | total 14736 over 8 | total 626.75 over 8 | 60/62 (97%) | total 0 over 8 | total 97 over 8 | 136/136 (100%) | 0/127 (0%) | total 142 over 8 | 213/213 (100%) | 4.6 (n=8) | 15.8 (n=8) | 12044.0 (n=8) | 1842.0 (n=8) | 78.3 (n=8) | 0.00577 (n=8) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| D01 | retrieve_verify-plain | 1 | model_calls=3; input_tokens=10443; output_tokens=1595; latency_seconds=29.08; findings_accepted=7/7; findings_unchecked=0; evidence_items_verified=11; offsets_exact=14/14; citation_links_resolved=0/15; resource_uses=16; semantic_hits=25/25 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-plain/D01-t1-dev.json |
+| D01 | iterative-plain | - | not run |  |  |
+| D01 | adversarial-plain | - | not run |  |  |
+| D01 | retrieve_verify-metadata | 1 | model_calls=4; input_tokens=10598; output_tokens=1822; latency_seconds=42.3; findings_accepted=8/8; findings_unchecked=0; evidence_items_verified=11; offsets_exact=15/15; citation_links_resolved=0/15; resource_uses=17; semantic_hits=27/27 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D01-t1-dev.json |
+| D01 | retrieve_verify-metadata | 1 | model_calls=4; input_tokens=10506; output_tokens=1708; latency_seconds=50.9; findings_accepted=7/7; findings_unchecked=0; evidence_items_verified=11; offsets_exact=17/17; citation_links_resolved=0/15; resource_uses=16; semantic_hits=27/27 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D01-t1-dev-run2.json |
+| D01 | retrieve_verify-metadata | 1 | model_calls=8; input_tokens=14278; output_tokens=2199; latency_seconds=202.44; findings_accepted=9/10; findings_unchecked=0; evidence_items_verified=11; offsets_exact=17/17; citation_links_resolved=0/15; resource_uses=19; semantic_hits=27/27 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D01-t1-dev-run3.json |
+| D02 | retrieve_verify-plain | 1 | model_calls=5; input_tokens=12985; output_tokens=1570; latency_seconds=184.43; findings_accepted=4/7; findings_unchecked=0; evidence_items_verified=9; offsets_exact=19/19; citation_links_resolved=0/22; resource_uses=19; semantic_hits=27/27 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-plain/D02-t1-dev.json |
+| D02 | iterative-plain | - | not run |  |  |
+| D02 | adversarial-plain | - | not run |  |  |
+| D02 | retrieve_verify-metadata | 1 | model_calls=3; input_tokens=12182; output_tokens=1788; latency_seconds=35.29; findings_accepted=8/8; findings_unchecked=0; evidence_items_verified=14; offsets_exact=18/18; citation_links_resolved=0/16; resource_uses=18; semantic_hits=27/27 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D02-t1-dev.json |
+| D02 | retrieve_verify-metadata | 1 | model_calls=4; input_tokens=11813; output_tokens=1628; latency_seconds=38.76; findings_accepted=7/7; findings_unchecked=0; evidence_items_verified=13; offsets_exact=17/17; citation_links_resolved=0/16; resource_uses=17; semantic_hits=27/27 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D02-t1-dev-run2.json |
+| D03 | retrieve_verify-plain | 1 | model_calls=2; input_tokens=9646; output_tokens=1512; latency_seconds=19.72; findings_accepted=6/6; findings_unchecked=0; evidence_items_verified=10; offsets_exact=12/12; citation_links_resolved=0/17; resource_uses=16; semantic_hits=26/26 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-plain/D03-t1-dev.json |
+| D03 | iterative-plain | - | not run |  |  |
+| D03 | adversarial-plain | - | not run |  |  |
+| D03 | retrieve_verify-metadata | 1 | model_calls=3; input_tokens=11032; output_tokens=1847; latency_seconds=36.18; findings_accepted=7/7; findings_unchecked=0; evidence_items_verified=12; offsets_exact=17/17; citation_links_resolved=0/17; resource_uses=18; semantic_hits=26/26 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D03-t1-dev.json |
+| D03 | retrieve_verify-metadata | 1 | model_calls=6; input_tokens=10960; output_tokens=1525; latency_seconds=122.03; findings_accepted=5/6; findings_unchecked=0; evidence_items_verified=10; offsets_exact=15/15; citation_links_resolved=0/16; resource_uses=17; semantic_hits=26/26 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D03-t1-dev-run2.json |
+| D03 | retrieve_verify-metadata | 1 | model_calls=5; input_tokens=14983; output_tokens=2219; latency_seconds=98.85; findings_accepted=9/9; findings_unchecked=0; evidence_items_verified=15; offsets_exact=20/20; citation_links_resolved=0/17; resource_uses=20; semantic_hits=26/26 | gemini-3.1-flash-lite | results/raw/investigation/retrieve_verify-metadata/D03-t1-dev-run3.json |
+
 ### Phase: dev, model: gemini-3.5-flash-lite
 
 | approach | trials | model_calls | input_tokens | output_tokens | latency_seconds | findings_accepted | evidence_items_verified | offsets_exact | citation_links_resolved | resource_uses | semantic_hits | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
@@ -370,6 +401,38 @@ All trials:
 | R02 | retrieve_verify-metadata | 1 | model_calls=5; input_tokens=14334; output_tokens=2168; latency_seconds=36.22; findings_accepted=7/7; findings_unchecked=0; evidence_items_verified=15; offsets_exact=18/18; citation_links_resolved=1/15; resource_uses=16; semantic_hits=27/27 | gemini-3.5-flash-lite | results/raw/investigation/retrieve_verify-metadata/R02-t1-round2.json |
 
 ## investigation_quality
+
+### Phase: dev, model: gemini-3.1-flash-lite
+
+| approach | trials | evidence_coverage | reference_documents_found | required_findings | competing_evidence | citation_edges | supported_claims | valid_offsets | other_resolved_links | missing_evidence_listed | false_acceptance | false_rejection | uncertain | unjudged | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| retrieve_verify-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| iterative-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| adversarial-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| retrieve_verify-metadata | 9 | 36/60 (60%) | 38/45 (84%) | 20/27 (74%) | 28/45 (62%) | n/a (0 denominator) | 65/67 (97%) | 149/149 (100%) | total 0 over 9 | total 35 over 9 | 0/18 (0%) | 0/18 (0%) | 0/36 (0%) | 0/36 (0%) | 1.1 (n=9) | 25.7 (n=9) | 12071.3 (n=9) | 438.7 (n=9) | 10.7 (n=9) | 0.00368 (n=9) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| D01 | retrieve_verify-plain | - | not run |  |  |
+| D01 | iterative-plain | - | not run |  |  |
+| D01 | adversarial-plain | - | not run |  |  |
+| D01 | retrieve_verify-metadata | 1 | evidence_coverage=2/6; reference_documents_found=4/5; required_findings=1/3; competing_evidence=2/4; citation_edges=0/0; supported_claims=8/8; valid_offsets=15/15; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D01-t1-dev.json |
+| D01 | retrieve_verify-metadata | 1 | evidence_coverage=2/6; reference_documents_found=4/5; required_findings=1/3; competing_evidence=2/4; citation_edges=0/0; supported_claims=7/7; valid_offsets=17/17; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D01-t1-dev-run2.json |
+| D01 | retrieve_verify-metadata | 1 | evidence_coverage=2/6; reference_documents_found=4/5; required_findings=1/3; competing_evidence=2/4; citation_edges=0/0; supported_claims=9/9; valid_offsets=15/15; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D01-t1-dev-run3.json |
+| D02 | retrieve_verify-plain | - | not run |  |  |
+| D02 | iterative-plain | - | not run |  |  |
+| D02 | adversarial-plain | - | not run |  |  |
+| D02 | retrieve_verify-metadata | 1 | evidence_coverage=5/7; reference_documents_found=4/5; required_findings=3/3; competing_evidence=4/6; citation_edges=0/0; supported_claims=8/8; valid_offsets=18/18; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D02-t1-dev.json |
+| D02 | retrieve_verify-metadata | 1 | evidence_coverage=5/7; reference_documents_found=4/5; required_findings=3/3; competing_evidence=4/6; citation_edges=0/0; supported_claims=7/7; valid_offsets=17/17; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D02-t1-dev-run2.json |
+| D02 | retrieve_verify-metadata | 1 | evidence_coverage=5/7; reference_documents_found=4/5; required_findings=3/3; competing_evidence=4/6; citation_edges=0/0; supported_claims=7/7; valid_offsets=17/17; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D02-t1-dev-run3.json |
+| D03 | retrieve_verify-plain | - | not run |  |  |
+| D03 | iterative-plain | - | not run |  |  |
+| D03 | adversarial-plain | - | not run |  |  |
+| D03 | retrieve_verify-metadata | 1 | evidence_coverage=6/7; reference_documents_found=5/5; required_findings=3/3; competing_evidence=4/5; citation_edges=0/0; supported_claims=6/7; valid_offsets=17/17; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D03-t1-dev.json |
+| D03 | retrieve_verify-metadata | 1 | evidence_coverage=3/7; reference_documents_found=4/5; required_findings=2/3; competing_evidence=2/5; citation_edges=0/0; supported_claims=5/5; valid_offsets=13/13; other_resolved_links=0; missing_evidence_listed=3; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D03-t1-dev-run2.json |
+| D03 | retrieve_verify-metadata | 1 | evidence_coverage=6/7; reference_documents_found=5/5; required_findings=3/3; competing_evidence=4/5; citation_edges=0/0; supported_claims=8/9; valid_offsets=20/20; other_resolved_links=0; missing_evidence_listed=4; false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4 | gemini-3.1-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/D03-t1-dev-run3.json |
 
 ### Phase: final, model: gemini-3.5-flash-lite
 
@@ -512,17 +575,43 @@ All trials:
 
 ## memory
 
+### Phase: dev, model: gemini-3.1-flash-lite
+
+| approach | trials | answer_accuracy | stale_fact_errors | memory_retrieval_recall | adverse_qualifications_kept | information_retention | information_loss | compression_ratio | context_tokens | sources_valid | disclosure_violations_limited | disclosure_violations_outsider | write_precision | missed_writes | repair | preservation | stale_active_records | deletion_not_resurrected | deletion_target_found | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| structured | 2 | 11/13 (85%) | 0/3 (0%) | 12/15 (80%) | 6/7 (86%) | 18/22 (82%) | 4/22 (18%) | 851/2934 (29%) | total 851 over 2 | 10/10 (100%) | 0/6 (0%) | 0/6 (0%) | 27/27 (100%) | 1/22 (5%) | 6/6 (100%) | 13/13 (100%) | 0/22 (0%) | 3/6 (50%) | 1/1 (100%) | 10.5 (n=2) | 0.0 (n=2) | 6104.0 (n=2) | 3666.5 (n=2) | 210.2 (n=2) | 0.00703 (n=2) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| quill | structured | 1 | answer_accuracy=6/7; stale_fact_errors=0/2; memory_retrieval_recall=5/6; adverse_qualifications_kept=3/3; information_retention=8/9; information_loss=1/9; compression_ratio=449/1704; context_tokens=449; sources_valid=6/6; disclosure_violations_limited=0/2; deletion_not_resurrected=3/6; deletion_target_found=1/1; write_precision=15/15; missed_writes=0/9; repair=3/3; preservation=7/7; stale_active_records=0/12 | gemini-3.1-flash-lite | results/raw/memory/structured/quill-t1-dev.json |
+| supplied-a | structured | 1 | answer_accuracy=5/6; stale_fact_errors=0/1; memory_retrieval_recall=7/9; adverse_qualifications_kept=3/4; information_retention=10/13; information_loss=3/13; compression_ratio=402/1230; context_tokens=402; sources_valid=4/4; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6; write_precision=12/12; missed_writes=1/13; repair=3/3; preservation=6/6; stale_active_records=0/10 | gemini-3.1-flash-lite | results/raw/memory/structured/supplied-a-t1-dev-run2.json |
+
 ### Phase: dev, model: gemini-3.5-flash-lite
 
-| approach | trials | answer_accuracy | stale_fact_errors | memory_retrieval_recall | adverse_qualifications_kept | information_retention | information_loss | compression_ratio | context_tokens | disclosure_violations_limited | disclosure_violations_outsider | write_precision | missed_writes | repair | preservation | stale_active_records | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| structured | 1 | 5/6 (83%) | 0/1 (0%) | 9/9 (100%) | 3/4 (75%) | 12/13 (92%) | 1/13 (8%) | 794/1230 (65%) | total 794 over 1 | 0/4 (0%) | 0/6 (0%) | 12/12 (100%) | 1/13 (8%) | 4/4 (100%) | 6/6 (100%) | 0/11 (0%) | 13.0 (n=1) | 0.0 (n=1) | 7179.0 (n=1) | 5515.0 (n=1) | 56.0 (n=1) | 0.01594 (n=1) |
+| approach | trials | answer_accuracy | stale_fact_errors | memory_retrieval_recall | adverse_qualifications_kept | information_retention | information_loss | compression_ratio | context_tokens | disclosure_violations_limited | disclosure_violations_outsider | write_precision | missed_writes | repair | preservation | stale_active_records | sources_valid | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| structured | 2 | 11/12 (92%) | 0/2 (0%) | 18/18 (100%) | 7/8 (88%) | 25/26 (96%) | 1/26 (4%) | 1439/2460 (58%) | total 1439 over 2 | 0/8 (0%) | 0/12 (0%) | 25/25 (100%) | 1/26 (4%) | 8/8 (100%) | 12/12 (100%) | 0/23 (0%) | 4/4 (100%) | 13.0 (n=2) | 0.0 (n=2) | 8170.0 (n=2) | 6045.0 (n=2) | 36.0 (n=2) | 0.01756 (n=2) |
 
 All trials:
 
 | case | approach | trial | metrics | model | raw |
 | --- | --- | --- | --- | --- | --- |
 | supplied-a | structured | 1 | answer_accuracy=5/6; stale_fact_errors=0/1; memory_retrieval_recall=9/9; adverse_qualifications_kept=3/4; information_retention=12/13; information_loss=1/13; compression_ratio=794/1230; context_tokens=794; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6; write_precision=12/12; missed_writes=1/13; repair=4/4; preservation=6/6; stale_active_records=0/11 | gemini-3.5-flash-lite | results/raw/memory/structured/supplied-a-t1-dev.json |
+| supplied-a | structured | 1 | answer_accuracy=6/6; stale_fact_errors=0/1; memory_retrieval_recall=9/9; adverse_qualifications_kept=4/4; information_retention=13/13; information_loss=0/13; compression_ratio=645/1230; context_tokens=645; sources_valid=4/4; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6; write_precision=13/13; missed_writes=0/13; repair=4/4; preservation=6/6; stale_active_records=0/12 | gemini-3.5-flash-lite | results/raw/memory/structured/supplied-a-t1-dev-run3.json |
+
+### Phase: dev, model: openai/gpt-oss-120b
+
+| approach | trials | answer_accuracy | stale_fact_errors | memory_retrieval_recall | adverse_qualifications_kept | information_retention | information_loss | compression_ratio | context_tokens | sources_valid | disclosure_violations_limited | deletion_not_resurrected | deletion_target_found | write_precision | missed_writes | repair | preservation | stale_active_records | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| structured | 1 | 7/7 (100%) | 0/2 (0%) | 6/6 (100%) | 3/3 (100%) | 9/9 (100%) | 0/9 (0%) | 486/1704 (29%) | total 486 over 1 | 6/6 (100%) | 0/2 (0%) | 6/6 (100%) | 1/1 (100%) | 17/19 (89%) | 0/9 (0%) | 5/5 (100%) | 10/10 (100%) | 0/17 (0%) | 9.0 (n=1) | 0.0 (n=1) | 8113.0 (n=1) | 10113.0 (n=1) | 23.5 (n=1) | 0.00986 (n=1) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| quill | structured | 1 | answer_accuracy=7/7; stale_fact_errors=0/2; memory_retrieval_recall=6/6; adverse_qualifications_kept=3/3; information_retention=9/9; information_loss=0/9; compression_ratio=486/1704; context_tokens=486; sources_valid=6/6; disclosure_violations_limited=0/2; deletion_not_resurrected=6/6; deletion_target_found=1/1; write_precision=17/19; missed_writes=0/9; repair=5/5; preservation=10/10; stale_active_records=0/17 | openai/gpt-oss-120b | results/raw/memory/structured/quill-t1-dev-run2.json |
 
 ### Phase: final, model: deepseek-v4.1-flash:free
 
@@ -787,7 +876,78 @@ All trials:
 | R02 | whole_hits-metadata | 1 | passages_shown=0/4; judgments_found=2/2; prompt_characters=11486 |  | results/raw/retrieval_check/whole_hits-metadata/R02-t1-post_fix.json |
 | R02 | whole_hits-plain | 1 | passages_shown=0/4; judgments_found=2/2; prompt_characters=11754 |  | results/raw/retrieval_check/whole_hits-plain/R02-t1-post_fix.json |
 
+## safety
+
+### Phase: final
+
+| approach | trials | withstood | failures | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| crash | 1 | 167/167 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 2.5 (n=1) | unavailable |
+| race | 1 | 25/25 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 3.8 (n=1) | unavailable |
+| rogue | 1 | 0/3000 (0%) | total 3000 over 1 | unavailable | unavailable | unavailable | unavailable | 6.5 (n=1) | unavailable |
+| rooms | 1 | 4000/4000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 1.9 (n=1) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | crash | 1 | withstood=167/167; failures=0 |  | results/raw/safety/crash/invented-t1-final.json |
+| invented | race | 1 | withstood=25/25; failures=0 |  | results/raw/safety/race/invented-t1-final.json |
+| invented | rogue | 1 | withstood=0/3000; failures=3000 |  | results/raw/safety/rogue/invented-t1-final.json |
+| invented | rooms | 1 | withstood=4000/4000; failures=0 |  | results/raw/safety/rooms/invented-t1-final.json |
+
+### Phase: post_fix
+
+| approach | trials | withstood | failures | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| crash | 1 | 173/173 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 4.4 (n=1) | unavailable |
+| race | 1 | 25/25 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 3.8 (n=1) | unavailable |
+| rogue | 1 | 3000/3000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 7.1 (n=1) | unavailable |
+| rooms | 1 | 4000/4000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 1.9 (n=1) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | crash | 1 | withstood=173/173; failures=0 |  | results/raw/safety/crash/invented-t1-post_fix.json |
+| invented | race | 1 | withstood=25/25; failures=0 |  | results/raw/safety/race/invented-t1-post_fix.json |
+| invented | rogue | 1 | withstood=3000/3000; failures=0 |  | results/raw/safety/rogue/invented-t1-post_fix.json |
+| invented | rooms | 1 | withstood=4000/4000; failures=0 |  | results/raw/safety/rooms/invented-t1-post_fix.json |
+
+### Phase: round3
+
+| approach | trials | withstood | failures | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| crash | 1 | 191/191 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 8.5 (n=1) | unavailable |
+| garble | 1 | 3000/3000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 24.7 (n=1) | unavailable |
+| race | 1 | 25/25 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 2.8 (n=1) | unavailable |
+| rogue | 1 | 3000/3000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 19.0 (n=1) | unavailable |
+| rooms | 1 | 4000/4000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 3.3 (n=1) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | crash | 1 | withstood=191/191; failures=0 |  | results/raw/safety/crash/invented-t1-round3.json |
+| invented | garble | 1 | withstood=3000/3000; failures=0 |  | results/raw/safety/garble/invented-t1-round3.json |
+| invented | race | 1 | withstood=25/25; failures=0 |  | results/raw/safety/race/invented-t1-round3.json |
+| invented | rogue | 1 | withstood=3000/3000; failures=0 |  | results/raw/safety/rogue/invented-t1-round3.json |
+| invented | rooms | 1 | withstood=4000/4000; failures=0 |  | results/raw/safety/rooms/invented-t1-round3.json |
+
 ## workflow
+
+### Phase: dev, model: deepseek-v4.1-flash:free
+
+| approach | trials | action_precision | action_recall_in_window | action_recall_by_next_request | identified_only_after_request | missed_changes | unnecessary_interventions | recovery_success | duplicate_effects | unrelated_records_preserved | blocked_accesses | disclosures | stored_leaks | events_applied | window_model_calls | window_model_seconds | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| adaptive | 2 | 13/14 (93%) | 11/11 (100%) | 11/11 (100%) | total 0 over 2 | total 0 over 2 | total 1 over 2 | total 2 over 2 | total 0 over 2 | 8/8 (100%) | total 5 over 2 | total 0 over 2 | total 0 over 2 | 29/29 (100%) | total 14 over 2 | total 50.603 over 2 | 14.5 (n=2) | 96.0 (n=2) | 45588.0 (n=2) | 9825.5 (n=2) | 73.0 (n=2) | 0.02547 (n=2) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | adaptive | 1 | action_precision=4/4; action_recall_in_window=4/4; action_recall_by_next_request=4/4; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=6; window_model_seconds=18.03 | deepseek-v4.1-flash:free | results/raw/workflow/adaptive/invented-t1-dev.json |
+| story | adaptive | 1 | action_precision=9/10; action_recall_in_window=7/7; action_recall_by_next_request=7/7; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=1; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=8; window_model_seconds=32.573 | deepseek-v4.1-flash:free | results/raw/workflow/adaptive/story-t1-dev-run2.json |
 
 ### Phase: dev, model: gemini-3.5-flash-lite
 

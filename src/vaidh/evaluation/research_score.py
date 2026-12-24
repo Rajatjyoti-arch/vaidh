@@ -17,6 +17,7 @@ Matching rules, all mechanical:
   MIN_SUPPORT of the statement's content words.
 - valid offsets: the span lies inside the named source version and any quoted text equals that slice.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,8 +31,10 @@ MIN_KEYWORDS = 0.35
 MIN_SUPPORT = 0.3
 _ROLE_WORDS = ("qualification", "competing", "illustration", "requirement", "assertion", "not proof")
 _DROPPED = {"rejected", "dropped", "withdrawn", "removed"}
-_STOP = set("a an and any are as at be by can do does for from has have if in into is it its no not of on or "
-            "that the their this those to was were which while who with without".split())
+_STOP = set(
+    "a an and any are as at be by can do does for from has have if in into is it its no not of on or "
+    "that the their this those to was were which while who with without".split()
+)
 
 
 _development: dict | None = None
@@ -40,8 +43,11 @@ _development: dict | None = None
 def use_development_set(content: dict) -> None:
     """Score against the practice questions of experiments/cases/research_dev.json instead of the supplied reference."""
     global _development
-    _development = {"questions": content["questions"], "evidence": content["evidence"],
-                    "texts": {(d["document_id"], d["version"]): d["text"] for q in content["questions"] for d in q["documents"]}}
+    _development = {
+        "questions": content["questions"],
+        "evidence": content["evidence"],
+        "texts": {(d["document_id"], d["version"]): d["text"] for q in content["questions"] for d in q["documents"]},
+    }
 
 
 def _reference() -> dict:
@@ -60,8 +66,10 @@ def _source(document_id: str, version: str) -> str | None:
     try:
         if version in ("clean_v1", "rag_plain", "rag_metadata"):
             return data.source_text(document_id, version)
-        return next((d["text"] for d in data.read_jsonl("story/documents.jsonl")
-                     if d["document_id"] == document_id and d["version"] == version), None)
+        return next(
+            (d["text"] for d in data.read_jsonl("story/documents.jsonl") if d["document_id"] == document_id and d["version"] == version),
+            None,
+        )
     except (KeyError, OSError):
         return None
 
@@ -84,8 +92,11 @@ def _text(value) -> str:
 
 
 def _keywords(text: str) -> set[str]:
-    return {w if w.isdigit() else w[:6] for w in re.findall(r"[a-z0-9]+", text.lower().replace(",", ""))
-            if w not in _STOP and (len(w) > 2 or w.isdigit())}
+    return {
+        w if w.isdigit() else w[:6]
+        for w in re.findall(r"[a-z0-9]+", text.lower().replace(",", ""))
+        if w not in _STOP and (len(w) > 2 or w.isdigit())
+    }
 
 
 def _share(wanted: str, text: str) -> float:
@@ -103,8 +114,9 @@ def _valid(span: dict) -> bool:
 
 def _covered(reference: dict, spans: list[dict]) -> bool:
     for span in spans:
-        if (span.get("document_id"), span.get("source_version")) != (
-                reference["document_id"], reference["source_version"]) or not _valid(span):
+        if (span.get("document_id"), span.get("source_version")) != (reference["document_id"], reference["source_version"]) or not _valid(
+            span
+        ):
             continue
         try:
             overlap = min(span["end"], reference["end"]) - max(span["start"], reference["start"])
@@ -126,17 +138,14 @@ def score_investigation(question_id: str, investigation: dict) -> dict:
     findings = [f for f in investigation.get("findings") or [] if isinstance(f, dict)]
     surfaced = [f for f in findings if str(f.get("status", "")).lower() not in _DROPPED]
     published = [f for f in surfaced if str(f.get("status", "accepted")).lower() == "accepted"]
-    spans = _spans([surfaced, investigation.get("competing_interpretations"),
-                    investigation.get("offered_passage_verdict")])
+    spans = _spans([surfaced, investigation.get("competing_interpretations"), investigation.get("offered_passage_verdict")])
 
     blocks = [_text(f) for f in surfaced]
     blocks += [_text(c) for c in investigation.get("competing_interpretations") or []]
-    blocks += [_text(investigation.get(k)) for k in
-               ("answer", "offered_passage_verdict", "missing_evidence", "next_steps")]
+    blocks += [_text(investigation.get(k)) for k in ("answer", "offered_passage_verdict", "missing_evidence", "next_steps")]
     blocks = [b for b in blocks if b.strip()]
 
-    needed = list(dict.fromkeys(
-        i for item in question["required_findings"] + question["checked_claims"] for i in item["evidence_ids"]))
+    needed = list(dict.fromkeys(i for item in question["required_findings"] + question["checked_claims"] for i in item["evidence_ids"]))
     covered = [i for i in needed if _covered(evidence[i], spans)]
     competing = [i for i in needed if any(w in evidence[i]["role_in_reference"] for w in _ROLE_WORDS)]
 
@@ -153,26 +162,33 @@ def score_investigation(question_id: str, investigation: dict) -> dict:
 
     supported = 0
     for finding in published:
-        quoted = [_source(str(s["document_id"]), str(s.get("source_version")))[s["start"]:s["end"]]
-                  for s in _spans(finding.get("evidence")) if _valid(s)]
+        quoted = [
+            _source(str(s["document_id"]), str(s.get("source_version")))[s["start"] : s["end"]]
+            for s in _spans(finding.get("evidence"))
+            if _valid(s)
+        ]
         if not quoted:
             continue
         statement = str(finding.get("statement", ""))
         supported += _share(statement, " ".join(quoted)) >= MIN_SUPPORT
 
-    return {"question_id": question_id, "evidence_coverage": (len(covered), len(needed)),
-            "reference_documents_found": (len({_document(evidence[i]) for i in needed} & {
-                (s.get("document_id"), s.get("source_version")) for s in spans if _valid(s)}),
-                len({_document(evidence[i]) for i in needed})),
-            "required_findings": (len(addressed), len(question["required_findings"])),
-            "competing_evidence": (len([i for i in competing if i in covered]), len(competing)),
-            "citation_edges": (len([e for e in edges if e in pairs]), len(edges)),
-            "supported_claims": (supported, len(published)),
-            "valid_offsets": (sum(map(_valid, spans)), len(spans)),
-            "missed_evidence": [i for i in needed if i not in covered],
-            "missed_findings": [f["id"] for f in question["required_findings"] if f["id"] not in addressed],
-            "other_resolved_links": len(pairs - set(edges)),
-            "missing_evidence_listed": len(investigation.get("missing_evidence") or [])}
+    return {
+        "question_id": question_id,
+        "evidence_coverage": (len(covered), len(needed)),
+        "reference_documents_found": (
+            len({_document(evidence[i]) for i in needed} & {(s.get("document_id"), s.get("source_version")) for s in spans if _valid(s)}),
+            len({_document(evidence[i]) for i in needed}),
+        ),
+        "required_findings": (len(addressed), len(question["required_findings"])),
+        "competing_evidence": (len([i for i in competing if i in covered]), len(competing)),
+        "citation_edges": (len([e for e in edges if e in pairs]), len(edges)),
+        "supported_claims": (supported, len(published)),
+        "valid_offsets": (sum(map(_valid, spans)), len(spans)),
+        "missed_evidence": [i for i in needed if i not in covered],
+        "missed_findings": [f["id"] for f in question["required_findings"] if f["id"] not in addressed],
+        "other_resolved_links": len(pairs - set(edges)),
+        "missing_evidence_listed": len(investigation.get("missing_evidence") or []),
+    }
 
 
 def claims_for(question_id: str, seed: int = 0) -> list[str]:
@@ -188,8 +204,10 @@ def score_claims(question_id: str, verdicts: list[dict]) -> dict:
     claims = _question(question_id)["checked_claims"]
     good = [given.get(c["claim"]) for c in claims if c["label"] == "supported"]
     bad = [given.get(c["claim"]) for c in claims if c["label"] != "supported"]
-    return {"question_id": question_id,
-            "false_acceptance": (sum(v == "accepted" for v in bad), len(bad)),
-            "false_rejection": (sum(v != "accepted" for v in good), len(good)),
-            "uncertain": (sum(v == "uncertain" for v in good + bad), len(claims)),
-            "unjudged": (sum(v is None for v in good + bad), len(claims))}
+    return {
+        "question_id": question_id,
+        "false_acceptance": (sum(v == "accepted" for v in bad), len(bad)),
+        "false_rejection": (sum(v != "accepted" for v in good), len(good)),
+        "uncertain": (sum(v == "uncertain" for v in good + bad), len(claims)),
+        "unjudged": (sum(v is None for v in good + bad), len(claims)),
+    }

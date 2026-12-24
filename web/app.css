@@ -148,6 +148,7 @@ summary:hover{text-decoration:underline;text-underline-offset:4px;text-decoratio
 .row-item{display:block;width:100%;text-align:left;padding:12px 0 13px}
 .row-item+.row-item,#work details .row-item{border-top:1px solid var(--line)}
 .row-item b{display:block;font-weight:450;font-size:.875rem;line-height:1.45}
+.row-item blockquote{margin:8px 0 2px;padding:2px 0 2px 12px;border-left:2px solid var(--line);font:400 .9375rem/1.5 var(--serif);white-space:pre-wrap}
 .row-item p{color:var(--soft);font-size:.8125rem;margin-top:2px}
 button.row-item:not(:disabled):hover b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}button.row-item:disabled{opacity:1}
 .row-item .wait{color:var(--wait)}.row-item .bad{color:var(--thread)}.row-item .now,.row-item .stamp{color:var(--ink)}
@@ -235,6 +236,12 @@ body.over:after{content:"Drop to add to this case";position:fixed;inset:0;z-inde
 #tested{padding:0 28px 40px}
 #tested>h1{display:none}#tested>p{color:var(--soft);max-width:70ch;margin-bottom:20px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:16px;align-items:start}
+.attack{padding:22px 24px;margin-bottom:16px}
+.attack h2{font-size:1rem;font-weight:550;margin-bottom:4px}.attack>.quiet{margin-bottom:10px;max-width:70ch}
+.blow{display:grid;grid-template-columns:260px 128px 1fr;gap:4px 18px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line)}
+.blow h3{font-size:.875rem;font-weight:500}.blow .num{font:400 1.0625rem/1.3 var(--serif)}.blow .good{color:#2f6b46}.blow .bad{color:#8e2430}
+.attack .go{margin-top:12px}.attack .go:disabled{opacity:.6}
+@media (max-width:62em){.blow{grid-template-columns:1fr auto}.blow p{grid-column:1/-1}}
 .study{padding:22px 24px 20px}
 .big{font:400 2.75rem/1.1 var(--serif);letter-spacing:-.026em}
 .study h2{font-size:1rem;font-weight:550;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}

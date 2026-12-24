@@ -1,7 +1,8 @@
 # Where each requirement is met
 
 One line per requirement of the assignment: the code, how to run it, and where the evidence is. Results are in
-[results/SUMMARY.md](../results/SUMMARY.md); every number there points to a raw run with its full trace.
+[results/SUMMARY.md](../results/SUMMARY.md); every number there points to a raw file of its run. Most hold the full trace. Memory runs hold the contexts and answers instead,
+workflow runs the model calls and decisions, retrieval checks and attacks their counts. "Round 3" is the last measurement, 24 to 27 December.
 `run` stands for `.venv/bin/python scripts/run_measured.py`.
 
 ## Task 1: orchestration and resource selection
@@ -20,7 +21,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Requirement | Code | Run | Evidence |
 |---|---|---|---|
 | Four strategies with recent history only | `memory.py`: recent_history, full_history, summary, structured | `run memory` | `results/raw/memory` |
-| Two model configurations with the memory fixed | structured memory on two models, and with a 250-token context | `run memory_model --profile alt` | same |
+| Two model configurations with the memory fixed | structured memory on two models; with a 250-token context | `run memory_model --profile alt`; `run memory` | same |
 | Recall after a real restart; correction, deletion, no return of deleted facts | three separate processes on one database; tombstones | `run memory` | repair, preservation and deletion measures |
 | Information kept and lost, adverse points, stale facts, write quality | `experiments/memory.py` | same | SUMMARY, memory |
 | Limits for Meera and Farah | `Workspace`: matter and visibility on every read | `run memory workflow` | disclosure and stored-leak counts; `tests/test_story.py` |
@@ -35,6 +36,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Follows citations, tests the opposite reading, says what is missing | citation links, competing interpretations, missing evidence | same | each raw run |
 | A trace of how evidence changed the enquiry, and why it stopped | `revision`, `replan`, `stop` events | same | same |
 | What the supplied resources contribute | passages shown to the model with and without them, no AI used | `run retrieval` | SUMMARY, retrieval_check |
+| What changed after the corrected reply and the meeting (R03) | both versions are loaded, the old one marked as replaced | `run evolving` | round 3: `results/raw/investigation/iterative-plain/R03…` |
 | Unavailable resources | units and tools can be switched off; the gap is reported | `tests/test_research.py` | tests |
 
 ## Task 4: proactive workflow
@@ -45,6 +47,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Affected research, memory, documents and tasks | `_signals`, `sync_stale_work`, `memory.repair` | same | window decisions in each run |
 | Create, change, cancel; owners, dates, priorities, questions | `_apply_proposals`, `sync_reminder`; a date nobody stated is dropped | same | proposals per window |
 | Only exact, current approvals are carried out | `store.execute_action`, the one way to save an effect | same | ledger, `action_blocked` events |
+| The same under attack: a crash before every database step, eight copies at once, a hostile model | `experiments/safety.py` | `./review.sh`, or *Results* in the app | `results/raw/safety`, [GUARANTEES.md](GUARANTEES.md) |
 | Failure, real restart, no duplicates, other records kept | a write that commits and times out, then a killed worker, in every strategy | same | recovery, duplicates, preserved records |
 | Precision, recall, missed, timeliness, cost | `experiments/workflow.py`; labels written before any run | same | SUMMARY, workflow |
 
@@ -58,7 +61,9 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Failure attribution | `evaluation/attribution.py` | same | in every optimiser step |
 | 3 to 4 evaluators on frozen traces, one of them outcome only | `evaluation/evaluators.py` | `run evaluators` | SUMMARY, evaluators |
 | One component ablation, one reduced budget | `experiments/ablation.py`, `budget.py` | `run ablation budget` | SUMMARY |
-| Unseen cases | twelve cases written by another AI model, hashed before the code was frozen and opened only after all runs | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
+| Unseen cases | twelve cases written by OpenAI Codex, hashed before the code was frozen and opened only after all runs | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
+| Unseen cases for the last version, with predictions written before | a second sealed exam, a long matter, a third story, three prompt cases | `run sealed memory_long workflow_sealed prompts3` | [the plan](../experiments/sealed/PLAN.md) |
+| An instruction that really needs repair | three rules taken out, one agent without the code checks, an independent editor | `run optimise3 prompts3` | round 3: `results/prompts/round3` |
 
 ## Reporting
 
@@ -66,5 +71,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 |---|---|
 | results.csv, raw traces, configurations, labels | `results/results.csv`, `results/raw`, `experiments/cases` |
 | Tokens, calls, time, estimated cost with rates and date | every row of a run that used a model; prices in `config.PRICES` |
-| First failures kept, repeats marked | phases `final` and `post_fix`, never pooled; `results/progress.jsonl` holds the commit of each run |
+| First failures kept, repeats marked | phases `final` and `post_fix`, never pooled; `results/progress.jsonl` holds the commit of each cell started with `run_measured.py` |
 | Two questions studied more deeply | [DEEPER_QUESTIONS.md](DEEPER_QUESTIONS.md) |
+| Every idea that was tried, with its numbers, also the dropped ones | [DECISIONS.md](DECISIONS.md) |
+| How the tests are tested | `scripts/knockout.py`: without which function would no test fail? |

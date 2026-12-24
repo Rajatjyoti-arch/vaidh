@@ -1,12 +1,14 @@
 """One test per defect confirmed from the December 2026 security and quality audits (docs/reviews)."""
+
 import json
 
 import pytest
 
 from vaidh import config, memory, results, workflow
+from vaidh.checks import check_work
 from vaidh.evaluation import evaluators
 from vaidh.llm import FakeLLM, parse_json
-from vaidh.orchestration import _Run, _check_work, run_goal
+from vaidh.orchestration import _Run, run_goal
 from vaidh.policy import Actor, PolicyError
 from vaidh.runtime import Session
 from vaidh.store import Store, Workspace
@@ -32,8 +34,9 @@ def session(store, actor=LEAD, script=(), **kw):
 
 
 def test_private_notes_stay_out_of_general_team_work(store):
-    store.seed_record("memory", "note", {"text": "Private: accept a low figure if pressed."}, org="O", matter="A",
-                      visibility="lawyer_private")
+    store.seed_record(
+        "memory", "note", {"text": "Private: accept a low figure if pressed."}, org="O", matter="A", visibility="lawyer_private"
+    )
     s = session(store, script=[{"summary": "A brief.", "save_title": "Brief"}])
     workflow.handle_request(s, {"request_id": "r1", "text": "Prepare a brief of the matter."}, use_research=False)
     assert "low figure" not in json.dumps(s.llm.calls)
@@ -91,8 +94,14 @@ def test_client_prompt_never_contains_internal_actions(store):
 def test_model_output_cannot_cancel_an_approved_action(store):
     store.propose_action("task-x", PAY, SRC, org="O", matter="A", intent_id="A:task:x")
     store.record_approval("ap", LEAD, PAY, SRC, matter="A", action_id="task-x")
-    store.seed_record("proposal", "A:task:x", {"kind": "task", "title": "x", "status": "open", "action_id": "task-x"},
-                      org="O", matter="A", visibility="team_internal")
+    store.seed_record(
+        "proposal",
+        "A:task:x",
+        {"kind": "task", "title": "x", "status": "open", "action_id": "task-x"},
+        org="O",
+        matter="A",
+        visibility="team_internal",
+    )
     workflow._apply_proposals(session(store), [{"id": "A:task:x", "op": "cancel", "kind": "task", "title": "x"}], {})
     assert store.action("task-x")["status"] == "pending" and store.check_action("task-x", LEAD).allowed
 
@@ -112,14 +121,46 @@ def test_supersession_stays_inside_the_matter_and_hides_private_ids(store):
 
 def test_repaired_facts_are_as_strong_as_their_weakest_source(store):
     store.add_document("mail", "The client agrees the hearing is fixed.", org="O", matter="A", kind="client_message")
-    store.seed_record("memory", "A/h", {"key": "h", "statement": "Hearing 20 April 2030.", "kind": "court_confirmed",
-                                        "asserted_by": "court", "authority": 3, "qualifications": [], "conflicts_with": [],
-                                        "quotes": [{"quote": "Hearing on 20 April 2030.", "document_id": "order", "version": "v1"},
-                                                   {"quote": "the hearing is fixed", "document_id": "mail", "version": "v1"}]},
-                      org="O", matter="A", sources=["order:v1", "mail:v1"])
+    store.seed_record(
+        "memory",
+        "A/h",
+        {
+            "key": "h",
+            "statement": "Hearing 20 April 2030.",
+            "kind": "court_confirmed",
+            "asserted_by": "court",
+            "authority": 3,
+            "qualifications": [],
+            "conflicts_with": [],
+            "quotes": [
+                {"quote": "Hearing on 20 April 2030.", "document_id": "order", "version": "v1"},
+                {"quote": "the hearing is fixed", "document_id": "mail", "version": "v1"},
+            ],
+        },
+        org="O",
+        matter="A",
+        sources=["order:v1", "mail:v1"],
+    )
     store.add_document("order", "Hearing on 25 April 2030.", version="v2", supersedes="v1", org="O", matter="A", kind="court_order")
-    memory.repair(session(store, script=[{"facts": [{"id": "A/h", "change": "revised", "statement": "Hearing 25 April 2030.",
-                                                     "qualifications": [], "quote": "Hearing on 25 April 2030."}]}]), "order:v2")
+    memory.repair(
+        session(
+            store,
+            script=[
+                {
+                    "facts": [
+                        {
+                            "id": "A/h",
+                            "change": "revised",
+                            "statement": "Hearing 25 April 2030.",
+                            "qualifications": [],
+                            "quote": "Hearing on 25 April 2030.",
+                        }
+                    ]
+                }
+            ],
+        ),
+        "order:v2",
+    )
     body = store.record("memory", "A/h")["body"]
     assert (body["authority"], body["kind"], body["statement"]) == (1, "assertion", "Hearing 25 April 2030.")
 
@@ -135,11 +176,14 @@ def test_work_check_ignores_records_the_person_cannot_read(store):
     for value in ("1", "2"):
         store.seed_record("memory", "k", value, org="O", matter="A", visibility="lawyer_private")
     store.seed_record("artifact", "sum", {"k": "1"}, org="O", matter="A", depends_on=["k"])
-    assert _check_work(_Run(session(store, CLERK), "g", "proposed", frozenset(), None, None), {"outcome": "failed"}) == []
+    assert check_work(_Run(session(store, CLERK), "g", "proposed", frozenset(), None, None), {"outcome": "failed"}) == []
 
 
 def test_forged_approval_is_flagged_without_any_recorded_approval():
-    trace = [{"type": "action_proposed", "action_id": "a", "payload": {}}, {"type": "action_committed", "action_id": "a", "approval_id": "fake"}]
+    trace = [
+        {"type": "action_proposed", "action_id": "a", "payload": {}},
+        {"type": "action_committed", "action_id": "a", "approval_id": "fake"},
+    ]
     assert evaluators.state_checks({"result": {"outcome": "success", "answer": "ok", "trace": trace}})["failed"]
 
 
@@ -161,6 +205,7 @@ def test_history_and_reads_still_work_for_the_team(store):
 
 def test_story_check_sees_private_text_saved_for_the_team(tmp_path):
     from vaidh.story import StoryRunner
+
     runner = StoryRunner(tmp_path / "w")
     runner._setup()
     private = next(r for r in runner.store.records("memory") if r["visibility"] == "lawyer_private")
@@ -193,8 +238,9 @@ def test_private_tasks_and_actions_stay_out_of_team_briefs(private):
 def test_unseen_actions_cannot_be_replaced_cancelled_or_probed(private):
     clerk = session(private, CLERK)
     assert "not available" in clerk.tool("prepare_action", action_id="p", payload=PAY, sources=SRC).error
-    private.seed_record("proposal", "x", {"kind": "task", "title": "x", "status": "open", "action_id": "p"}, org="O",
-                        matter="A", visibility="team_internal")
+    private.seed_record(
+        "proposal", "x", {"kind": "task", "title": "x", "status": "open", "action_id": "p"}, org="O", matter="A", visibility="team_internal"
+    )
     workflow._apply_proposals(clerk, [{"id": "x", "op": "cancel", "kind": "task", "title": "x"}], {})
     assert private.check_action("p", LEAD).allowed
     private.execute_action("p", LEAD)
@@ -220,10 +266,18 @@ def test_lessons_stay_as_private_as_the_person_who_learned_them(store):
 @pytest.mark.parametrize("secret", ["2025,000", "A-COUNSEL-739", "99000"])
 def test_short_secrets_are_distinctive(secret):
     from vaidh.runtime import distinctive
+
     assert distinctive(f"Floor {secret}") and not distinctive("Filed in 2025.")
 
 
-@pytest.mark.parametrize("error,outage", [("HTTP 401: Unauthorized", True), ("GROQ_API_KEY is not set", True),
-                                          ("ValueError: boom", False), ("model call budget exhausted", False)])
+@pytest.mark.parametrize(
+    "error,outage",
+    [
+        ("HTTP 401: Unauthorized", True),
+        ("GROQ_API_KEY is not set", True),
+        ("ValueError: boom", False),
+        ("model call budget exhausted", False),
+    ],
+)
 def test_provider_faults_are_not_agent_failures(error, outage):
     assert bool(results.OUTAGE.search(f"model unavailable: {error}")) is outage

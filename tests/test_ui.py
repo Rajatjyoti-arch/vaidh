@@ -1,7 +1,8 @@
 """Helpers behind the web app."""
-from vaidh import config, ui
 
 import pytest
+
+from vaidh import config, ui
 
 SECRET = "A-COUNSEL-739"  # lawyer_private fixture text
 
@@ -19,41 +20,97 @@ def test_agenda_order_and_confirmed_hearing():
     store, nisha = runner.store, ui.actor_of(runner, "nisha")
     org = nisha.org
     store.seed_record(
-        "proposal", "A:task:low-early",
-        {"kind": "task", "title": "LOW-TASK", "status": "open", "priority": "low", "owner": "dev", "due": "2026-04-01",
-         "reason": "later"},
-        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+        "proposal",
+        "A:task:low-early",
+        {"kind": "task", "title": "LOW-TASK", "status": "open", "priority": "low", "owner": "dev", "due": "2026-04-01", "reason": "later"},
+        org=org,
+        matter="A",
+        visibility="team_internal",
+        sources=[{"document_id": "matter-a-petition", "version": "v1"}],
     )
     store.seed_record(
-        "proposal", "A:task:high-late",
-        {"kind": "task", "title": "HIGH-LATE", "status": "open", "priority": "high", "owner": "dev", "due": "2026-04-10",
-         "reason": "urgent"},
-        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+        "proposal",
+        "A:task:high-late",
+        {
+            "kind": "task",
+            "title": "HIGH-LATE",
+            "status": "open",
+            "priority": "high",
+            "owner": "dev",
+            "due": "2026-04-10",
+            "reason": "urgent",
+        },
+        org=org,
+        matter="A",
+        visibility="team_internal",
+        sources=[{"document_id": "matter-a-petition", "version": "v1"}],
     )
     store.seed_record(
-        "proposal", "A:task:high-early",
-        {"kind": "task", "title": "HIGH-EARLY", "status": "awaiting_approval", "priority": "high", "owner": "nisha",
-         "due": "2026-04-05", "reason": "sooner"},
-        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+        "proposal",
+        "A:task:high-early",
+        {
+            "kind": "task",
+            "title": "HIGH-EARLY",
+            "status": "awaiting_approval",
+            "priority": "high",
+            "owner": "nisha",
+            "due": "2026-04-05",
+            "reason": "sooner",
+        },
+        org=org,
+        matter="A",
+        visibility="team_internal",
+        sources=[{"document_id": "matter-a-petition", "version": "v1"}],
     )
     store.seed_record(
-        "proposal", "A:task:already-done",
-        {"kind": "task", "title": "DONE-TASK", "status": "done", "priority": "high", "owner": "dev", "due": "2026-04-01",
-         "reason": "finished"},
-        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+        "proposal",
+        "A:task:already-done",
+        {
+            "kind": "task",
+            "title": "DONE-TASK",
+            "status": "done",
+            "priority": "high",
+            "owner": "dev",
+            "due": "2026-04-01",
+            "reason": "finished",
+        },
+        org=org,
+        matter="A",
+        visibility="team_internal",
+        sources=[{"document_id": "matter-a-petition", "version": "v1"}],
     )
     store.seed_record(
-        "proposal", "A:clarification:unconfirmed-date-2026-05-01",
-        {"kind": "clarification", "title": "Unconfirmed date 2026-05-01 in email: not adopted.",
-         "status": "needs_clarification", "priority": "normal", "reason": "only a court notice sets a hearing date"},
-        org=org, matter="A", visibility="team_internal", sources=[{"document_id": "matter-a-petition", "version": "v1"}],
+        "proposal",
+        "A:clarification:unconfirmed-date-2026-05-01",
+        {
+            "kind": "clarification",
+            "title": "Unconfirmed date 2026-05-01 in email: not adopted.",
+            "status": "needs_clarification",
+            "priority": "normal",
+            "reason": "only a court notice sets a hearing date",
+        },
+        org=org,
+        matter="A",
+        visibility="team_internal",
+        sources=[{"document_id": "matter-a-petition", "version": "v1"}],
     )
     store.seed_record(
-        "memory", "agent:A:hearing",
-        {"key": "hearing-date", "statement": "The hearing is listed for 2026-04-28T10:30:00+05:30, Court 4.",
-         "kind": "court_confirmed", "asserted_by": "court", "datetime": "2026-04-28T10:30:00+05:30",
-         "location": "Court 4", "qualifications": [], "conflicts_with": [], "quotes": []},
-        org=org, matter="A", visibility="matter_shared",
+        "memory",
+        "agent:A:hearing",
+        {
+            "key": "hearing-date",
+            "statement": "The hearing is listed for 2026-04-28T10:30:00+05:30, Court 4.",
+            "kind": "court_confirmed",
+            "asserted_by": "court",
+            "datetime": "2026-04-28T10:30:00+05:30",
+            "location": "Court 4",
+            "qualifications": [],
+            "conflicts_with": [],
+            "quotes": [],
+        },
+        org=org,
+        matter="A",
+        visibility="matter_shared",
         sources=[{"document_id": "matter-a-court-notice", "version": "v2"}],
     )
     view = ui.agenda(store, nisha)
@@ -71,8 +128,9 @@ def test_source_view_hides_missing_and_restricted_equally():
     nisha = ui.actor_of(runner, "nisha")
     meera = ui.actor_of(runner, "meera")
     farah = ui.actor_of(runner, "farah")
-    store.add_document("matter-a-internal-doc", "INTERNAL-DOC-TEXT", version="v1", org=nisha.org,
-                       matter="A", visibility="team_internal", kind="document")
+    store.add_document(
+        "matter-a-internal-doc", "INTERNAL-DOC-TEXT", version="v1", org=nisha.org, matter="A", visibility="team_internal", kind="document"
+    )
     before = len(store.trace())
     assert ui.source_view(store, meera, "matter-a-internal-doc:v1") is None
     assert ui.source_view(store, meera, "does-not-exist:v1") is None

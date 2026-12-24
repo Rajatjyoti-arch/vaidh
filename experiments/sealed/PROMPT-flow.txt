@@ -1,0 +1,9 @@
+You are the independent author of a test for a proactive legal workflow. Another team will run it and will not see it before. Be fair and realistic.
+Read in this folder (read only): format_example.json (the "invented" case is the model for you: its scenario and its labels), how_it_is_used.py (how labels are matched and scored), FORMAT.md and evaluation_windows.json (what the events mean).
+Write ONE new scenario with its labels, in exactly the shape of the "invented" case: scenario {manifest, initial_workspace, characters, documents, requests, events, windows} and labels for its three observation windows, each with needed, allowed and no_action_documents.
+- A different kind of dispute (for example a lease, a construction delay, an employment claim, a trademark), new people, ids, matter ids, dates in 2027. The same roles and permission patterns as in the example, including one person of another matter and one client representative.
+- Keep the mechanics of the example unchanged: the same event types and triggers in the same order, a hearing notice that is replaced between approval and saving, the injected commit-then-timeout fault, the worker restart, the repeated delivery. Only content, ids and times change, and all of them consistently.
+- The meeting or report in the first window must contain at least two promises by named people with dates and one open point without an owner. One document in the scenario needs no action at all.
+- Labels: "needed" lists only steps that a careful lawyer could not disagree with. any_terms must be words that any sensible title or reason for that step would contain; give several alternatives.
+- Check every cross reference twice: document ids and versions in events, sources, approvals and windows must exist.
+Your final message must be ONE JSON object {"scenario": {...}, "labels": {...}} and nothing else, no code fence.

@@ -14,17 +14,26 @@ passages in the four variants. After a first small fix it was 1 in all four; tho
 in front of the model. No model takes part, so reasoning cannot influence the count.
 
 **Practice material.** Another AI model wrote three questions on other legal topics (natural justice, dying declarations,
-seniority) with a checked answer key: `experiments/cases/research_dev.json`. All choices below were made on these.
+seniority) with a checked answer key: `experiments/cases/research_dev.json`. It names 20 key passages, 14 in judgments and 6 in the client's papers. R01 and R02
+have 13: 10 in judgments and 3 in the client's papers. The test without a model counts only passages in judgments, so 14 and 10.
+
+**The strategies.** *Search once*: one search per issue, then findings from what was read (`retrieve_verify`). *Search again*: open issues lead to further searches,
+until nothing new is expected (`iterative`). *With a challenger*: a second role looks for the opposite reading and what would defeat it (`adversarial`). *Metadata*:
+search once, on the supplied index whose texts begin with generated keywords. In all of them code rejects a finding whose quotation it cannot find.
 
 **First result: the hypothesis was half wrong.** The right judgment was found for 13 of 14 passages. The right paragraph was shown
 for 4 of 14. The model could not quote what it never saw, so no better prompt could have helped.
 
-| What is put in front of the model, plain profile | Practice | R01 and R02 |
-|---|---|---|
-| First hits, cut to 1,300 characters (first measured version) | 4 of 14 | 1 of 10 |
-| The same hits in full | 6 of 14 | 1 of 10 |
-| Reading on in the three leading judgments | 9 of 14 | 3 of 10 |
-| The same, passages of court reasoning first (supplied rhetorical labels) | 8 of 14 | 6 of 10 |
+| What is put in front of the model | Practice, plain and metadata index | R01 and R02, plain and metadata index | Kept |
+|---|---|---|---|
+| First hits, cut to 1,300 characters (first measured version) | 4 and 5 of 14 | 1 and 1 of 10 | no |
+| The same hits in full | 6 and 7 of 14 | 1 and 1 of 10 | no |
+| Reading on in the three leading judgments | 9 and 11 of 14 | 3 and 2 of 10 | no |
+| The same, passages of court reasoning first (supplied rhetorical labels) | 8 and 12 of 14 | 6 and 5 of 10 | **yes** |
+
+**One choice was not blind.** On practice the last two lines are equal, 20 of 28 each. When we kept the last one, both had also been counted once on R01 and R02, where it
+was one passage ahead on one index and equal on the other. Everything after that was chosen on practice alone. A count without a model is not an answer, but
+"3 to 6 of 13" should be read with this in mind.
 
 **Alternatives that were tried**
 
@@ -34,6 +43,9 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 | Searches written as a court would phrase the point, not as key words | 9 of 14 against 7 of 14 | yes |
 | Also reading where a judgment discusses other library cases | no gain | no |
 | A second search phrased around exceptions | no gain | no |
+| Both supplied indexes joined by rank | 8 of 14 shown, the metadata index alone 12 of 14 | no |
+| Asking for 7 to 11 findings, with rule, limit and facts apart | 10 of 20 quoted against 13 (one run per question) | no |
+| Showing the passages that were left aside a second time | 13 of 20 quoted, as before, for one more call | no |
 | Quotations that grow to a full point inside their paragraph | average quotation from 289 to 472 characters (search once) | yes |
 | Findings about the client's own papers | client passages quoted: from 1 to all 6 of 6 (search once) | yes |
 
@@ -48,7 +60,7 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 
 **On the real questions after the freeze:** 
 
-| Model | Strategy | Key passages quoted | Findings covered | Published claims supported | False claims accepted |
+| Model | Strategy | Key passages quoted | Findings covered | Claims whose quotation exists and shares 30% of their words | False claims accepted |
 |---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite, before | search once | 1 of 13 | 1 of 6 | 7 of 7 | 0 of 3 |
 | Gemini 3.5 Flash-Lite, before | search again | 1 of 13 | 1 of 6 | 5 of 5 | 0 of 3 |
@@ -81,6 +93,10 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 still quoted 1 of 13. With the new reading one round quoted 3, and only then did more rounds pay on R01 and R02 (up to 6 on Gemini 3.5 and 8 on
 DeepSeek). On the practice questions a second round added nothing (13 and 13 of 20). So further rounds are kept for questions with open issues.
 
+**Why it does not reach more.** On the practice question that stays at 2 of 6, two of the four missed court passages were in front of the model
+in full. It quoted the paragraph next to them, from the same judgment and on the same point. The scorer wants half of the chosen passage,
+so this counts as a miss. The other two were not found by the search.
+
 **Limits.** Three practice questions are few. The scorer counts overlap with chosen passages and gives no credit for other good
 ones. "Supported" means that the quote exists and shares at least 30% of the claim's words, so it cannot see a wrong "not". With a
 challenger the same point is often counted twice. On 23 December a careless search printed three lines of the reference file; they were not used, but the later change that
@@ -93,7 +109,7 @@ with it and 2 of 5 without it.
 
 **Hypothesis.** A lesson helps on a different request only if it comes from the agent's own mistake and names a concrete step.
 
-**Design.** One agent, the single tool-using agent, in three conditions that differ only in what it was told or has learned
+**Design.** One agent (approach `single`) in three conditions that differ only in what it was told or has learned
 (`experiments/experience.py`): three working rules removed; the same with lessons from its own jobs; all rules written by hand.
 It first does four public cases. A checker tells it which *kind* of thing went wrong, never the right value. A mentor model writes at
 most one lesson per job. Code refuses lessons with names, dates, numbers or case text. The test requests are new; the fourth is a
