@@ -81,7 +81,7 @@ def test_weak_source_keeps_a_separate_claim(store):
     assert weak["id"] == "M/deposit@chat" and weak["authority"] == 1
     assert "9,600" in store.record("memory", "M/deposit")["body"]["statement"]
     text = memory.build_context(s, "deposit", "structured", 1000).text
-    assert "conflicts with" in text and "waived" in text and "9,600" in text
+    assert "IN DISPUTE" in text and "waived" in text and "9,600" in text
 
 
 def test_bad_model_output_saves_nothing(store):
@@ -111,8 +111,9 @@ def test_repair_changes_only_what_rests_on_the_old_version(store):
     assert fixed["sources"] == [{"document_id": "reply", "version": "v2"}]
     assert "3 June" in fixed["body"]["previous"][0]["statement"]
     assert "3 June" in store.history("memory", "M/deposit-paid-date")[0]["body"]["statement"]
-    current, history = memory.build_context(s, "deposit paid date", "structured", 1000).text.split("HISTORY")
-    assert "9 June" in current and "3 June" not in current and "3 June" in history
+    line = next(x for x in memory.build_context(s, "deposit paid date", "structured", 1000).text.split("\n") if "9 June" in x)
+    now, before = line.split("(before:")
+    assert "9 June" in now and "3 June" not in now and "3 June" in before
 
 
 def test_failed_repair_marks_stale_not_current(store):
@@ -120,8 +121,16 @@ def test_failed_repair_marks_stale_not_current(store):
     store.add_document("reply", REPLY2, version="v2", supersedes="v1", org="O9", matter="M", kind="party_record")
     s.llm = FakeLLM([LLMError("down")])
     assert memory.repair(s, "reply:v2")["stale"] == ["M/deposit-paid-date"]
-    current, history = memory.build_context(s, "paid", "structured", 1000).text.split("HISTORY")
-    assert "3 June" not in current and "stale" in history
+    current, stale = memory.build_context(s, "paid", "structured", 1000).text.split("NOT CURRENT")
+    assert "3 June" not in current and "3 June" in stale
+
+
+def test_details_go_before_whole_facts_when_space_is_short(store):
+    s, _ = seed(store)
+    full, tight = (memory.build_context(s, "deposit", "structured", b) for b in (1000, 60))
+    assert full.tokens > tight.tokens and tight.tokens <= 60
+    assert "(No receipt" in full.text or "(" in full.text
+    assert "9,600" in tight.text  # the fact stays, its qualification goes
 
 
 def test_tombstone_survives_reopen_and_reremember(store):
