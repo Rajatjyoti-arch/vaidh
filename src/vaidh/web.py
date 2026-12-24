@@ -395,7 +395,8 @@ def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibili
     if old:
         held = [d for d in store.documents(matter=matter) if d["doc_id"] == old["id"]]
         previous = next(d for d in held if d["version"] == old["ref"].rpartition(":")[2])
-        version = f"v{1 + max(int(d['version'][1:]) for d in held if re.fullmatch(r'v\d+', d['version']))}"
+        numbered = [int(d["version"][1:]) for d in held if re.fullmatch(r"v\d+", d["version"])]
+            version = f"v{1 + max(numbered)}"
         # A new version keeps the kind and audience of the old one, so it cannot reveal or confirm more.
         store.add_document(old["id"], text, version=version, org=actor.org, matter=matter, visibility=previous["visibility"],
                            kind=previous["kind"], supersedes=previous["version"], read_wording=False)

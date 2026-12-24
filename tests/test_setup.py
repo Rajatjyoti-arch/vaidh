@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import os
 import subprocess
 import sys
@@ -34,3 +35,9 @@ def test_live_model(profile):
     reply = LLM(profile, max_attempts=1).complete([{"role": "user", "content": 'Reply with only {"status":"ok"} as JSON'}])
     print(profile, reply)
     assert reply.data == {"status": "ok"} and reply.input_tokens > 0
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="the check itself reads the tokens of Python 3.12")
+def test_the_code_also_runs_on_the_oldest_supported_python():
+    done = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "scripts" / "check_old_python.py")], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout

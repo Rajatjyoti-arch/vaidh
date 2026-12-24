@@ -33,10 +33,9 @@ Return {"issues": [string],
  "matter_findings": [{"statement": string, "evidence": ["S1"], "reason": string}],
  "competing_interpretations": [{"interpretation": string, "evidence": ["S1"], "what_would_make_it_convincing": string}],
  "missing_evidence": [string], "next_steps": [string]}
-Rules for "findings": 7 to 11, from the judgments. Go through the passages judgment by judgment. For each judgment that bears on
-the question give separate findings for (a) the rule it states, (b) what limits, conditions or defeats that rule, and (c) the facts on
-which that case turned and what the court made of them, as far as the passages say so. Each finding is one claim that its cited
-sentences themselves say; name the case. Cite every sentence the point needs to be complete, usually 2 to 5 neighbouring tags. "stance" is relative to the proposition under investigation. Include
+Rules for "findings": 4 to 7, from the judgments. Each is one claim that its cited sentences themselves say; name the
+case. Cite every sentence the point needs to be complete, usually 2 to 5 neighbouring tags: the rule together with
+the condition, exception or fact it turns on. "stance" is relative to the proposition under investigation. Include
 authority that cuts against it or limits it when the passages contain some, and compare the factual situations. A
 sentence saying an appeal was allowed or dismissed is not authority for a rule.
 Rules for "matter_findings": 3 to 6, from the client documents only: each fact the two sides dispute, with what each of
@@ -67,8 +66,7 @@ it turns on. "matter_findings", 3 to 6 in the first round and then empty, holds 
 two sides dispute, with what each asserts, and each thing a document itself says is missing, unproved or undecided. Use "revise" to narrow or correct an
 earlier finding; copy its "id" exactly from FINDINGS SO FAR. Set "expected_gain" to "low" when another round is unlikely to change the conclusion, and say why.
 Use "follow_citations" or "read" only when it would close an open issue. Write each "search_query" as the sentence a
-judgment would use to state the missing point. In the first round aim for 7 to 10 findings: go through the passages judgment by
-judgment and give the rule, what limits it, and the facts on which the case turned as separate findings. Be brief.""")
+judgment would use to state the missing point. In the first round aim for 4 to 7 findings. Be brief.""")
 
 prompts.register("research_challenge_plan", """
 You are an independent challenger. Someone will rely on the broadest reading of the proposition in the question.
