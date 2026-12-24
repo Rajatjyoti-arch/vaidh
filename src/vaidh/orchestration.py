@@ -28,6 +28,7 @@ from .checks import (
     misread_orders,
     names_outside_the_list,
     no_authority,
+    outdated_hearing,
     refuted_sources,
     settle_sources,
     source_ids,
@@ -267,6 +268,8 @@ def _ask(run: _Run, instruction: str, user: str, purpose: str, valid: Callable[[
         data = reply.data
         if isinstance(data, dict) and "outcome" in data and "final" not in data:
             data = {**data, "final": dict(data)}  # an unwrapped final answer
+        if isinstance(data, dict) and isinstance(data.get("final"), dict) and "asked" in data:  # the list of parts, put beside the answer
+            data = {**data, "final": {"asked": data["asked"], **data["final"]}}
         if isinstance(data, dict) and valid(data):
             return data
         session.event("invalid_reply", purpose=purpose, attempt=attempt)
@@ -736,7 +739,10 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
         f"{i} is cited for the claim under check; compare its own text with the claim and enter it in citations_checked"
         for i in unchecked_citations(run, final)
     ]
-    problems += unopened + no_authority(run, final) + misread_orders(run, final) + check_work(run, final)
+    work = check_work(run, final)
+    problems += unopened + no_authority(run, final) + misread_orders(run, final) + work
+    if not any("saved memory 'hearing'" in p for p in work):
+        problems += outdated_hearing(run)
     if strange := names_outside_the_list(run, final):  # worth asking, but never a reason to call the work undone
         problems.append(f"the fact names {strange} are not in the given list; use the listed name that means the same")
     return backing, problems

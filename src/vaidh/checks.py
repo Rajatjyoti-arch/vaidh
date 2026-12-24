@@ -241,6 +241,9 @@ _DO = re.compile(
 
 
 _PART_KINDS = {"reminder": "create_calendar_reminder", "task": "create_task", "message": "send_message"}
+_CHANGE = re.compile(
+    r"\b(?:fix|correct|updat\w*|chang\w*|refresh|bring|replac\w*|revis\w*|amend\w*|sav[ei]\w*|record|stor[ei]\w*|remember)\b", re.I
+)
 
 
 def _parts_unproven(run: _Run, final: dict) -> list[str]:
@@ -257,10 +260,18 @@ def _parts_unproven(run: _Run, final: dict) -> list[str]:
         k: [a for a in actions if a["payload"].get("operation") == op and a["status"] == "pending" and not store.receipt(a["action_id"])]
         for k, op in _PART_KINDS.items()
     }
+    written = not any(t.name == "write_memory" for t in run.session.available()) or any(
+        e["type"] == "record_written" and e["data"]["kind"] in ("memory", "artifact") and e["data"].get("reason") != "seed"
+        for e in store.trace()
+    )
     for item in asked:
         if not isinstance(item, dict):
             continue
         kind, state, part = str(item.get("kind")), str(item.get("state")).lower(), str(item.get("part"))[:160]
+        if kind in ("saved fact", "saved document") and state == "done" and not written and _CHANGE.search(run.goal):
+            problems.append(
+                f"{part!r} is listed as done, but nothing was saved; use write_memory for the fact, then update_artifact for saved work that shows it"
+            )
         if kind not in _PART_KINDS:
             continue
         if state == "done" and not saved[kind]:
@@ -276,6 +287,33 @@ def _parts_unproven(run: _Run, final: dict) -> list[str]:
                 "that it can be approved, and report needs_approval"
             )
     return problems
+
+
+def outdated_hearing(run: _Run) -> list[str]:
+    """A saved hearing date that no current court paper bears out, while one that was read gives another date.
+
+    Worth asking whatever the answer says, but no proof: a paper may speak of another hearing. So nothing is called undone because of it.
+    """
+    row = next((r for r in run.session.workspace.records("memory") if r["id"] == "hearing"), None)
+    if (
+        not row
+        or not re.fullmatch(r"\d{4}-\d\d-\d\d", str(row["body"]))
+        or not any(t.name == "write_memory" for t in run.session.available())
+    ):
+        return []
+    found: dict[str, str] = {}
+    for d in run.documents():
+        if d["status"] == "current" and authority(d["kind"]) >= 3 and d["doc_id"] in run.read:
+            for day, at in dates_in(d["text"], int(str(row["body"])[:4])):
+                if re.search(r"\bhear(?:ing|d)\b|\blist(?:ed|ing)\b", d["text"][max(0, at - 120) : at + 80], re.I):
+                    found[day] = d["doc_id"]
+    if len(found) != 1 or row["body"] in found:
+        return []
+    [(day, source)] = found.items()
+    return [
+        f"saved memory 'hearing' holds {row['body']!r}, but the current court paper {source} gives {day}; if it is the same hearing, correct the saved fact "
+        "with write_memory and then update the artifacts that depend on it"
+    ]
 
 
 def _left_undone(run: _Run) -> list[str]:

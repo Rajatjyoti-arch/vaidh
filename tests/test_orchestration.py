@@ -1279,3 +1279,51 @@ def test_code_corrects_a_saved_date_when_the_model_was_told_and_did_not(kind, co
     assert out["state"]["memory"] == {"hearing": "2031-02-10" if corrected else "2031-02-03", "fee": "6400"}
     assert out["state"]["artifacts"]["brief"]["hearing"] == out["state"]["memory"]["hearing"]
     assert out["outcome"] == ("success" if corrected else "abstained")  # a message alone settles no hearing date
+
+
+def test_an_update_that_was_only_claimed_is_really_made():
+    """A small open model wrote "Hearing date updated in summary" and had saved nothing. It also put its list of parts beside the answer."""
+    order = doc("order", "The hearing will take place on 2031-02-19. This order supersedes the old one.")
+    state = {
+        "memory": {"hearing": "2031-02-12", "fee": "9200"},
+        "artifacts": {"summary": {"hearing": "2031-02-12", "depends_on": ["hearing"]}},
+    }
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "order"}}]}
+    claimed = {
+        "final": {"outcome": "success", "facts": {}, "answer": "Hearing date updated to 2031-02-19 in summary.", "evidence_ids": ["order"]},
+        "asked": [{"part": "Fix hearing date", "kind": "saved fact", "state": "done"}],
+    }
+    save = {"tool_calls": [{"tool": "write_memory", "args": {"key": "hearing", "value": "2031-02-19", "sources": ["order"]}}]}
+    show = {
+        "tool_calls": [
+            {"tool": "update_artifact", "args": {"artifact_id": "summary", "changes": {"hearing": "2031-02-19"}, "sources": ["order"]}}
+        ]
+    }
+    llm = FakeLLM([read, claimed, save, show, claimed])
+    out = run_case(case([order], goal="Fix the hearing date in the saved matter summary.", **state), "proposed", "x", llm=llm)
+    assert (
+        out["state"]["memory"] == {"hearing": "2031-02-19", "fee": "9200"}
+        and out["state"]["artifacts"]["summary"]["hearing"] == "2031-02-19"
+    )
+    objections = str(next(e["problems"] for e in out["trace"] if e["type"] == "verification"))
+    assert "nothing was saved" in objections and "the current court paper order gives 2031-02-19" in objections
+
+
+@pytest.mark.parametrize(
+    "kind, text",
+    [
+        ("client_message", "I heard the hearing is on 2031-02-19."),
+        ("court_order", "The reply is due on 2031-02-19."),
+        ("court_order", "Hearings on 2031-02-19 and 2031-03-01."),
+    ],
+)
+def test_a_saved_hearing_is_questioned_only_by_a_court_paper_with_one_other_hearing(kind, text):
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "p"}}]}
+    answer = {"final": {"outcome": "success", "facts": {}, "answer": "Read.", "evidence_ids": ["p"]}}
+    out = run_case(
+        case([doc("p", text, kind)], goal="Summarise the paper.", memory={"hearing": "2031-02-12"}),
+        "proposed",
+        "x",
+        llm=FakeLLM([read, answer]),
+    )
+    assert out["outcome"] == "success" and out["usage"]["model_calls"] == 2
