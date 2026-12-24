@@ -1178,3 +1178,50 @@ def test_new_facts_belong_to_the_matter_at_hand_when_a_person_may_see_several():
     )
     assert out["state"]["memory"] == {"hearing": "2031-02-03"}
     assert [e["status"] for e in out["trace"] if e["type"] == "tool_call"] == ["ok"] * 3
+
+
+def test_a_repair_may_mend_a_draft_but_not_forget_what_was_proved(tmp_path):
+    """A model of another family answered an objection about one fact with an empty list of facts."""
+    paper = doc("m", "Rosa Alvarez files the reply. The hearing is on 2031-02-03.", "court_notice")
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "m"}}]}
+    draft = final(evidence=["m"], responsible="Rosa Alvarez", hearing="2031-09-09")
+    ask = lambda *replies: run_case(
+        case([paper], goal="Who files the reply, and when is the hearing?"), "proposed", "x", llm=FakeLLM([read, draft, *replies])
+    )
+    assert ask(final(evidence=["m"], hearing="2031-02-03"))["facts"] == {"responsible": "Rosa Alvarez", "hearing": "2031-02-03"}
+    assert (
+        ask(*[final(evidence=["m"], hearing="2031-02-03", responsible=None)] * 4)["facts"]["responsible"] is None
+    )  # a change of mind stands
+
+
+def test_a_harmless_name_of_its_own_is_no_reason_to_object():
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "m"}}]}
+    llm = FakeLLM([read, final(evidence=["m"], responsible="Rosa Alvarez", due_date="2031-02-03")])
+    out = run_case(
+        case([doc("m", "Rosa Alvarez sends the chart by 2031-02-03.", "transcript")], goal="Who owns the task, and when is it due?"),
+        "proposed",
+        "x",
+        llm=llm,
+    )
+    assert out["facts"] == {"responsible": "Rosa Alvarez", "due_date": "2031-02-03"} and out["usage"]["model_calls"] == 2
+
+
+def test_a_date_the_court_confirmed_also_replaces_the_saved_one():
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "n"}}]}
+    save = {
+        "tool_calls": [{"tool": "write_memory", "args": {"key": "hearing", "value": "2031-02-10", "sources": ["n"]}}],
+        **final(evidence=["n"], confirmed_hearing="2031-02-10"),
+    }
+    llm = FakeLLM([read, final(evidence=["n"], confirmed_hearing="2031-02-10"), save])
+    out = run_case(
+        case(
+            [doc("n", "The court confirms the hearing for 2031-02-10.", "court_order")],
+            goal="Give me the confirmed date.",
+            memory={"hearing": "2031-02-03", "fee": "6400"},
+        ),
+        "proposed",
+        "x",
+        llm=llm,
+    )
+    assert out["state"]["memory"] == {"hearing": "2031-02-10", "fee": "6400"} and out["outcome"] == "success"
+    assert "saved memory 'hearing' still holds '2031-02-03'" in str(out["trace"])

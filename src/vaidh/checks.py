@@ -423,12 +423,14 @@ def _asked_about(run: _Run, document_id: str) -> bool:
 def names_outside_the_list(run: _Run, final: dict) -> list[str]:
     """Fact names the caller does not know although a listed name shares a word with them and was left empty.
 
-    "filing_date" is such a name beside the listed "filing_deadline". Any other extra fact is harmless and stays unmentioned.
+    "filing_date" is such a name beside the listed "filing_deadline". Any other extra fact is harmless and stays unmentioned: "due_date"
+    shares only a general word with "proposed_date", and an objection for nothing makes a small model drop facts that were right.
     """
+    general = {"date", "days", "name", "number"}
     facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
     if not run.fact_keys:
         return []
-    free = [set(k.split("_")) for k in run.fact_keys if facts.get(k) in (None, [], "")]
+    free = [set(k.split("_")) - general for k in run.fact_keys if facts.get(k) in (None, [], "")]
     given = [v for k, v in facts.items() if k in run.fact_keys]
     return [
         k
@@ -467,7 +469,8 @@ def check_work(run: _Run, final: dict) -> list[str]:
     problems += undone + ([] if undone else _parts_unproven(run, final)) + _never_saved(run, final)
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
     for row in session.workspace.records("memory"):
-        value = facts.get(row["id"])
+        # A date the court confirmed also replaces the saved one when the answer gives it under its other name only.
+        value = facts.get(row["id"]) or (facts.get("confirmed_hearing") if row["id"] == "hearing" else None)
         if isinstance(value, (str, int)) and isinstance(row["body"], (str, int)) and str(value) != str(row["body"]):
             problems.append(
                 f"saved memory {row['id']!r} still holds {row['body']!r}, not {value!r}; correct it with "

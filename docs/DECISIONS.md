@@ -55,7 +55,7 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 
 | Idea | Before | After | Kept | Evidence |
 |---|---|---|---|---|
-| Take away one function after the other and see whether a test fails | unnoticed for 73 of 525 functions, among them the whole model client and the cost estimate | noticed for all but sixteen, each with a stated reason | yes | `scripts/knockout.py` |
+| Take away one function after the other and see whether a test fails | unnoticed for 73 of 525 functions, among them the whole model client and the cost estimate | noticed for 507 of 523; the other sixteen are listed in the tool, each with its reason | yes | `scripts/knockout.py` |
 | Remove what no test and no caller needs | a cache for replies that nothing ever used, old page helpers | gone | yes | `6be9b0e` |
 
 ## Acting on changes

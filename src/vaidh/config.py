@@ -32,10 +32,12 @@ class ModelProfile:
     model: str
     rpm: int  # client-side pacing, shared between processes
     thinking: str | None = None  # reasoning effort sent with each call; None leaves the provider's default
+    tpm: int = 0  # tokens a minute, where that is the tighter limit
 
 
 _GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
 _HARBOR = "https://tokenharbor.ai/v1"
+_GROQ = "https://api.groq.com/openai/v1"
 PROFILES = {
     p.name: p
     for p in [
@@ -49,8 +51,11 @@ PROFILES = {
         # Without its hidden reasoning the same prompt took 9 seconds and 1,281 tokens instead of 57 seconds and 9,841, and passed the
         # same practice exam.
         ModelProfile("alt", _HARBOR, "TokenHarbour_API_KEY", "deepseek-v4.1-flash:free", 55, thinking="none"),
-        # Independent judge: 100 requests/day, 8K tokens/minute.
-        ModelProfile("judge", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "openai/gpt-oss-120b", 5),
+        # Independent judge. All models here: 100 requests a day each, 8,000 tokens a minute.
+        ModelProfile("judge", _GROQ, "GROQ_API_KEY", "openai/gpt-oss-120b", 5, tpm=8000),
+        # Two open models of other families, for the sealed exam only.
+        ModelProfile("qwen", _GROQ, "GROQ_API_KEY", "qwen/qwen3.8-27b", 5, tpm=8000),
+        ModelProfile("oss20", _GROQ, "GROQ_API_KEY", "openai/gpt-oss-20b", 5, tpm=8000),
         ModelProfile(
             "local",
             os.environ.get("VAIDH_OLLAMA_URL", "http://localhost:11434") + "/v1",

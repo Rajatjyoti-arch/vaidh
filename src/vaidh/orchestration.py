@@ -719,6 +719,19 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
     return backing, problems
 
 
+def _remember_proved(run: _Run, draft: dict, backing: dict, mended: dict) -> dict:
+    """A repair may mend a draft, but not forget what was proved in it. Small models send back only the part that was objected to.
+
+    A fact that the new version sets to null, or an answer that now abstains, is a change of mind and stands.
+    """
+    facts = mended.get("facts") if isinstance(mended.get("facts"), dict) else {}
+    lost = {k: draft["facts"][k] for k in backing if k not in facts}
+    if not lost or mended.get("outcome") == "abstained":
+        return mended
+    still, _ = check_facts(run, {"facts": lost})
+    return {**mended, "facts": {**facts, **{k: lost[k] for k in still}}}
+
+
 def _verify(run: _Run, final: dict) -> dict:
     session = run.session
     backing, problems = _problems(run, final)
@@ -729,7 +742,7 @@ def _verify(run: _Run, final: dict) -> dict:
                 break
             run.observations.append({"step": "verification", "ok": False, "error": problems})
             try:
-                final = _act(run, label="repair") or final
+                final = _remember_proved(run, final, backing, _act(run, label="repair") or final)
             except (BudgetExceeded, LLMError) as error:  # the draft is still there, and what cannot be proved is left out below
                 session.event("stop", reason=f"{'model unavailable' if isinstance(error, LLMError) else 'repair ended'}: {error}")
                 break

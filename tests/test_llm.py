@@ -166,3 +166,22 @@ def test_the_reduced_budget_caps_every_reply(provider):
         "model": "tiny",
         "temperature": 0.0,
     }
+
+
+def test_a_model_that_wants_to_call_a_function_is_asked_for_text(provider):
+    provider.script[:] = [(400, {}, "Tool choice is none, but model called a tool"), answer()]
+    assert LLM("here").complete(ASK).attempts == 2
+    assert provider.seen[0]["messages"] == ASK and "No function can be called here" in provider.seen[1]["messages"][-1]["content"]
+
+
+def test_long_requests_keep_the_token_limit_of_the_provider(provider, monkeypatch):
+    monkeypatch.setitem(
+        config.PROFILES, "tight", ModelProfile("tight", config.PROFILES["here"].base_url, "HERE_KEY", "tiny", 600, tpm=6000)
+    )
+    provider.script[:] = [answer()] * 2
+    long = [
+        {"role": "user", "content": "Reply in JSON. " + "word " * 1800}
+    ]  # about 2,250 tokens and a usual reply: half a minute of the limit
+    model = LLM("tight")
+    model.complete(long)
+    assert 25 < model.complete(long).waited < 33

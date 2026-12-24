@@ -60,8 +60,11 @@ def parse_json(text: str) -> Any:
     return found
 
 
-def _pace(profile: config.ModelProfile) -> float:
-    """Reserve the next request slot for this provider; returns seconds slept."""
+_AS_TEXT = "No function can be called here. Write the JSON object as the text of your reply."
+
+
+def _pace(profile: config.ModelProfile, tokens: int = 0) -> float:
+    """Reserve the next request slot for this provider; returns seconds slept. A long request takes up more of a token limit."""
     folder = config.STATE_DIR / "pacing"
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{profile.name}.txt", "a+") as handle:
@@ -72,7 +75,7 @@ def _pace(profile: config.ModelProfile) -> float:
         slot = max(now, next_slot)
         handle.seek(0)
         handle.truncate()
-        handle.write(str(slot + 60 / profile.rpm))
+        handle.write(str(slot + max(60 / profile.rpm, 60 * tokens / profile.tpm if profile.tpm else 0)))
     if slot > now:
         time.sleep(slot - now)
     return max(0.0, slot - now)
@@ -123,8 +126,9 @@ class LLM:
         if self.profile.thinking:
             body["reasoning_effort"] = self.profile.thinking
         started, waited, last = time.time(), 0.0, ""
+        size = sum(len(m["content"]) for m in messages) // 4 + 700  # with a usual reply
         for attempt in range(1, self.max_attempts + 1):
-            waited += _pace(self.profile)
+            waited += _pace(self.profile, size)
             try:
                 payload = self._post(body, max(1.0, min(self.timeout, left())))
                 choice = payload["choices"][0]
@@ -148,8 +152,10 @@ class LLM:
                 self._log(None, last)
                 if error.code not in (400, 408, 409, 429) and error.code < 500:
                     raise LLMError(last, attempt) from None
-                if error.code == 400 and "json" not in last.lower():
+                if error.code == 400 and not re.search(r"json|called a tool", last, re.I):
                     raise LLMError(last, attempt) from None
+                if "called a tool" in last:  # some models answer with a function call although none is offered
+                    body = {**body, "messages": [*messages, {"role": "user", "content": _AS_TEXT}]}
                 delay = _retry_delay(error.headers.get("retry-after"), last, attempt)
             except (OSError, http.client.HTTPException, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
                 last = self._scrub(f"{type(error).__name__}: {error}")
