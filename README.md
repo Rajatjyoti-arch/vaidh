@@ -22,7 +22,7 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | Workflow, needed steps found in time | Reactive 0 of 11, proactive and adaptive 10 of 11 (G31, DS); adaptive needs 13 or 14 AI calls against 21 |
 | Failure and restart in the story | No duplicate effect in any strategy or model |
 | Memory, 13 questions | A plain summary answers 13, our structured memory 12, with every needed source kept (G35) |
-| Lessons from its own failed jobs | Two of four request types repaired, one broken (G31) |
+| Lessons from its own failed jobs | 3 of 12 without them, 9 with them, 11 with rules written by hand (G31) |
 | Improving the instructions automatically | Nothing to repair: the original passed every practice case, so no change was proposed |
 | Cost | All saved experiment runs together: about 1.77 US dollars at list prices. Free tiers were used |
 

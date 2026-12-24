@@ -112,11 +112,11 @@ control that no lesson is about.
 
 | Agent (G31) | person instead of date | unconfirmed deadline | task not approved | control | Together |
 |---|---|---|---|---|---|
-| Three rules taken away | 0 of 3 | 0 of 3 | 3 of 3 | 3 of 3 | 6 of 12 |
+| Three rules taken away | 0 of 3 | 0 of 3 | 0 of 3 | 3 of 3 | 3 of 12 |
 | **The same, with its own lessons** | 3 of 3 | 3 of 3 | 0 of 3 | 3 of 3 | 9 of 12 |
 | All rules, written by hand | 2 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 11 of 12 |
 
-**Decision.** The hypothesis holds only in part. Lessons from its own mistakes repaired two of the four requests (0 of 3 to 3 of 3 each) and left the control alone. They broke the third: without lessons the agent prepared the task and asked for approval in 3 of 3 runs, with them in 0 of 3. It said that no approval existed and stopped. The likely cause is the lesson about waiting for approval; no run tested that lesson alone. The rules written by hand did better than the lessons (11 against 9 of 12). So a lesson should be tested on requests that already work before it is kept, as a changed prompt is, and a person should approve it.
+**Decision.** The hypothesis holds in part. Lessons from its own mistakes repaired two of the three kinds of request that failed without them (0 of 3 to 3 of 3 each) and left the control alone. The third kind, a task that still needs approval, failed with and without lessons: without them the agent claimed to have prepared the task and had saved nothing, with them it said that it had created nothing. The rules written by hand did best (11 of 12, against 9 with lessons and 3 without). So lessons can replace part of a handbook. A lesson should name the step to take, not only the mistake to avoid, and it should be tested on requests that already work before it is kept.
 
 **Limits.** Twelve runs are only four requests, three times each, written by the author of the system. A stronger agent makes these mistakes rarely, so it
 gains little.
