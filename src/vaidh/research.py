@@ -303,8 +303,30 @@ def _compact(unit_id: str, value: Any) -> Any:
 
 
 # -- tools ---------------------------------------------------------------------------------------
+def final_order(document_id: str, saved_analysis: bool = True) -> str:
+    """How the court disposed of the case, in its own words: what a reader of one passage in the middle would miss.
+
+    The saved conclusion only points to the sentences. Without it, or when it points nowhere near the end, the end is given.
+    """
+    sentences = _court_sentences()[document_id]
+    late = [i for i, s in enumerate(sentences) if s["start"] >= sentences[-1]["end"] * 0.6]
+    chosen = []
+    if saved_analysis:
+        try:
+            row = data.unit("conclusions", document_id)["data"]
+            chosen = [i for i in (row.get("evidence_ids") or []) if isinstance(i, int) and i in late][-6:]
+        except (KeyError, LookupError, OSError, AttributeError):
+            chosen = []
+    if not chosen:
+        chosen = late[-6:]
+    text = " ".join(sentences[i]["text"].strip() for i in range(min(chosen), max(chosen) + 1))
+    return text if len(text) <= 900 else "... " + text[-900:]
+
+
 def register_research_tools(session: Session, *, profile: str = "plain", disabled: frozenset = frozenset()) -> None:
     """`disabled` takes unit ids or tool names; everything else keeps working."""
+
+    ordered: set[str] = set()  # judgments whose final order was already given; it is shown once
 
     def find_judgment(case_name: str) -> dict:
         def card(document_id: str) -> dict:
@@ -349,8 +371,10 @@ def register_research_tools(session: Session, *, profile: str = "plain", disable
         else:
             focus = 0
         low, high = _window(sentences, focus, min(int(max_chars), 6000))
+        order = {} if document_id in ordered else {"final_order": final_order(document_id, "conclusions" not in disabled)}
+        ordered.add(document_id)
         return {"document_id": document_id, "title": record["title"], "decision_date": record["decision_date"],
-                "source_version": "clean_v1", **_span(document_id, low, high), "total_chars": len(record["text"])}
+                "source_version": "clean_v1", **_span(document_id, low, high), "total_chars": len(record["text"]), **order}
 
     def court_unit(unit_id: str, document_id: str) -> dict:
         identity = {"unit_id": unit_id, "document_id": document_id}

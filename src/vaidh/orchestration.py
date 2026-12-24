@@ -15,6 +15,7 @@ import threading
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import Any
 
 from . import memory, prompts
@@ -22,8 +23,8 @@ from .data import judgments
 from .claims import claimed_effects
 from .llm import LLMError
 from .policy import authority
-from .research import TOOLS as LIBRARY_TOOLS
-from .runtime import BudgetExceeded, Outcome, Session, mentions_date
+from .research import TOOLS as LIBRARY_TOOLS, final_order
+from .runtime import BudgetExceeded, Outcome, Session, dates_in, mentions_date
 
 APPROACHES = ("single", "sequential", "parallel", "proposed")
 OUTCOMES = ("success", "abstained", "needs_approval", "failed")
@@ -31,6 +32,7 @@ WRITE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_actio
 # An answer sent together with only these calls does not depend on what they return.
 SAVE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_action")
 MAX_TURNS = 6
+REPAIRS = 3  # rounds in which the checks may send an answer back, as long as each one mends something
 MAX_TOKENS = 6000  # room for a full brief; a reply that is cut off has to be paid for twice
 # The adaptive approach gives a piece its own reader only from this length on. The final step reads short pieces in full anyway.
 OWN_READER = 1500
@@ -569,6 +571,27 @@ def _supports(key: str, value: Any, text: str) -> bool:
     return all(any(h.startswith(w.rstrip("s")) for h in have) for w in wanted)
 
 
+_PERIOD = re.compile(r"\b(\d{1,3})\s*[- ]?(day|week)s?\b", re.I)
+
+
+def _computed(key: str, value: Any, docs: dict[str, dict], seen: set[str]) -> list[str]:
+    """The two papers behind a date nobody wrote down: a stated date plus a period that a legal source sets."""
+    try:
+        wanted = date.fromisoformat(str(value))
+    except ValueError:
+        return []
+    read = {i: d for i, d in docs.items() if i in seen}
+    starts = [(day, i) for i, d in read.items() if authority(d["kind"]) >= 2 for day, _ in dates_in(d["text"], wanted.year)]
+    for i, d in read.items():
+        if authority(d["kind"]) < max(3, _DATE_AUTHORITY[key]):
+            continue
+        for number, unit in _PERIOD.findall(d["text"]):
+            begin = (wanted - timedelta(days=int(number) * (7 if unit.lower() == "week" else 1))).isoformat()
+            if source := next((s for day, s in starts if day == begin), None):
+                return [i, source]
+    return []
+
+
 def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
     """For each fact find the current, sufficiently authoritative sources that were read and state it."""
     ws = run.session.workspace
@@ -591,6 +614,10 @@ def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
             remembered = any(_supports(key, item, str(r["body"])) and (
                 need == 1 or any(s["document_id"] in docs and authority(docs[s["document_id"]]["kind"]) >= need
                                  for s in r["sources"])) for r in memory)
+            if not found and not remembered and key in _DATE_AUTHORITY and (both := _computed(key, item, docs, seen)):
+                run.session.event("computed", fact=key, value=item, sources=both)
+                sources += [[i] for i in both]
+                continue
             if not found and not remembered:
                 problems.append(f"fact {key}={item!r} is not stated by any current source of sufficient authority "
                                 "that was read")
