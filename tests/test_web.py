@@ -774,3 +774,23 @@ def test_the_work_list_shows_urgent_work_first_and_no_paper_the_reader_may_not_o
     assert "matter-a-secret:v1" in listed(lead)[0][1] and all(
         sources == ["matter-a-petition:v1"] for _, sources in listed(ui.actor_of(runner, "arjun"))
     )
+
+
+def test_whatever_a_model_sends_the_page_hears_how_it_ended(client, monkeypatch):
+    """Damaged replies all the way to the page. A plan whose arguments were a word once ended an answer with "AttributeError"."""
+    import random
+    import sys
+
+    sys.path.insert(0, str(config.REPO_ROOT / "experiments"))
+    import safety
+
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
+    plan = {"route": "plan", "tasks": [{"id": "a", "tool": "read_document", "args": "matter-a-petition", "depends_on": []}]}
+    for seed in range(6):
+        rng = random.Random(seed)
+        replies = lambda messages: plan if "Choose how to handle" in messages[0]["content"] else safety._damage(rng, safety._REPLY, 0.2)
+        monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(replies))
+        for approach in ("", "proposed"):
+            last = job(client, "/api/ask", json={"text": f"What is disputed? ({seed})", "approach": approach})[1][-1]
+            assert "done" in last, last
+        assert case(client)["title"]

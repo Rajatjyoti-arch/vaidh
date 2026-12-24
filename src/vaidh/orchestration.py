@@ -407,7 +407,7 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = (), source: 
         tasks[item["id"]] = {
             "id": item["id"],
             "tool": tool,
-            "args": item.get("args") or {},
+            "args": item["args"] if isinstance(item.get("args"), dict) else {},
             "analyse": analyse,
             "reason": str(item.get("reason") or ""),
             "depends_on": [str(d) for d in depends],
