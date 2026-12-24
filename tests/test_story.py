@@ -141,6 +141,20 @@ def test_adaptive_reads_what_arrived_together_and_looks_again_only_at_a_promise_
         assert next(e for e in seen if e["change"] == "mail:v1")["proposals"]
 
 
+def test_a_need_is_not_covered_by_another_task_about_the_same_certificate(tmp_path):
+    from vaidh import workflow
+    desk = Desk(tmp_path)
+    desk.add("minutes", "We need a readable copy of the signed certificate.", "transcript")
+    fact = lambda text, kind: {"statement": text, "kind": kind, "quotes": [{"document_id": "minutes", "version": "v1"}]}
+    facts = [fact("Nobody knows who holds a readable copy of the signed certificate.", "open_question"), fact("Tara will research whether the certificate binds.", "commitment"),
+             fact("The certificate was signed in March.", "assertion")]
+    save = lambda id, title: desk.store.seed_record("proposal", id, {"kind": "task", "title": title, "reason": "asked for", "owner": "tara", "due": None}, org="O", matter="M")
+    save("one", "Research whether the signed certificate binds")
+    assert workflow._uncovered(Session(desk.store, desk.actor, None), facts) == ["Nobody knows who holds a readable copy of the signed certificate."]
+    save("two", "Find a readable copy of the certificate")
+    assert workflow._uncovered(Session(desk.store, desk.actor, None), facts) == []
+
+
 def test_adaptive_stops_after_reading_when_nothing_is_new_but_proactive_reviews_everything(tmp_path):
     for strategy, expected in (("adaptive", ["maintain the memory"]), ("proactive", ["maintain the memory", "have just arrived"])):
         (tmp_path / strategy).mkdir()

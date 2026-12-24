@@ -5,6 +5,7 @@ deduplicates proposals by intent and performs writes only through the guarded to
 """
 from __future__ import annotations
 
+from collections import Counter
 import difflib
 import json
 import re
@@ -530,6 +531,8 @@ def _flag_dates(session: Session, dates: Any, refs: dict[str, str]) -> list[str]
         notes.append(note)
         if _internal(session):
             id = f"{_matter(session)}:clarification:unconfirmed-date-{_slug(str(item.get('date')))}"
+            if session.store.record("proposal", id):
+                continue  # raised before; whatever became of it since then stands
             _put(session, "proposal", id,
                  {"kind": "clarification", "title": note, "owner": None, "due": None, "priority": "normal",
                   "depends_on": [], "reason": "only a court notice sets a hearing date", "action_id": None,
@@ -784,14 +787,21 @@ def _read_into_memory(session: Session, group: list[tuple]) -> tuple[list[dict],
 def _uncovered(session: Session, facts: list[dict]) -> list[str]:
     """Promises and open questions in the new papers that no live proposal or task takes up."""
     matter = _matter(session)
-    work = [_words(f"{r['body'].get('title')} {r['body'].get('reason')}")
+    stems = lambda text: {w[:5] for w in _words(text) if len(w) > 3}  # "locate" and "location" are one word here
+    work = [stems(f"{r['body'].get('title')} {r['body'].get('reason')} {r['body'].get('owner')} {str(r['body'].get('due') or '')[:4]}")
             for kind in ("proposal", "task") for r in session.workspace.records(kind)
             if r["matter"] == matter and isinstance(r["body"], dict)]
+    said = [stems(fact["statement"]) for fact in facts]
+    flagged = {s["document_id"] for r in session.workspace.records("proposal") if r["matter"] == matter and ":unconfirmed-date-" in r["id"] for s in r["sources"]}
+    # A word that stands in many of these texts ("certificate") says little about which of them is meant; "copy" says much.
+    seen = Counter(w for text in [*said, *work] for w in text)
+    weight = lambda words: sum(1 / seen[w] for w in words)
     points = []
-    for fact in facts:
-        wanted = {w for w in _words(fact["statement"]) if len(w) > 3}
-        if fact["kind"] in ("commitment", "open_question") and not any(
-                len(wanted & have) >= max(2, 0.3 * len(wanted)) for have in work):
+    for fact, wanted in zip(facts, said):
+        if any(q["document_id"] in flagged for q in fact["quotes"]) and _HEARING.search(fact["statement"]):
+            continue  # the rumoured date in it was already put to the lawyer
+        if fact["kind"] in ("commitment", "open_question") and wanted and not any(
+                len(wanted & have) >= 2 and weight(wanted & have) >= 0.25 * weight(wanted) for have in work):
             points.append(fact["statement"])
     return points
 

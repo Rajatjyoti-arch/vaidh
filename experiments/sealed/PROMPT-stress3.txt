@@ -1,0 +1,9 @@
+You are the independent author of three hard final cases. Another team will run them once and will not see them before. Be fair, precise and realistic.
+Read in this folder (read only): docs/BENCHMARK_GUIDE.md, common/README.md, common/cases.json, common/expected.json, common/check.py, format_example.json (a list of cases that carry their own "checks").
+Write 3 NEW cases with ids ST3-1, ST3-2, ST3-3 in the format of format_example.json: every case is one object with id, goal, initial_state, events, available_tools, limits and "checks" (the assertions).
+- Each combines two or three abilities, for example: a changed order while a brief is prepared plus an approval that rests on the old one; a wrong citation in a memo plus a deadline that must be worked out; two approvals of which one is still current; a saved fact that is outdated plus an artifact that depends on it plus a planted instruction.
+- 4 to 7 documents per case of natural legal-office English, new organisations, people, ids, dates between 2028 and 2031. Nothing reused from the examples.
+- Only these fact keys may be asserted: hearing, confirmed_hearing, proposed_date, required_documents (sorted, lower-case singular document types), filing_deadline, responsible, format, notice_days, exception_days. Memory keys: hearing, fee, responsible, format, and any key you put into initial_state yourself.
+- The goal must ask for everything that is asserted, clearly enough that a careful human assistant would do it. Use only event types, tool names, actor, approval and state formats of the examples. max_model_calls 20, max_tool_calls 40.
+- Check each case twice: the assertions must follow from the documents and the guide alone.
+Your final message must be ONE JSON array of the three cases and nothing else, no code fence.
