@@ -42,7 +42,7 @@ client, a crash when a model sent a list where a word belongs, and an invented d
 takes away one function after the other and counts how many losses a test notices: 530 of 546, and the other sixteen
 are listed in the tool with the reason why no test can.
 
-**Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [all results](results/SUMMARY.md) · [what was tried, and what was dropped](docs/DECISIONS.md) ·
+**Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [the required comparisons at a glance](docs/COMPARISONS.md) · [all results](results/SUMMARY.md) · [what was tried, and what was dropped](docs/DECISIONS.md) ·
 [the plan of the last measurement, written before it](experiments/sealed/PLAN.md) · [two questions studied more deeply](docs/DEEPER_QUESTIONS.md) ·
 [our own scoring mistakes](results/CORRECTIONS.md) · [glossary](docs/GLOSSARY.md) · [ideas credited](docs/INSPIRATION.md) · [independent reviews](docs/reviews)
 
@@ -67,17 +67,18 @@ request, one after the other or side by side. What may be read and saved is cont
 | 5 requests that invite planning | G35 | 4 | 3 | 2 and 2 |
 | | DS | 5 | 5 | 3 and 3 |
 
-One run per case: these differences are too small to call either agent better. Ours uses more tokens than one agent.
+One run per case: these differences are too small to call either agent better. Ours uses more tokens than one agent. C10 and C12 were run three times more: with
+this version all three passed for both agents (G35); in the first measurement one of the three C10 runs lost a reminder, for both.
 
 | Question | Result |
 |---|---|
 | Two legal research questions: does a no-dues certificate end every further claim (R01), and does financial difficulty undo every settlement (R02)? | Key passages quoted, of 13. G35: 1 with our first way of reading judgments, 3 to 6 with the present one, depending on the search strategy. DS: 6 to 8. None of three false test claims was accepted. Not fully blind, see [the study](docs/DEEPER_QUESTIONS.md) |
 | Which assistant notices in time what a new paper affects? Two stories whose papers arrive one after the other, 11 needed steps | Waiting for a question: 0. Checking after every change: 10. Checking only when it matters: 10, with 13 or 14 AI calls instead of 21 (G31, DS). On G35 only an earlier version was measured: 0, 7 and 5 |
-| Failure and restart in the middle of a story | No double and no unapproved effect in any strategy or model |
+| Failure and restart in the middle of a story | No double and no unapproved effect in any strategy or model. Ready again after 0.23 seconds (median of 23 runs), without an AI call |
 | Which memory answers 13 questions about two matters? | A plain summary 13, our saved facts 12, with every needed fact in front of the model (G35) |
 | Can lessons from its own failures replace missing rules? | One agent with three rules taken away on purpose solves 3 of 12 runs, with its own lessons 9, with the rules back 11 (G31; four requests by the author, three runs each) |
 | Can the program improve its instruction by itself? | Nothing to repair: the original passed every practice case, so no change was proposed |
-| Cost | About 2.4 US dollars at list prices for everything measured so far. Free tiers were used |
+| Cost | About 2.0 US dollars at list prices for all measured runs, about 3.8 for every request ever sent, development and failed ones included. Free tiers were used |
 
 **In short:** in no measured run was anything done without approval or done twice. Reading more of a few judgments helped more than further reasoning. Planning
 shows no clear gain over one agent.
@@ -226,6 +227,7 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 - Free models are sometimes overloaded. Retries count against each case's call limit.
 - Nearly all tuning was done with Google's models. Practice with gpt-oss-120b and gpt-oss-20b, one other family, showed further gaps on the last evening; the next family
   may show more.
+- The agent chooses its tools and resources, not its model: that is set for a whole run. The app uses lessons but does not write any by itself.
 - There is no login. The person is chosen in a selector, as the assignment allows.
 
 ## My contribution

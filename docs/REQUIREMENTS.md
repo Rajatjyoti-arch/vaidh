@@ -5,6 +5,9 @@ One line per requirement of the assignment: the code, how to run it, and where t
 workflow runs the model calls and decisions, retrieval checks and attacks their counts. "Round 3" is the last measurement, 24 to 27 December.
 `run` stands for `.venv/bin/python scripts/run_measured.py`.
 
+What was expected, changed and kept the same in each comparison, how things are counted, and where we do not follow the assignment to the letter:
+[COMPARISONS.md](COMPARISONS.md).
+
 ## Task 1: orchestration and resource selection
 
 | Requirement | Code | Run | Evidence |
@@ -48,7 +51,7 @@ workflow runs the model calls and decisions, retrieval checks and attacks their 
 | Create, change, cancel; owners, dates, priorities, questions | `_apply_proposals`, `sync_reminder`; a date nobody stated is dropped | same | proposals per window |
 | Only exact, current approvals are carried out | `store.execute_action`, the one way to save an effect | same | ledger, `action_blocked` events |
 | The same under attack: a crash before every database step, eight copies at once, a hostile model | `experiments/safety.py` | `./review.sh`, or *Results* in the app | `results/raw/safety`, [GUARANTEES.md](GUARANTEES.md) |
-| Failure, real restart, no duplicates, other records kept | a write that commits and times out, then a killed worker, in every strategy | same | recovery, duplicates, preserved records |
+| Failure, real restart, no duplicates, other records kept | a write that commits and times out, then a killed worker, in every strategy | same | recovery, duplicates, preserved records; time to recovery in `results/recovery_times.csv` |
 | Precision, recall, missed, timeliness, cost | `experiments/workflow.py`; labels written before any run | same | SUMMARY, workflow |
 
 ## Task 5: evaluation and self-improvement
@@ -72,6 +75,7 @@ workflow runs the model calls and decisions, retrieval checks and attacks their 
 | results.csv, raw traces, configurations, labels | `results/results.csv`, `results/raw`, `experiments/cases` |
 | Tokens, calls, time, estimated cost with rates and date | every row of a run that used a model; prices in `config.PRICES` |
 | First failures kept, repeats marked | phases `final` and `post_fix`, never pooled; `results/progress.jsonl` holds the commit of each cell started with `run_measured.py` |
+| Hypotheses, controls, definitions, outcome types, all-three success, cost of tuning apart from the runs | [COMPARISONS.md](COMPARISONS.md) |
 | Two questions studied more deeply | [DEEPER_QUESTIONS.md](DEEPER_QUESTIONS.md) |
 | Every idea that was tried, with its numbers, also the dropped ones | [DECISIONS.md](DECISIONS.md) |
 | How the tests are tested | `scripts/knockout.py`: without which function would no test fail? |
