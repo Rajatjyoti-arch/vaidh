@@ -405,6 +405,12 @@ def test_results_show_the_blind_exam_the_middle_run_and_the_harm(tmp_path, monke
         (tmp_path / "common" / "post_fix" / f"{name}-blind.json").write_text(
             json.dumps([{"passed": i < passed, "result": {}} for i in range(2)])
         )
+    for folder, names in (("round3-qwen", ("baseline", "agent")), ("round3-oss20", ("baseline",))):
+        (tmp_path / "common" / folder).mkdir()
+        for name in names:  # one case was cut off by the checker, so it has no result
+            (tmp_path / "common" / folder / f"{name}-sealed.json").write_text(
+                json.dumps([{"passed": True, "result": {}}, {"passed": False, "error": "timed out"}])
+            )
     head = "experiment,approach,case_id,phase,metric,value,numerator,denominator,raw_trace,model,trial\n"
     rows = [
         f"parallelism,one_worker,C1,final,{m},{v},,,p{t},m,{t}"
@@ -426,6 +432,8 @@ def test_results_show_the_blind_exam_the_middle_run_and_the_harm(tmp_path, monke
         ("Single agent, Gemini 3.5", "2 of 2"),
         ("Our system, Gemini 3.5", "1 of 2"),
     ]
+    # A model is shown once both agents have sat the exam: only one of them has on gpt-oss-20b.
+    assert [r["name"] for r in held["The second blind exam"]["rows"]] == ["Single agent, Qwen 3.8", "Our system, Qwen 3.8"]
     assert held["Working at the same time"]["rows"][0]["more"][0] == "24"
     assert (
         "repaired 1 kinds of request and broke 1" in held["Learning from mistakes"]["note"]

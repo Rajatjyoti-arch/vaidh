@@ -321,31 +321,29 @@ def _common() -> list[dict]:
             "The second blind exam",
             "Twelve new cases for the improved version, again sealed before the code was frozen.",
             "-sealed",
-            (("", ", Gemini 3.5"), ("-flash31", ", Gemini 3.1")),
+            (("", ", Gemini 3.5"), ("-flash31", ", Gemini 3.1"), ("-qwen", ", Qwen 3.8"), ("-oss20", ", gpt-oss-20b")),
         ),
     ):
         lines = []
         for suffix, model in models:
-            for name, who in (("baseline", "Single agent"), ("agent", "Our system")):
-                path = next(
-                    (
-                        p
-                        for phase in ("round3", "post_fix", "final")
-                        if (p := config.RESULTS_DIR / "common" / f"{phase}{suffix}" / f"{name}{part}.json").exists()
-                    ),
-                    None,
+            both = ("baseline", "Single agent"), ("agent", "Our system")
+            sat = [  # the newest phase in which both of them sat this exam
+                folder
+                for phase in ("round3", "post_fix", "final")
+                if all(((folder := config.RESULTS_DIR / "common" / f"{phase}{suffix}") / f"{name}{part}.json").exists() for name, _ in both)
+            ]
+            for name, who in both if sat else ():
+                runs = json.loads((sat[0] / f"{name}{part}.json").read_text())
+                # A case that was cut off has no result.
+                calls = [((r.get("result") or {}).get("usage") or {}).get("model_calls") or 0 for r in runs]
+                passed = sum(bool(r["passed"]) for r in runs)
+                lines.append(
+                    {
+                        "name": who + model,
+                        "main": {"text": f"{passed} of {len(runs)}", "share": passed / len(runs)},
+                        "more": [f"{sum(calls) / len(calls):.1f}"],
+                    }
                 )
-                if path:
-                    runs = json.loads(path.read_text())
-                    calls = [r["result"].get("usage", {}).get("model_calls") or 0 for r in runs]
-                    passed = sum(bool(r["passed"]) for r in runs)
-                    lines.append(
-                        {
-                            "name": who + model,
-                            "main": {"text": f"{passed} of {len(runs)}", "share": passed / len(runs)},
-                            "more": [f"{sum(calls) / len(calls):.1f}"],
-                        }
-                    )
         if lines:
             out.append(
                 {
