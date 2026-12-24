@@ -594,6 +594,17 @@ def _computed(key: str, value: Any, docs: dict[str, dict], seen: set[str]) -> li
     return []
 
 
+# Words of a goal that ask for the value of a fact. A small model also fills in fields that nobody asked for.
+_ASKED_FOR = {"responsible": r"\bwho\b|responsib|\bowner|\bowns?\b|in charge|handl|lawyer|counsel|contact|assign", "format": r"format|style|layout|\bform\b|draft",
+              "required_documents": r"document|papers?\b|bring|checklist|\blist\b|records?\b|need", "notice_days": r"notice|period|days|time", "exception_days": r"exception|exempt|unless|period|notice|days",
+              "hearing": r"hearing|listed|listing|court date|\bdates?\b|when", "confirmed_hearing": r"hearing|listed|listing|court date|confirm|\bdates?\b|when",
+              "filing_deadline": r"fil(?:e|ed|ing)|deadline|cut-?off|submi|last (?:date|day)|\bdue\b|limitation|\bdates?\b|when", "proposed_date": r"date|when|remind|calendar|hearing|schedule|book"}
+
+
+def _asked(run: _Run, key: str) -> bool:
+    return key not in _ASKED_FOR or re.search(_ASKED_FOR[key], run.goal, re.I) is not None
+
+
 def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
     """For each fact find the current, sufficiently authoritative sources that were read and state it."""
     ws = run.session.workspace
@@ -623,6 +634,8 @@ def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
                 run.session.event("computed", fact=key, value=item, sources=both)
                 sources += [[i] for i in both]
                 continue
+            if not found and not remembered and not _asked(run, key):
+                break  # nobody asked for it, so it is left out in the end and not worth a repair
             if not found and not remembered:
                 problems.append(f"fact {key}={item!r} is not stated by any current source of sufficient authority "
                                 "that was read")
@@ -745,6 +758,18 @@ _DISPOSAL = {  # what an answer may say a court did, and the words of an order t
     "upheld the decision": (r"\b(?:upheld|affirmed|confirmed) (?:the |his |her |their )?(?:conviction|sentence|judgment|order|decision|decree)", r"\b(?:uph[eo]ld\w*|affirm\w*|confirm\w*|dismiss\w*|no (?:reason|ground) to interfere|no interference)\b"),
 }
 _ASKS_ORDER = re.compile(r"\b(?:order\w*|decid\w+|decision|held|hold|rul\w+|dispos\w+|outcome|result|conclu\w+|judgment)\b", re.I)
+
+
+_WANTS_LAW = re.compile(r"\b(?:authorit(?:y|ies)|case[- ]law|precedents?|judg?ments?|court decisions?|decided cases)\b", re.I)
+
+
+def _no_authority(run: _Run, final: dict) -> list[str]:
+    """A goal that asks for authorities is not answered while no judgment was even looked for."""
+    tools = {t.name for t in run.session.available()} & {"search_courts", "find_judgment", "read_judgment"}
+    if not tools or run.library or not _WANTS_LAW.search(run.goal):
+        return []
+    return [f"the goal asks for authorities, but no judgment was opened; look in the court library ({', '.join(sorted(tools))}) for judgments on the disputed point "
+            "of this matter, open the useful ones, and cite them by document_id with what they decide and their limit"]
 
 
 def _misread_orders(run: _Run, final: dict) -> list[str]:
@@ -873,7 +898,7 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
                  f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
     problems += [f"{i} is cited for the claim under check; compare its own text with the claim and enter it in citations_checked"
                  for i in _unchecked_citations(run, final)]
-    problems += unopened + _misread_orders(run, final) + _check_work(run, final)
+    problems += unopened + _no_authority(run, final) + _misread_orders(run, final) + _check_work(run, final)
     if strange := _names_outside_the_list(run, final):  # worth asking, but never a reason to call the work undone
         problems.append(f"the fact names {strange} are not in the given list; use the listed name that means the same")
     return backing, problems
@@ -906,7 +931,11 @@ def _verify(run: _Run, final: dict) -> dict:
     unsupported = [k for k in facts if facts[k] not in (None, [], "") and k not in backing
                    and k in (*_DATE_AUTHORITY, *_NUMBER_KEYS, *_TEXT_KEYS)]
     for key in unsupported:
-        facts[key] = None
+        if _asked(run, key):
+            facts[key] = None
+        else:
+            del facts[key]
+    unsupported = [k for k in unsupported if k in facts]
     for doc_id in _bad_evidence(run, final):
         evidence.remove(doc_id)
         if doc_id in visible:
@@ -954,6 +983,16 @@ def _ids(value: Any) -> list[str]:
     return list(dict.fromkeys(str(i).split(":")[0] for i in items if isinstance(i, str) and i))
 
 
+def _in_words(payload: dict) -> str:
+    """One saved proposal as a reader would say it, from what was saved and not from the model's wording."""
+    kind = str(payload.get("operation"))
+    if kind == "send_message":
+        return f"a message to {payload.get('to') or 'the client'}" + (f": \"{str(payload['text'])[:160]}\"" if payload.get("text") else "")
+    if kind == "create_task":
+        return f"a task for {payload.get('owner') or 'an owner to be named'}" + (f", due {payload['due']}" if payload.get("due") else "")
+    return f"a calendar reminder for {payload.get('date') or payload.get('remind_at') or 'a date to be named'}"
+
+
 def _same_hearing(run: _Run, facts: dict) -> None:
     """The current hearing and the court-confirmed hearing are one date when a court paper sets it. Fill the one left empty."""
     if not run.fact_keys or not {"hearing", "confirmed_hearing"} <= set(run.fact_keys) or run.approach != "proposed" or "verification" in run.disable:
@@ -983,8 +1022,11 @@ def _finish(run: _Run, final: dict) -> Outcome:
     if pending and outcome in ("success", "abstained"):
         outcome = "needs_approval"
     _same_hearing(run, facts)
+    answer = str(final.get("answer") or "")
+    if pending and run.approach == "proposed" and not re.search(r"\bapprov|\bpropos|\bdraft|\bprepared\b|\bawait", answer, re.I):
+        answer = f"{answer} Waiting for approval: {'; '.join(_in_words(a['payload']) for a in pending)}.".strip()
     questions, refuted = final.get("questions"), _refuted(final)
-    return Outcome(outcome, facts, str(final.get("answer") or ""),
+    return Outcome(outcome, facts, answer,
                    [i for i in _ids(final.get("evidence_ids")) if i in visible and i not in refuted],
                    [i for i in dict.fromkeys(_ids(final.get("rejected_evidence_ids")) + refuted) if i in visible],
                    [str(q) for q in questions] if isinstance(questions, list) else [])
