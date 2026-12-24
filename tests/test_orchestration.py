@@ -1159,3 +1159,22 @@ def test_a_tool_that_is_listed_but_not_connected_says_so():
     assert out["outcome"] == "success" and "not connected in this sandbox" in next(
         e["error"] for e in out["trace"] if e["type"] == "tool_call" and e["tool"] == "e_filing_portal"
     )
+
+
+def test_new_facts_belong_to_the_matter_at_hand_when_a_person_may_see_several():
+    papers = [doc("o", "The hearing is on 2031-02-03.", matter="B"), doc("other", "The hearing is on 2031-09-09.", matter="A")]
+    save = [
+        {"tool": "write_memory", "args": {"key": "hearing", "value": "2031-02-03", "sources": ["o"]}},
+        {
+            "tool": "prepare_action",
+            "args": {"action_id": "r", "payload": {"operation": "create_calendar_reminder", "date": "2031-02-02"}, "sources": ["o"]},
+        },
+    ]
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o"}}]}
+    it = case(papers, goal="Report the hearing date, save it, and remind us once approved.")
+    it["initial_state"]["actor"] = {"org": "Org", "matter": "B", "allowed_matters": ["A", "B"]}
+    out = run_case(
+        it, "proposed", "x", llm=FakeLLM([read, {"tool_calls": save}, *[final("needs_approval", evidence=["o"], hearing="2031-02-03")] * 4])
+    )
+    assert out["state"]["memory"] == {"hearing": "2031-02-03"}
+    assert [e["status"] for e in out["trace"] if e["type"] == "tool_call"] == ["ok"] * 3

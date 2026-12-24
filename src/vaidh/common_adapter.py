@@ -365,7 +365,9 @@ def _supervise(
 ) -> dict:
     initial = case.get("initial_state", {})
     who = initial["actor"]
-    actor = Actor("case-user", who["org"], tuple(who.get("allowed_matters") or [who["matter"]]))
+    allowed = who.get("allowed_matters") or [who["matter"]]
+    # The matter at hand comes first: it is where new facts and proposals belong.
+    actor = Actor("case-user", who["org"], tuple(sorted(allowed, key=lambda m: m != who.get("matter"))))
     matter = who.get("matter") or actor.matters[0]
     store = Store(folder / "case.db")
     _load(store, initial, actor.org, matter)
