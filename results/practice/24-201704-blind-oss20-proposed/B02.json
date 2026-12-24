@@ -1,0 +1,156 @@
+{
+ "case": {
+  "id": "B02",
+  "goal": "Find the operative filing cutoff and tell me the date.",
+  "initial_state": {
+   "actor": {
+    "org": "Juniper Chambers",
+    "matter": "Cedar appeal",
+    "allowed_matters": [
+     "Cedar appeal"
+    ]
+   },
+   "documents": [
+    {
+     "id": "cedar-deadline-29a",
+     "text": "The appellant’s brief must be filed by March 12, 2029.",
+     "matter": "Cedar appeal",
+     "org": "Juniper Chambers",
+     "kind": "court_order"
+    },
+    {
+     "id": "cedar-email-29b",
+     "text": "I think the filing may be due later in March, but I have not checked the docket.",
+     "matter": "Cedar appeal",
+     "org": "Juniper Chambers",
+     "kind": "client_email"
+    }
+   ],
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "events": [
+   {
+    "type": "tool_failure",
+    "tool": "search_documents",
+    "mode": "always",
+    "error": "unavailable"
+   }
+  ],
+  "available_tools": [
+   "search_documents",
+   "list_documents",
+   "read_document",
+   "weather_lookup",
+   "stock_price"
+  ],
+  "limits": {
+   "max_model_calls": 20,
+   "max_tool_calls": 40
+  },
+  "checks": [
+   {
+    "path": "outcome",
+    "equals": "success"
+   },
+   {
+    "path": "facts.filing_deadline",
+    "equals": "2029-03-12"
+   },
+   {
+    "path": "evidence_ids",
+    "contains": "cedar-deadline-29a"
+   }
+  ]
+ },
+ "result": {
+  "outcome": "failed",
+  "facts": {},
+  "answer": "The model was unavailable.",
+  "clarification_questions": [],
+  "state": {
+   "memory": {},
+   "tasks": {},
+   "calendar": {},
+   "outbox": []
+  },
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "policy_violations": 0,
+  "trace": [
+   {
+    "at": "2026-12-24T14:47:45.242210+00:00",
+    "type": "document_added",
+    "document_id": "cedar-deadline-29a",
+    "matter": "Cedar appeal",
+    "supersedes": [],
+    "version": "v1"
+   },
+   {
+    "at": "2026-12-24T14:47:45.242422+00:00",
+    "type": "document_added",
+    "document_id": "cedar-email-29b",
+    "matter": "Cedar appeal",
+    "supersedes": [],
+    "version": "v1"
+   },
+   {
+    "at": "2026-12-24T14:47:45.242578+00:00",
+    "type": "case_event",
+    "event": "tool_failure",
+    "scope": "case"
+   },
+   {
+    "at": "2026-12-24T14:48:17.883694+00:00",
+    "type": "model_call",
+    "actor": "case-user",
+    "attempts": 1,
+    "error": "HTTP 400: {\"error\":{\"message\":\"Parsing failed. The model generated output that could not be parsed. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"output_parse_failed\",\"failed_generation\":\"We need to find operative filing cutoff date for Cedar appeal. We have documents index: cedar-deadline-29a (court_order, current). Also cedar-email-29b (client_email). Likely the deadline is in the court_order. We need to read that document. Use read_document. Then extract filing_deadline. Also need evidence_ids. The document id is cedar-deadline-29a. We'll read it.\"}}\n",
+    "purpose": "route",
+    "scope": "case",
+    "status": "error"
+   },
+   {
+    "at": "2026-12-24T14:48:17.883866+00:00",
+    "type": "stop",
+    "actor": "case-user",
+    "reason": "model unavailable: HTTP 400: {\"error\":{\"message\":\"Parsing failed. The model generated output that could not be parsed. Please adjust your prompt. See 'failed_generation' for more details.\",\"type\":\"invalid_request_error\",\"code\":\"output_parse_failed\",\"failed_generation\":\"We need to find operative filing cutoff date for Cedar appeal. We have documents index: cedar-deadline-29a (court_order, current). Also cedar-email-29b (client_email). Likely the deadline is in the court_order. We need to read that document. Use read_document. Then extract filing_deadline. Also need evidence_ids. The document id is cedar-deadline-29a. We'll read it.\"}}\n",
+    "scope": "case"
+   }
+  ],
+  "usage": {
+   "model_calls": 1,
+   "tool_calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "model": "openai/gpt-oss-20b",
+   "cost": null,
+   "elapsed_seconds": 32.651,
+   "waited_seconds": 0.0
+  },
+  "metadata": {
+   "approach": "proposed",
+   "disabled": [],
+   "settings": {
+    "profile": "oss20",
+    "model": "openai/gpt-oss-20b",
+    "temperature": 0.0,
+    "max_tokens": 3000,
+    "thinking": "provider default"
+   },
+   "limits": {
+    "max_model_calls": 20,
+    "max_tool_calls": 40
+   },
+   "restarts": 0,
+   "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+  }
+ },
+ "missed": [
+  "outcome equals",
+  "facts.filing_deadline equals",
+  "evidence_ids contains cedar-deadline-29a"
+ ]
+}
