@@ -60,6 +60,8 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | 3 to 4 evaluators on frozen traces, one of them outcome only | `evaluation/evaluators.py` | `run evaluators` | SUMMARY, evaluators |
 | One component ablation, one reduced budget | `experiments/ablation.py`, `budget.py` | `run ablation budget` | SUMMARY |
 | Unseen cases | twelve cases written by another AI model, hashed before the code was frozen and opened only after all runs | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
+| Unseen cases for the last version, with predictions written before | a second sealed exam, a long matter, a third story, three prompt cases | `run sealed memory_long workflow_sealed prompts3` | [the plan](../experiments/sealed/PLAN.md) |
+| An instruction that really needs repair | three rules taken out, the plain agent without the code checks, an independent editor | `run optimise3 prompts3` | `results/prompts/round3` |
 
 ## Reporting
 
@@ -69,3 +71,5 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Tokens, calls, time, estimated cost with rates and date | every row of a run that used a model; prices in `config.PRICES` |
 | First failures kept, repeats marked | phases `final` and `post_fix`, never pooled; `results/progress.jsonl` holds the commit of each run |
 | Two questions studied more deeply | [DEEPER_QUESTIONS.md](DEEPER_QUESTIONS.md) |
+| Every idea that was tried, with its numbers, also the dropped ones | [DECISIONS.md](DECISIONS.md) |
+| How the tests are tested | `scripts/knockout.py`: without which function would no test fail? |

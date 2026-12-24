@@ -40,12 +40,31 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | Code compares every sentence of a paper with the saved facts and asks once for the rest | G31 lost 3 of 13 facts without it | not measured on G31 yet; G35 lost none with it | yes; round 3 decides | `444baf4` |
 | Delete all contact details of a person, not only the one that was noted | an address came back (3 of 6 checks, G31) | 6 of 6 (gpt-oss-120b), and a test | yes | `05d5c6e` |
 
+## Surviving what a model may send
+
+| Idea | Before | After | Kept | Evidence |
+|---|---|---|---|---|
+| Damage every reply at random and let each part of the program work with it | 309 of 3,000 days ended in a crash | 0 of 3,000 | yes | `experiments/safety.py garble`, `6be9b0e` |
+| Accept looser formats as well | 1,654 real replies hold none that was not handled already | | no, nobody needs it | |
+| A summary that comes as a list or as numbered fields becomes text | two of 297 real replies were shown with brackets and quotes | plain points | yes | `6be9b0e` |
+| Answer before the checker stops waiting (180 s), with what is there | three requests without a reply ended a run without a result | an answer after 170 s at the latest | yes | `e345891` |
+| Keep the draft when the provider fails during a repair | the draft was lost | the proved facts stay | yes | `e345891` |
+| Keep a requested value that has no name on our list | a right fee was cut away in four saved replies | kept when code finds it in a paper | yes | `359e7d4` |
+
+## Testing the tests
+
+| Idea | Before | After | Kept | Evidence |
+|---|---|---|---|---|
+| Take away one function after the other and see whether a test fails | unnoticed for 73 of 525 functions, among them the whole model client and the cost estimate | noticed for all but sixteen, each with a stated reason | yes | `scripts/knockout.py` |
+| Remove what no test and no caller needs | a cache for replies that nothing ever used, old page helpers | gone | yes | `6be9b0e` |
+
 ## Acting on changes
 
 | Idea | Before | After | Kept | Evidence |
 |---|---|---|---|---|
 | Point out a need that no task takes up | adaptive 10 of 11 steps in time (DS) | 11 of 11 in practice | yes; round 3 decides | `9bf4de8` |
 | Replace the model by a hostile one | a private word got into a shared record on 3,000 of 3,000 days | 0 of 3,000 | yes, three holes closed | `7ed6876`, `results/raw/safety` |
+| The same hostile model, which now also writes titles, and a lawyer who approves everything unread | the client could read an internal title on 31 of 3,000 days | 0 of 3,000 | yes | `6be9b0e` |
 | Kill the program before every single database step | not tested | 173 crashes, nothing lost, nothing twice | yes | `experiments/safety.py` |
 | Write the message instead of a note "tell somebody" | only a to-do line | a text to approve, refused if it repeats private wording | yes | `e07b5fb`, `03037e7`, `8b5b098` |
 

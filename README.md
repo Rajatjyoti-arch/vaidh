@@ -18,18 +18,27 @@ prove it. Nothing is saved without the approval of exactly that action. A crash 
 ./review.sh
 ```
 
-It runs the tests; kills the program before every single step of saving; lets eight copies save at once; replaces the AI by a hostile one for
-90,000 calls; compares 16,000 random views with a second permission rule; and plays 1,099 saved answers of real models back through the present
-code. The same attacks can be started in the app, under *Results*:
+| What it does | What it would find |
+|---|---|
+| Runs about 400 tests | a promise that is broken |
+| Kills the program before every single step of saving, then starts it again | a lost or a double reminder |
+| Lets eight copies save the same action at once | the same |
+| Replaces the AI by a hostile one for 107,000 calls, with a lawyer who approves everything unread | a forged approval, a private word in the wrong place |
+| Damages every reply of the AI for 3,000 days of work | a crash |
+| Compares 16,000 random views with a second, separate permission rule | somebody who sees too much, or too little |
+| Plays 1,099 saved answers of real models back through the present code | a change that makes an old answer worse |
 
-![Four attacks, started from the app. None got through.](docs/images/attack.png)
+The same attacks can be started in the app, under *Results*:
 
-The hostile AI found three real holes in our first version, one of them serious. They are closed, and
-[docs/GUARANTEES.md](docs/GUARANTEES.md) lists each promise, the code that keeps it, its test, and what is *not* promised.
+![Five attacks, started from the app. None got through.](docs/images/attack.png)
 
-**Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [all results](results/SUMMARY.md) ·
-[two questions studied more deeply](docs/DEEPER_QUESTIONS.md) · [our own scoring mistakes](results/CORRECTIONS.md) ·
-[ideas credited](docs/INSPIRATION.md) · [independent reviews](docs/reviews)
+The attacks and a second reading of the code found real holes in our own earlier versions: private wording in a shared record, an internal title on a message to the client, and a
+crash when a model sent a list where a word belongs. [docs/GUARANTEES.md](docs/GUARANTEES.md) lists each promise, the code that keeps it, its test, and what is
+*not* promised. A second tool, `scripts/knockout.py`, takes away one function after the other and checks that a test notices each loss.
+
+**Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [all results](results/SUMMARY.md) · [what was tried, and what was dropped](docs/DECISIONS.md) ·
+[the plan of the last measurement, written before it](experiments/sealed/PLAN.md) · [two questions studied more deeply](docs/DEEPER_QUESTIONS.md) ·
+[our own scoring mistakes](results/CORRECTIONS.md) · [glossary](docs/GLOSSARY.md) · [ideas credited](docs/INSPIRATION.md) · [independent reviews](docs/reviews)
 
 ## Main results
 
@@ -141,14 +150,16 @@ quota ends, so the same command continues later.
 | Requirement | Stage or command |
 |---|---|
 | 12 common cases and C10/C12 repeats, both systems (36 runs) | `common` |
-| 12 unseen cases written by another AI model, both systems | `blind` |
+| 12 unseen cases written by another AI model, both systems; a second, sealed exam for the last version | `blind`, `sealed` |
+| A sealed matter of about thirty papers, and a third sealed story | `memory_long`, `workflow_sealed` |
 | Task 1: four orchestration approaches on five cases; the same plan with one or four workers | `orchestration parallelism` |
 | Task 2: four memory strategies; a second model with the memory fixed; lessons from failed jobs | `memory memory_model learn experience` |
 | Task 3: three investigation strategies, both retrieval profiles; what the reading adds, without a model | `investigate score retrieval` |
 | Task 4: three workflow strategies with failure and restart | `workflow` |
-| Task 5: optimise, then compare three prompt conditions on frozen cases, two rounds | `optimise prompts optimise2 prompts2` |
+| Task 5: optimise, then compare three prompt conditions on frozen cases, three rounds | `optimise prompts optimise2 prompts2 optimise3 prompts3` |
 | Task 5: four evaluators on frozen traces | `evaluators` |
 | Component ablation, reduced budget | `ablation budget` |
+| Attacks, and saved answers judged again; no model | `.venv/bin/python experiments/safety.py`, `experiments/replay.py` |
 | Tables | `.venv/bin/python experiments/summary.py` |
 
 Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
@@ -157,8 +168,11 @@ Example: `.venv/bin/python scripts/run_measured.py investigate score --phase fin
 runs, `freeze-3` for the first common, orchestration, prompt, ablation and budget runs, `freeze-8` for experiments added later (one or four workers,
 the second memory model, the second prompt round). `results/progress.jsonl` records the commit of each cell.
 `post_fix` runs repeat a comparison after its first results led to a change, and `round2` a second time; all are kept and never pooled.
-The submitted agent code is `freeze-8`; later commits change only the results page, one suggested question and documents. Most DeepSeek runs used
-`freeze-7`, which has the same research and workflow code. The blind exam was sealed before both and opened after all runs on it.
+These runs used `freeze-8`; most DeepSeek runs used `freeze-7`, which has the same research and workflow code. The first blind exam was sealed before both
+and opened after all runs on it.
+
+The submitted code is `freeze-9`. It answers to every miss of that exam, so it needed new sealed exams. They are measured in the phase `round3`, and
+[the plan](experiments/sealed/PLAN.md) with our predictions was committed before the tag. The research code gives the model the same material as `freeze-8`, so its runs were not repeated.
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
 ## State and reset
@@ -174,13 +188,14 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 
 ## Known limitations
 
-- The fact checker accepts only values written in a source, so it rejects a correctly calculated date.
-- Deleting a fact removes it and its quote everywhere the assistant reads, but the same information in other words can
-  remain in the original document.
+- The fact checker accepts a value that is written in a source, and a date that follows from a written date and a written period. Any other calculation is refused.
+- Deleting a fact removes its quote everywhere the assistant reads, and with a contact detail all others of the same person. The same information in other words
+  can remain in the original document.
 - The research scorer matches passages and keywords. It cannot see negation, and it misses good passages that the
   reference does not list. A word list in another scorer once passed a wrong answer ([corrections](results/CORRECTIONS.md)).
 - Prompts were developed while looking at the public cases. On unseen ones the result is mixed: 9 against 11 of 12 on one model, 11 against 10 on the other.
-- The agent sometimes answers a request and leaves out the action that was also asked for (blind cases B11 and B12).
+- Code now compares what was asked with what was saved, because the agent used to forget the second half of a request (blind cases B11 and B12). It relies on
+  the model's own list of what was asked, so something that is missing from that list can still be missed.
 - Free models are sometimes overloaded. Retries count against each case's call limit.
 - There is no login. The person is chosen in a selector, as the assignment allows.
 

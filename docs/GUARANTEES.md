@@ -16,6 +16,9 @@ by `experiments/safety.py`. Run everything without a key: `./review.sh`.
 | A reported date, number or name stands in a current paper of enough authority, or follows from a stated date and a stated period | `checks.check_facts` | `test_orchestration.py` | `replay.py`: every saved answer judged again |
 | What the goal asked for was done, waits for approval, or is reported as not done | `checks.check_work` | `test_orchestration.py` | `replay.py` |
 
+The five attacks run in under a minute: `.venv/bin/python experiments/safety.py --dry`. They can only find what they try. The title of a message was
+missed until a person read the code and the attack was taught to use it; the same will be true of the next hole.
+
 ## What is not promised
 
 - **A paraphrase of a private paper is not noticed.** The guard compares words, numbers and codes. A model that rewrites a secret in its own words

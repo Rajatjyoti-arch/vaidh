@@ -23,6 +23,13 @@ No source code was copied from these projects. Ideas marked *adopted* were built
   focused, source-only audit.
 - [ponytail](https://github.com/DietrichGebert/ponytail) (MIT): quality audit, smallest complete fix, delete before adding.
 
+- [gstack](https://github.com/garrytan/gstack) (MIT): `test-audit` takes functions away to find tests that prove nothing; adopted as `scripts/knockout.py`, written from
+  scratch. `eval-plan` asks for predictions, decisions and stop rules before a measurement; adopted as `experiments/sealed/PLAN.md`.
+- [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT): a finding counts only when a run proves it; subtract before you add; a log of every attempt with its evidence
+  (`docs/DECISIONS.md`).
+- [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT): review along two separate axes, the standards of the code and what was asked for; a module should hide much behind
+  little, which led to `checks.py` and `dates.py`.
+
 ## Research that shapes our hypotheses
 
 - [Towards a Science of Scaling Agent Systems](https://arxiv.org/abs/2512.08296): extra agents tend to have negative
