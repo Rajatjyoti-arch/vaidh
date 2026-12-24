@@ -298,3 +298,12 @@ def test_starting_over_survives_a_side_file_that_disappears_meanwhile(tmp_path, 
     monkeypatch.setattr(Path, "glob", lambda self, pattern: [*real(self, pattern), self / "story.db-wal"] if pattern == "story.db*" else real(self, pattern))
     runner._setup()
     assert runner.store.kv("clock")
+
+
+def test_a_reply_is_put_into_the_shape_that_was_asked_for():
+    real = {"summary": {"1": "The hearing is on 20 May 2031.", "2": "The ledger is missing."}, "proposals": [{"title": ["Obtain the ledger"], "owner": ["asha", "dev"], "due": None,
+            "sources": [{"document_id": "mail", "version": "v1"}, "notice:v1", ["x"]]}], "hearing": {"source": {"document_id": "notice", "version": "v1"}, "location": "Room 3"}}
+    good = workflow._shaped(real)
+    assert good["summary"] == "1. The hearing is on 20 May 2031.\n2. The ledger is missing."  # a real model answered like this twice
+    assert good["proposals"] == [{"title": "Obtain the ledger", "owner": None, "due": None, "sources": ["mail:v1", "notice:v1"]}]
+    assert good["hearing"] == {"source": "notice:v1", "location": "Room 3"} and workflow._shaped(good) == good

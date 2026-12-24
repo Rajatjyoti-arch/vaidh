@@ -5,19 +5,19 @@ deduplicates proposals by intent and performs writes only through the guarded to
 """
 from __future__ import annotations
 
-from collections import Counter
 import difflib
 import json
 import re
+from collections import Counter
 from dataclasses import asdict
 from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import data, prompts
+from .dates import dates_in, mentions_date
 from .llm import LLMError
 from .policy import PolicyError, authority, most_restricted
-from .dates import dates_in, mentions_date
 from .runtime import BudgetExceeded, Outcome, Session, fence
 from .store import source_ref
 
@@ -95,7 +95,7 @@ def _matter(session: Session) -> str:
     return session.actor.matters[0]
 
 
-def _tool(session: Session, name: str, **args: Any) -> Any:
+def _tool(session: Session, name: str, /, **args: Any) -> Any:
     result = session.tool(name, **args)
     return result.data if result.ok else None
 
@@ -238,6 +238,42 @@ def _status_text(rows: list[dict]) -> str:
         for r in rows)
 
 
+_LONG_TEXTS = ("summary", "text")
+_TEXTS = frozenset((*_LONG_TEXTS, *"id op kind title owner due priority reason to date datetime location what why save_title research_question no_action_reason".split()))
+
+
+def _named(source: Any) -> str | None:
+    """ "notice:v1", also when the model writes {"document_id": "notice", "version": "v1"}."""
+    if isinstance(source, dict) and isinstance(source.get("document_id"), str):
+        return f"{source['document_id']}:{source.get('version')}"
+    return source if isinstance(source, str) else None
+
+
+def _lines(value: list | dict) -> str | None:
+    """A text that came as a list, or as {"1": "...", "2": "..."}: both happen with real models."""
+    points = [(f"{k}. " if str(k).isdigit() else f"{k}: ", v) for k, v in value.items()] if isinstance(value, dict) else [("", v) for v in value]
+    return "\n".join(f"{mark}{v}" for mark, v in points if isinstance(v, (str, int, float))) or None
+
+
+def _shaped(value: Any) -> Any:
+    """A reply with the types that were asked for. A model may send a list or an object where a word belongs; nothing after this has to expect it."""
+    if isinstance(value, list):
+        return [_shaped(v) for v in value]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for key, v in value.items():
+        if key == "source":
+            out[key] = _named(v)
+        elif key == "sources":
+            out[key] = [name for s in (v if isinstance(v, list) else [v]) if (name := _named(s))]
+        elif key in _TEXTS and isinstance(v, (list, dict)):
+            out[key] = _lines(v) if key in _LONG_TEXTS else v[0] if isinstance(v, list) and len(v) == 1 and isinstance(v[0], str) else None
+        else:
+            out[key] = _shaped(v)
+    return out
+
+
 def _ask(session: Session, name: str, prompt: str, *, required: str, max_tokens: int) -> dict | None:
     for attempt in range(2):
         try:
@@ -246,7 +282,7 @@ def _ask(session: Session, name: str, prompt: str, *, required: str, max_tokens:
             session.event("stop", reason=f"model unavailable: {error}")
             return None
         if isinstance(reply.data, dict) and required in reply.data:
-            return reply.data
+            return _shaped(reply.data)
         session.event("replan", reason="reply was not the requested JSON", attempt=attempt + 1)
         prompt += f'\nYour last reply was not valid. Return one JSON object containing "{required}".'
         max_tokens = max_tokens * 3 // 2

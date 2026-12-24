@@ -1,7 +1,7 @@
 """Helpers behind the web app."""
-from vaidh import config, ui
-
 import pytest
+
+from vaidh import config, ui
 
 SECRET = "A-COUNSEL-739"  # lawyer_private fixture text
 

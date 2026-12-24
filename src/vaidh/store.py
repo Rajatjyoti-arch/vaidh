@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS ledger(
 CREATE TABLE IF NOT EXISTS trace(seq INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, type TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS usage(
   seq INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT, kind TEXT, name TEXT, calls INTEGER, input_tokens INTEGER,
-  output_tokens INTEGER, seconds REAL, waited REAL, cached INTEGER, ok INTEGER);
+  output_tokens INTEGER, seconds REAL, waited REAL, ok INTEGER);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 """
 
@@ -59,9 +59,10 @@ def source_ref(value: Any) -> dict:
     if isinstance(value, str):
         doc_id, _, version = value.partition(":")
         return {"document_id": doc_id, "version": version or None}
-    if isinstance(value, dict):
-        return {"document_id": value["document_id"], "version": value.get("version")}
-    return {"document_id": value[0], "version": value[1]}
+    doc_id, version = (value.get("document_id"), value.get("version")) if isinstance(value, dict) else value if isinstance(value, (list, tuple)) and len(value) == 2 else (None, None)
+    if not isinstance(doc_id, str) or not isinstance(version, (str, int, type(None))):
+        raise ValueError(f"a source is named 'id:version', not {str(value)[:80]!r}")
+    return {"document_id": doc_id, "version": str(version) if isinstance(version, int) else version}
 
 
 class Store:
@@ -344,8 +345,8 @@ class Store:
             if self.usage(scope)[f"{kind}_calls"] >= limit:
                 return None
             return self.db.execute(
-                "INSERT INTO usage(scope,kind,name,calls,input_tokens,output_tokens,seconds,waited,cached,ok)"
-                " VALUES(?,?,?,1,0,0,0,0,0,0)", (scope, kind, name)).lastrowid
+                "INSERT INTO usage(scope,kind,name,calls,input_tokens,output_tokens,seconds,waited,ok)"
+                " VALUES(?,?,?,1,0,0,0,0,0)", (scope, kind, name)).lastrowid
 
     def extend_call(self, row: int, scope: str, kind: str, limit: int) -> bool:
         """Count one retry of a reserved call, if the budget allows it."""
@@ -356,10 +357,10 @@ class Store:
             return True
 
     def finish_call(self, row: int, *, ok: bool, calls: int = 1, input_tokens: int = 0, output_tokens: int = 0,
-                    seconds: float = 0.0, waited: float = 0.0, cached: bool = False) -> None:
+                    seconds: float = 0.0, waited: float = 0.0) -> None:
         with self.transaction():
-            self.db.execute("UPDATE usage SET ok=?,calls=?,input_tokens=?,output_tokens=?,seconds=?,waited=?,cached=? "
-                            "WHERE seq=?", (ok, calls, input_tokens, output_tokens, seconds, waited, cached, row))
+            self.db.execute("UPDATE usage SET ok=?,calls=?,input_tokens=?,output_tokens=?,seconds=?,waited=? "
+                            "WHERE seq=?", (ok, calls, input_tokens, output_tokens, seconds, waited, row))
 
     def usage(self, scope: str | None = None) -> dict:
         rows = [r for r in self._rows("SELECT * FROM usage") if scope is None or r["scope"] == scope]
@@ -368,7 +369,6 @@ class Store:
                 "tool_calls": sum(r["calls"] for r in rows if r["kind"] == "tool"),
                 "input_tokens": sum(r["input_tokens"] for r in model),
                 "output_tokens": sum(r["output_tokens"] for r in model),
-                "cache_hits": sum(r["cached"] for r in model),
                 "model_seconds": round(sum(r["seconds"] for r in model), 3),
                 "waited_seconds": round(sum(r["waited"] for r in model), 3)}
 

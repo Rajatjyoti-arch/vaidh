@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import replace
-from datetime import date, datetime
 import json
 import os
-from pathlib import Path
 import re
 import time
+from dataclasses import replace
+from datetime import date, datetime
+from pathlib import Path
 from typing import Any, Callable
 
 from . import citations, config, data, orchestration, prompts, research, workflow
@@ -404,94 +404,25 @@ def observe(runner: StoryRunner, observer: Actor, changes: list, strategy: str, 
     return decisions, model_errors(store, scope)
 
 
-def _ref_str(item: Any) -> str | None:
-    if isinstance(item, dict) and item.get("document_id"):
-        doc_id, version = str(item["document_id"]), item.get("version")
-        return f"{doc_id}:{version}" if version else doc_id
-    return None
-
-
-def _str_list(value: Any) -> list[str]:
-    if isinstance(value, str):
-        return [value.strip()] if value.strip() else []
-    return [str(v).strip() for v in value if str(v).strip()] if isinstance(value, list) else []
-
-
-def _source_labels(sources: list | None, quotes: list | None = None, allowed: set[str] | None = None) -> list[str]:
-    out: list[str] = []
-    for item in [*(sources or []), *(quotes or [])]:
-        label = _ref_str(item)
-        if label and (allowed is None or label in allowed) and label not in out:
-            out.append(label)
-    return out
-
-
-def _fact_row(row: dict) -> dict:
-    """Normalize a memory record, including older plain records, to the memory fact shape."""
-    raw = row["body"]
-    if not (isinstance(raw, dict) and "key" in raw and ("statement" in raw or raw.get("deleted"))):
-        text = raw.get("text") if isinstance(raw, dict) else None
-        body = {"key": row["id"], "statement": str(text or raw), "kind": "assertion", "asserted_by": "saved record",
-                "authority": 1, "qualifications": [], "conflicts_with": [], "quotes": [], "previous": []}
-        return {**row, "body": body, "_plain": True}
-    body = {"kind": "assertion", "asserted_by": "unstated", "qualifications": [], "conflicts_with": [],
-            "quotes": [], "previous": [], **raw}
-    body["key"] = str(body["key"])
-    body["statement"] = str(body.get("statement") or "")
-    body["asserted_by"] = str(body.get("asserted_by") or "unstated")
-    body["qualifications"] = _str_list(body.get("qualifications"))
-    body["conflicts_with"] = _str_list(body.get("conflicts_with"))
-    body["quotes"] = body["quotes"] if isinstance(body.get("quotes"), list) else []
-    body["previous"] = body["previous"] if isinstance(body.get("previous"), list) else []
-    return {**row, "body": body, "_plain": False}
-
-
 def agenda(store: Store, actor: Actor) -> dict:
     """Open proposals by priority and date, and hearings confirmed by a current court paper, for this person."""
-    visible_status = {f"{d['doc_id']}:{d['version']}": d["status"] for d in Workspace(store, actor).documents()}
-    visible_refs = set(visible_status)
+    status = {f"{d['doc_id']}:{d['version']}": d["status"] for d in Workspace(store, actor).documents()}
 
-    priority_rank = {"high": 0, "normal": 1, "low": 2}
-    active_proposals = [r for r in records(store, actor, "proposal") if r["status"] == "active" and isinstance(r["body"], dict)]
-    open_statuses = {"open", "awaiting_approval", "needs_clarification"}
-    proposals = []
-    for r in active_proposals:
-        body = r["body"]
-        if body.get("status") not in open_statuses:
-            continue
-        proposals.append({
-            "id": r["id"],
-            "title": str(body.get("title") or r["id"]),
-            "kind": str(body.get("kind") or "task"),
-            "status": str(body.get("status")),
-            "priority": str(body.get("priority") or "normal"),
-            "owner": str(body.get("owner") or ""),
-            "due": str(body.get("due") or ""),
-            "reason": str(body.get("reason") or ""),
-            "sources": _source_labels(r.get("sources"), allowed=visible_refs),
-        })
-    proposals.sort(key=lambda p: (
-        priority_rank.get(p["priority"].lower(), 3),
-        0 if p["due"] else 1,
-        p["due"],
-        p["id"],
-    ))
+    def refs(row: dict) -> list[str]:
+        return list(dict.fromkeys(f"{s['document_id']}:{s['version']}" for s in row["sources"] or []))
 
-    hearings = []
-    for r in records(store, actor, "memory"):
-        if r["status"] != "active" or (isinstance(r["body"], dict) and r["body"].get("deleted")):
-            continue
-        body = _fact_row(r)["body"]
-        refs = _source_labels(r.get("sources"), body["quotes"], allowed=visible_refs)
-        is_hearing = "hearing" in body["key"].lower() or bool(body.get("datetime"))
-        if body["kind"] == "court_confirmed" and is_hearing:
-            raw_refs = [_ref_str(s) for s in (r.get("sources") or [])]
-            current_ok = bool(raw_refs) and all(ref in visible_status and visible_status[ref] == "current" for ref in raw_refs)
-            if current_ok:
-                hearings.append({"id": r["id"], "statement": body["statement"],
-                                 "datetime": str(body.get("datetime") or ""),
-                                 "location": str(body.get("location") or ""), "sources": refs})
-
+    proposals = [{"id": r["id"], "title": str(body.get("title") or r["id"]), "kind": str(body.get("kind") or "task"), "status": body["status"],
+                  "priority": str(body.get("priority") or "normal").lower(), "owner": str(body.get("owner") or ""), "due": str(body.get("due") or ""),
+                  "reason": str(body.get("reason") or ""), "sources": [ref for ref in refs(r) if ref in status]}
+                 for r in records(store, actor, "proposal")
+                 if r["status"] == "active" and isinstance(body := r["body"], dict) and body.get("status") in ("open", "awaiting_approval", "needs_clarification")]
+    rank = {"high": 0, "normal": 1, "low": 2}
+    proposals.sort(key=lambda p: (rank.get(p["priority"], 3), not p["due"], p["due"], p["id"]))
+    hearings = [{"id": r["id"], "statement": str(body.get("statement") or ""), "datetime": str(body.get("datetime") or ""),
+                 "location": str(body.get("location") or ""), "sources": refs(r)}
+                for r in records(store, actor, "memory")
+                if r["status"] == "active" and isinstance(body := r["body"], dict) and body.get("kind") == "court_confirmed"
+                and ("hearing" in str(body.get("key")).lower() or body.get("datetime")) and refs(r) and all(status.get(ref) == "current" for ref in refs(r))]
     return {"proposals": proposals, "hearings": hearings}
 
 

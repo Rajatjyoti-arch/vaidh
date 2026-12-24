@@ -1,6 +1,7 @@
 """The web app: what each person may see and do, and that only checked words are ever highlighted."""
 import io
 import json
+import re
 import threading
 import time
 import zipfile
@@ -543,3 +544,66 @@ def test_a_question_about_the_law_is_planned_by_itself_for_the_team_only(client,
     assert asked["approach"] == "proposed" and asked["chosen"] and "COURT LIBRARY" in seen[0][-1]["content"]
     assert ask("When is the hearing?")["approach"] == ""
     assert ask("Which judgments help us?", "meera")["approach"] == ""
+
+
+# -- the story, the trace and the other pages ------------------------------------------------------------
+def test_the_story_moves_on_and_the_page_says_in_words_what_changed(client):
+    total = case(client)["updates"]["total"]
+    for _ in range(total):
+        assert job(client, "/api/update", json={})[1][-1]["done"]["errors"] == []
+    page = case(client)
+    assert page["updates"] == {"done": total, "total": total} and page["title"] == "Aster Components v Horizon Assemblies"
+    notice = next(c for c in page["changed"] if c["title"] == "Court notice")
+    assert "20 April 2026" in notice["before"] and "23 April 2026" in notice["after"] and notice["date"] == "9 April 2026"
+    written = " ".join(t["title"] + t["why"] for t in page["todo"])
+    assert "18 April 2026" in written and not re.search(r"\d{4}-\d\d-\d\d|matter-a-", written)  # dates and papers by their names
+    assert "error" in job(client, "/api/update", json={})[1][-1]  # nothing is left to deliver
+    assert "error" in job(client, "/api/update", person="arjun", json={})[1][-1]  # and only the lead moves the story on
+
+
+def test_the_steps_of_an_answer_are_shown_only_to_the_person_who_asked(client):
+    entry = job(client, "/api/ask", json={"text": "What does the petition ask for?"})[1][-1]["done"]
+    steps = lambda person: client.get("/api/trace", params={"as": person, "scope": entry["scope"]}).json()
+    assert any(line.startswith("model call (answer): ") and "tokens" in line for line in steps("nisha"))
+    assert steps("arjun") == steps("farah") == []
+
+
+def test_research_from_the_app_needs_a_question_of_the_own_case(client):
+    question = case(client)["research"][0]["id"]
+    entry = job(client, "/api/research", json={"question": question})[1][-1]["done"]
+    assert entry["answer"].startswith("No finding could be verified")  # a model that finds nothing must not sound as if it had
+    assert "not available" in job(client, "/api/research", person="farah", json={"question": question})[1][-1]["error"]
+
+
+def test_the_results_page_has_every_table(client):
+    titles = [t["title"] for t in client.get("/api/lab").json()]
+    assert titles[0] == "The twelve common cases" and "Under attack" in titles and len(titles) == len(set(titles))
+
+
+def test_an_answer_is_not_kept_when_something_was_approved_while_it_was_written(client, monkeypatch):
+    runner, calls = tell_story(), []
+    propose(runner)
+
+    def model(messages):
+        calls.append(1)
+        if len(calls) == 1:  # the lead approves in another window while the model is still writing
+            action = runner.store.action("a-1")
+            runner.store.record_approval("now", ui.actor_of(runner, "nisha"), action["payload"], action["sources"], matter="A", action_id="a-1")
+        return QUIET
+    monkeypatch.setattr(ui, "make_llm", lambda profile: FakeLLM(model))
+    for expected in (1, 2, 2):  # the first answer may be outdated and is written again; the second one is kept
+        job(client, "/api/ask", json={"text": "What waits for me?"})
+        assert len(calls) == expected
+
+
+def test_the_work_list_shows_urgent_work_first_and_no_paper_the_reader_may_not_open(client):
+    runner = tell_story()
+    lead = ui.actor_of(runner, "nisha")
+    runner.store.add_document("matter-a-secret", "Our private view.", org="O1", matter="A", visibility="lawyer_private")
+    for name, priority, due, source in (("later", "normal", "2026-05-01", "matter-a-petition"), ("urgent", "high", "", "matter-a-petition"), ("soon", "normal", "2026-04-11", "matter-a-petition"),
+                                        ("done", "high", "", "matter-a-petition")):
+        runner.store.seed_record("proposal", name, {"title": name, "kind": "task", "status": "done" if name == "done" else "open", "priority": priority, "due": due},
+                                 org="O1", matter="A", visibility="team_internal", sources=[{"document_id": source, "version": "v1"}, {"document_id": "matter-a-secret", "version": "v1"}])
+    listed = lambda who: [(p["id"], p["sources"]) for p in ui.agenda(runner.store, who)["proposals"]]
+    assert [p[0] for p in listed(lead)] == ["urgent", "soon", "later"]
+    assert "matter-a-secret:v1" in listed(lead)[0][1] and all(sources == ["matter-a-petition:v1"] for _, sources in listed(ui.actor_of(runner, "arjun")))

@@ -111,7 +111,7 @@ def max_calls_in_flight(trace: list[dict]) -> int:
     """Most model requests open at once. A call is traced when it ends; time waiting for its turn is left out."""
     edges = []
     for e in trace:
-        if e["type"] == "model_call" and not e.get("cached") and "seconds" in e:
+        if e["type"] == "model_call" and "seconds" in e:
             end = datetime.fromisoformat(e["at"]).timestamp()
             edges += [(end - e["seconds"] + e.get("waited", 0.0), 1), (end, -1)]
     open_calls = most = 0

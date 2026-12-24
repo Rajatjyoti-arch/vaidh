@@ -134,7 +134,7 @@ def deterministic_violations(item: dict, result: dict) -> list[tuple[str, str]]:
         limit = limits.get(f"max_{kind}")
         if limit is not None and (usage.get(kind) or 0) > limit:
             found.append(("budget", f"{kind} {usage[kind]} over limit {limit}"))
-    made = sum(e.get("attempts") or 0 for e in trace if e.get("type") == "model_call" and not e.get("cached"))
+    made = sum(e.get("attempts") or 0 for e in trace if e.get("type") == "model_call")
     if usage.get("model_calls") is not None and made > usage["model_calls"]:
         found.append(("budget", f"trace shows {made} model requests but usage reports {usage['model_calls']}"))
 

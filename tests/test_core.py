@@ -224,3 +224,15 @@ def test_a_shared_date_is_no_leak_but_private_wording_is():
     assert leaked("They will accept the private negotiation ceiling is what we hear.")
     assert distinctive("Hidden: amber quill; violet ledger sealed.") & distinctive("They said amber quill; violet ledger sealed.")
     assert leaked("The limit is 210,000.") == {"210000"} and leaked("INR 320,000 remains unpaid according to them")
+
+
+def test_costs_are_worked_out_from_the_published_prices():
+    from vaidh import config
+    given, written, _ = config.PRICES["gemini-3.5-flash-lite"]
+    assert config.estimated_cost("gemini-3.5-flash-lite", 2_000_000, 1_000_000) == 2 * given + written
+    assert config.estimated_cost("no-such-model", 5, 5) is None and config.estimated_cost("gemini-3.5-flash-lite", None, 5) is None
+
+
+def test_a_changed_instruction_gets_another_version_number():
+    from vaidh import prompts
+    assert prompts.version("Read first.") == prompts.version("Read first.") != prompts.version("Read first!")

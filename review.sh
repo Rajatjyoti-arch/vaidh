@@ -7,8 +7,8 @@ py=.venv/bin/python
 step() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 step "1. Tests"
 $py -m pytest -q 2>&1 | tail -n 3
-step "2. Attacks: killed at every step of saving, eight copies at once, a hostile AI, random permission worlds"
-$py experiments/safety.py --dry --seed "$(date +%s)" | sed -E 's/  \{.*//'
+step "2. Attacks: killed at every step of saving, eight copies at once, a hostile AI, an AI that answers nonsense, random permission worlds"
+$py experiments/safety.py --dry --seed "$(date +%s)" 2>/dev/null | sed -E 's/  \{.*//'
 if [ -d "${VAIDH_DATA_DIR:-../VAIDH_Agentic_AI_Data_230}/common" ]; then
   step "3. Every saved answer of a real model, judged again by the present code"
   $py experiments/replay.py

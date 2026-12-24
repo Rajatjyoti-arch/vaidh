@@ -6,12 +6,10 @@ counts actual requests. Pacing is shared across processes through a lock file.
 from __future__ import annotations
 
 import fcntl
-import hashlib
 import http.client
 import json
 import os
 import re
-import sqlite3
 import time
 import urllib.error
 import urllib.request
@@ -34,10 +32,9 @@ class Reply:
     input_tokens: int = 0
     output_tokens: int = 0
     model: str = ""
-    attempts: int = 1  # HTTP requests made, 0 for a cache hit
+    attempts: int = 1  # HTTP requests made
     latency: float = 0.0  # includes pacing and retry waits
     waited: float = 0.0  # pacing and retry waits only
-    cached: bool = False
     finish_reason: str = "stop"
     reused_tokens: int = 0  # input the provider served from its own prefix cache, when it says so
 
@@ -82,12 +79,12 @@ def _pace(profile: config.ModelProfile) -> float:
 
 class LLM:
     def __init__(self, profile: str | None = None, *, temperature: float = 0.0, max_tokens: int = 1500,
-                 cache: bool = False, timeout: int = 60, max_attempts: int = 4):
+                 timeout: int = 60, max_attempts: int = 4):
         self.profile = config.PROFILES[profile or config.DEFAULT_PROFILE]
         if "tokenharbor" in self.profile.base_url and not self.profile.model.endswith(":free"):
             raise ValueError("Only ':free' Token Harbor models may be used")
         self.temperature, self.max_tokens = temperature, max_tokens
-        self.cache, self.timeout, self.max_attempts = cache, timeout, max_attempts
+        self.timeout, self.max_attempts = timeout, max_attempts
 
     @property
     def model(self) -> str:
@@ -95,7 +92,7 @@ class LLM:
 
     def settings(self) -> dict:
         return {"profile": self.profile.name, "model": self.model, "temperature": self.temperature,
-                "max_tokens": self.max_tokens, "cache": self.cache, "thinking": self.profile.thinking or "provider default"}
+                "max_tokens": self.max_tokens, "thinking": self.profile.thinking or "provider default"}
 
     def complete(self, messages: list[dict], *, json_mode: bool = True, max_tokens: int | None = None,
                  may_retry: Callable[[], bool] = lambda: True) -> Reply:
@@ -106,9 +103,6 @@ class LLM:
             body["response_format"] = {"type": "json_object"}
         if self.profile.thinking:
             body["reasoning_effort"] = self.profile.thinking
-        key = hashlib.sha256(json.dumps([self.profile.base_url, body], sort_keys=True).encode()).hexdigest()
-        if self.cache and (hit := self._cache_get(key)):
-            return hit
         started, waited, last = time.time(), 0.0, ""
         for attempt in range(1, self.max_attempts + 1):
             waited += _pace(self.profile)
@@ -123,8 +117,6 @@ class LLM:
                               self.model, attempt, time.time() - started, waited,
                               finish_reason=choice.get("finish_reason") or "stop", reused_tokens=reused)
                 self._log(reply)
-                if self.cache:
-                    self._cache_put(key, reply)
                 return reply
             except urllib.error.HTTPError as error:
                 last = f"HTTP {error.code}: {self._scrub(error.read().decode(errors='replace'))[:1500]}"
@@ -166,24 +158,6 @@ class LLM:
                "in": reply.input_tokens if reply else 0, "out": reply.output_tokens if reply else 0, "error": error}
         with open(config.STATE_DIR / "api_usage.jsonl", "a") as handle:
             handle.write(json.dumps(row) + "\n")
-
-    def _cache_db(self) -> sqlite3.Connection:
-        config.STATE_DIR.mkdir(parents=True, exist_ok=True)
-        db = sqlite3.connect(config.STATE_DIR / "llm_cache.sqlite", timeout=30)
-        db.execute("CREATE TABLE IF NOT EXISTS cache(key TEXT PRIMARY KEY, body TEXT)")
-        return db
-
-    def _cache_get(self, key: str) -> Reply | None:
-        db = self._cache_db()
-        row = db.execute("SELECT body FROM cache WHERE key=?", (key,)).fetchone()
-        db.close()
-        return Reply(**{**json.loads(row[0]), "attempts": 0, "cached": True, "latency": 0.0, "waited": 0.0}) if row else None
-
-    def _cache_put(self, key: str, reply: Reply) -> None:
-        db = self._cache_db()
-        with db:
-            db.execute("INSERT OR REPLACE INTO cache VALUES(?,?)", (key, json.dumps(reply.__dict__)))
-        db.close()
 
 
 def _retry_delay(header: str | None, message: str, attempt: int) -> float:

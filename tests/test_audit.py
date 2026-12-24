@@ -4,9 +4,9 @@ import json
 import pytest
 
 from vaidh import config, memory, results, workflow
+from vaidh.checks import check_work
 from vaidh.evaluation import evaluators
 from vaidh.llm import FakeLLM, parse_json
-from vaidh.checks import check_work
 from vaidh.orchestration import _Run, run_goal
 from vaidh.policy import Actor, PolicyError
 from vaidh.runtime import Session

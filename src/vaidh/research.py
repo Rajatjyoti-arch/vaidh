@@ -453,7 +453,7 @@ class _Work:
         self.missing: list[str] = []
 
     # tools and model
-    def tool(self, name: str, **args: Any) -> Any:
+    def tool(self, name: str, /, **args: Any) -> Any:
         label = f"court_unit:{args['unit_id']}" if name == "court_unit" else name
         self.used[label] += 1
         result = self.s.tool(name, **args)

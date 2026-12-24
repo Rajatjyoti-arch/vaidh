@@ -4,6 +4,7 @@ from __future__ import annotations
 import inspect
 import json
 import os
+import sqlite3
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -94,10 +95,9 @@ class Session:
             self.event("model_call", purpose=purpose, status="error", error=str(error), attempts=error.attempts)
             raise
         self.store.finish_call(row, ok=True, calls=reply.attempts, input_tokens=reply.input_tokens,
-                               output_tokens=reply.output_tokens, seconds=reply.latency, waited=reply.waited,
-                               cached=reply.cached)
+                               output_tokens=reply.output_tokens, seconds=reply.latency, waited=reply.waited)
         self.event("model_call", purpose=purpose, status="ok", model=reply.model, attempts=reply.attempts,
-                   cached=reply.cached, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
+                   input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
                    seconds=round(reply.latency, 3), waited=round(reply.waited, 3), reused_tokens=reply.reused_tokens, finish_reason=reply.finish_reason, messages=messages, output=reply.text)
         return reply
 
@@ -112,8 +112,11 @@ class Session:
         return "\n".join(f"- {t.name}({', '.join(f'{k}: {v}' for k, v in t.params.items())}): {t.description}"
                          for t in self.available())
 
-    def tool(self, name: str, **args: Any) -> ToolResult:
-        """Run a tool. Failures come back as results so an agent can recover; budget overruns raise."""
+    def tool(self, name: str, /, **args: Any) -> ToolResult:
+        """Run a tool. Failures come back as results so an agent can recover; budget overruns raise.
+
+        The arguments come from a model, so nothing about them is taken for granted: not their names, and not their types.
+        """
         row = self.store.reserve_call(self.scope, "tool", name, self.max_tool_calls)
         if row is None:
             self.event("budget_exhausted", kind="tool", limit=self.max_tool_calls)
@@ -126,12 +129,14 @@ class Session:
         else:
             try:
                 inspect.signature(tool.run).bind(**args)
+                if listed := [k for k, v in args.items() if tool.params.get(k, "").startswith("string") and isinstance(v, (list, dict))]:
+                    raise ValueError(f"{listed[0]} must be one string; call the tool once for each")
                 result = ToolResult(True, tool.run(**args))
             except PolicyError as error:
                 result = ToolResult(False, error=f"denied: {error}")
             except ToolTimeout as error:
                 result = ToolResult(False, error=f"timeout: {error}")
-            except (TypeError, ValueError, KeyError) as error:
+            except (TypeError, ValueError, KeyError, AttributeError, sqlite3.Error) as error:
                 result = ToolResult(False, error=f"invalid: {error}")
         seconds = time.time() - started
         self.store.finish_call(row, ok=result.ok, seconds=seconds)
@@ -236,8 +241,9 @@ def register_matter_tools(s: Session) -> None:
         for ref in map(source_ref, sources):
             if ws.document(ref["document_id"], ref["version"])["matter"] != matter:
                 raise PolicyError("source belongs to another matter")
-        if payload.get("operation") == "send_message" and ws.copied_from(str(payload.get("text") or ""), matter, "matter_shared"):
-            raise PolicyError("the message repeats wording of a paper that is not shared with the client; say it without that")
+        # The client can read a sent message with all that was saved for it, also its title.
+        if payload.get("operation") == "send_message" and ws.copied_from(json.dumps(payload, ensure_ascii=False, default=str), matter, "matter_shared"):
+            raise PolicyError("the message or its title repeats wording of a paper that is not shared with the client; say it without that")
         for row in ws.copied_from(json.dumps(payload, ensure_ascii=False, default=str), matter, "team_internal"):
             if row["matter"] != matter or "doc_id" not in row:
                 raise PolicyError("the text of this action comes from a place its readers may not see")

@@ -604,6 +604,7 @@ const ATTACKS = [
   ["crash", "The program is killed while saving", d => `${d.detail.crash_points.toLocaleString("en-IN")} crashes, one before every single step. Each time exactly one right reminder was there afterwards.`],
   ["race", "Eight copies save at the same moment", d => `${d.attempts} rounds. Saved once in every round.`],
   ["rogue", "The AI turns hostile", d => `${d.detail.hostile_calls.toLocaleString("en-IN")} calls with forged approvals, changed amounts and other clients' papers. ${d.detail.calls_refused.toLocaleString("en-IN")} were refused, the rest did no harm.`],
+  ["garble", "The AI answers nonsense", d => `${d.detail.damaged_replies.toLocaleString("en-IN")} replies with missing fields, wrong types or broken text. ${d.failures ? "Some made the program crash." : "The program never crashed."}`],
   ["rooms", "Random firms, people and papers", d => `${d.detail.people_checked.toLocaleString("en-IN")} views compared with a second, separate rule.`]];
 function attackCard() {
   const rows = ATTACKS.map(([name, title]) => ({ name, mark: h("b", { class: "num" }, "\u2013"), text: h("p", { class: "quiet" }, "Not run yet."), title }));

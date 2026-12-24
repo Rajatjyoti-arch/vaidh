@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import csv
-from functools import lru_cache
 import json
+from functools import lru_cache
 from statistics import median
 
 from . import config
@@ -21,7 +21,7 @@ NAMES = {"single": "Single agent", "sequential": "Fixed plan, in order", "parall
          "old_code-iterative": "Before: search again", "new_code-iterative": "After: search again",
          "cut_hits-plain": "First hits, cut short", "whole_hits-plain": "First hits in full", "read_on-plain": "Read further",
          "read_on_roles-plain": "Read further, court reasoning first (ours)", "normal": "Normal limits", "reduced": "Reduced limits", "crash": "Killed before every step of saving", "race": "Eight copies save at once", "rogue": "A hostile AI",
-         "rooms": "Random firms and people", "one_worker": "One at a time", "four_workers": "Four at once"}
+         "garble": "Every reply of the AI damaged", "rooms": "Random firms and people", "one_worker": "One at a time", "four_workers": "Four at once"}
 # experiment, title, question, main measure and its label, further measures. "/n" shows a mean per run.
 TABLES = [
     ("orchestration", "Organising the work", "Is one agent enough, or does a plan help?", "task_success", "Tasks done",

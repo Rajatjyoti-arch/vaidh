@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -385,7 +386,8 @@ def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, 
             raise RuntimeError("worker stopped without an answer")
     except Exception as error:  # the contract needs a result even when a run breaks
         print(f"run failed: {type(error).__name__}: {error}", file=sys.stderr)
-        store.event("run_error", error=f"{type(error).__name__}: {error}")
+        last = traceback.extract_tb(error.__traceback__)[-1]
+        store.event("run_error", error=f"{type(error).__name__}: {error}", at=f"{Path(last.filename).name}:{last.lineno} {last.name}")
         outcome = Outcome("failed", answer="The run failed.").__dict__
     finally:
         stop()

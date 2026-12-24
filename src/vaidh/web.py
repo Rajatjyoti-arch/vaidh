@@ -5,23 +5,24 @@ Every read still goes through Workspace and Store.may_see_action for that person
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
-from difflib import SequenceMatcher
-import time
-import sys
-import subprocess
 import io
 import json
 import os
-from pathlib import Path
 import queue
 import re
+import subprocess
+import sys
 import threading
-from typing import Any, Callable, Iterator
+import time
 import zipfile
+from contextlib import contextmanager
+from difflib import SequenceMatcher
+from pathlib import Path
+from typing import Any, Callable, Iterator
 from xml.etree import ElementTree
 
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -29,7 +30,6 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
-from starlette.concurrency import run_in_threadpool
 
 from . import config, data, lab, orchestration, research, ui, workflow
 from .policy import Actor
@@ -412,7 +412,7 @@ def add(runner: Any, actor: Actor, *, name: str, raw: bytes, kind: str, visibili
         held = [d for d in store.documents(matter=matter) if d["doc_id"] == old["id"]]
         previous = next(d for d in held if d["version"] == old["ref"].rpartition(":")[2])
         numbered = [int(d["version"][1:]) for d in held if re.fullmatch(r"v\d+", d["version"])]
-        version = f"v{1 + max(numbered)}"
+        version = f"v{1 + max(numbered, default=0)}"
         # A new version keeps the kind and audience of the old one, so it cannot reveal or confirm more.
         store.add_document(old["id"], text, version=version, org=actor.org, matter=matter, visibility=previous["visibility"],
                            kind=previous["kind"], supersedes=previous["version"], read_wording=False)
@@ -482,14 +482,14 @@ def get_lab(_: Request) -> JSONResponse:
     return JSONResponse(lab.tables())
 
 
-_ATTACKED = threading.Semaphore(4)  # each of the four attacks once at a time is plenty for one laptop
+_ATTACKED = threading.Semaphore(5)  # each of the five attacks once at a time is plenty for one laptop
 
 
 async def post_attack(request: Request) -> JSONResponse:
     """Run one attack of experiments/safety.py now, on databases of its own and with new random numbers. No model, no saved data."""
-    name = _choice((await _body(request)).get("name"), ("crash", "race", "rogue", "rooms"), "")
+    name = _choice((await _body(request)).get("name"), ("crash", "race", "rogue", "garble", "rooms"), "")
     if not name:
-        raise HTTPException(400, "Choose crash, race, rogue or rooms.")
+        raise HTTPException(400, "Choose crash, race, rogue, garble or rooms.")
 
     def attack() -> dict:
         if not _ATTACKED.acquire(blocking=False):

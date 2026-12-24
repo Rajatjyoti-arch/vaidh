@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import json  # noqa: E402
 
 from investigation import CASES, PRACTICE, make_session, question  # noqa: E402
+
 from vaidh import research  # noqa: E402
 from vaidh.evaluation import research_score  # noqa: E402
 from vaidh.results import save_run  # noqa: E402

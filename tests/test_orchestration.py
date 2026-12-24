@@ -11,7 +11,7 @@ import pytest
 from vaidh import prompts
 from vaidh.common_adapter import run_case
 from vaidh.llm import FakeLLM
-from vaidh.orchestration import _validate_plan, _Run, run_goal
+from vaidh.orchestration import _Run, _validate_plan, run_goal
 from vaidh.policy import Actor
 from vaidh.runtime import Session
 from vaidh.store import Store
@@ -395,14 +395,14 @@ def test_overlap_metrics_count_real_concurrency():
     def task(start, end, agent="worker:analyst"):
         return {"type": "task_finished", "agent": agent, "started_at": start, "ended_at": end}
 
-    def call(end, seconds, waited=0.0, cached=False):
+    def call(end, seconds, waited=0.0):
         return {"type": "model_call", "at": f"2031-01-01T00:00:{end:09.6f}+00:00", "seconds": seconds,
-                "waited": waited, "cached": cached}
+                "waited": waited}
 
     # Tasks a, b overlap; b, c overlap; c starts as a ends, which is not overlap. The main task is not counted.
     trace = [task(0, 4), task(2, 6), task(4, 8), task(0, 9, "main"),
              call(4, 4), call(6, 4), call(8, 4),  # the third call starts as the first ends
-             call(9, 9, waited=8), call(5, 5, cached=True)]  # mostly waiting for its turn; never sent
+             call(9, 9, waited=8)]  # mostly waiting for its turn
     assert experiment.overlapping_pairs(trace) == 2
     assert experiment.max_calls_in_flight(trace) == 2
     assert experiment.overlapping_pairs([]) == experiment.max_calls_in_flight([]) == 0
@@ -674,6 +674,7 @@ def test_a_date_that_follows_from_two_stated_ones_is_accepted_and_a_wrong_sum_is
 
 def test_a_courts_order_is_compared_with_what_the_answer_says_it_did(monkeypatch):
     from types import SimpleNamespace
+
     from vaidh import checks
     monkeypatch.setattr(checks, "judgments", lambda: {"sc-1": {"title": "Harbour Mills vs Tarun Bose"}})
     run = SimpleNamespace(library={"sc-1"}, orders={"sc-1": "We set aside the impugned order and remit the matter to the High Court for fresh consideration."},
@@ -712,6 +713,7 @@ def test_periods_are_read_in_figures_and_in_words(words, expected):
 
 def test_a_month_ends_on_a_day_that_exists():
     from datetime import date
+
     from vaidh.dates import period_end
     assert period_end(date(2031, 1, 31), 1, "month") == date(2031, 2, 28) and period_end(date(2031, 12, 15), 2, "month") == date(2032, 2, 15)
 
@@ -723,3 +725,13 @@ def test_a_wrong_sum_is_sent_back_with_the_right_one():
     out = run_case(case(papers, goal="By which date must the reply be filed?"), "proposed", "x", llm=FakeLLM(replies))
     assert out["outcome"] == "success" and out["facts"]["filing_deadline"] == "2031-11-03"
     assert "30 days (rule) after 2031-10-04 (log) is 2031-11-03" in str(next(e for e in out["trace"] if e["type"] == "verification")["problems"])
+
+
+@pytest.mark.parametrize("args", [{"name": "x", "document_id": "o1"}, {"self": 1}, {"document_id": ["o1", "o2"]}, {"document_id": {"id": "o1"}}, ["o1"], "o1", None])
+def test_a_call_with_odd_arguments_is_answered_and_the_work_goes_on(args):
+    """A small model sent a list of papers where one was asked for, and the whole run ended."""
+    replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": args}]}, {"tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]},
+               final(evidence=["o1"], hearing="2031-02-03")]
+    out = run_case(case([doc("o1", "Hearing on 2031-02-03.")]), "proposed", "x", llm=FakeLLM(replies))
+    first = next(e for e in out["trace"] if e["type"] == "tool_call")
+    assert out["outcome"] == "success" and first["status"] == "error" and first["error"].startswith("invalid: ")

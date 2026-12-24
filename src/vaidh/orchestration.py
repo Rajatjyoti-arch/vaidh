@@ -18,8 +18,21 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import memory, prompts
-from .checks import (CHECKED_FACTS, bad_evidence, check_facts, check_work, misread_orders, names_outside_the_list, no_authority, refuted_sources,
-                     settle_sources, source_ids, unchecked_citations, was_asked, withheld_action)
+from .checks import (
+    CHECKED_FACTS,
+    bad_evidence,
+    check_facts,
+    check_work,
+    misread_orders,
+    names_outside_the_list,
+    no_authority,
+    refuted_sources,
+    settle_sources,
+    source_ids,
+    unchecked_citations,
+    was_asked,
+    withheld_action,
+)
 from .data import judgments
 from .dates import mentions_date
 from .llm import LLMError
@@ -219,7 +232,7 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
     """Run one tool and remember what was read or proposed."""
     session = run.session
     args = args if isinstance(args, dict) else {}
-    if not isinstance(tool, str) or "name" in args:
+    if not isinstance(tool, str):
         observation = {"step": step, "tool": str(tool), "args": args, "ok": False, "error": "invalid call"}
         session.event("invalid_call", **observation)
         return observation
@@ -271,7 +284,7 @@ def _act(run: _Run, allowed: tuple[str, ...] | None = None, first: dict | None =
                         lambda d: isinstance(d.get("final"), dict) or isinstance(d.get("tool_calls"), list))
             if data is None:
                 return None
-        calls = [c for c in data.get("tool_calls") or [] if isinstance(c, dict)][:8]
+        calls = [c for c in data["tool_calls"] if isinstance(c, dict)][:8] if isinstance(data.get("tool_calls"), list) else []
         batch, arrived = [], []
         for number, call in enumerate(calls, 1):
             run.steps += 1
@@ -312,8 +325,9 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = (), source: 
     session = run.session
     available = {t.name for t in session.available()}
     errors, tasks = [], {}
-    finders = {i.get("id") for i in raw if isinstance(i, dict) and i.get("tool") in _FINDERS} if isinstance(raw, list) else set()
-    for item in raw if isinstance(raw, list) else []:
+    raw = raw if isinstance(raw, list) else []
+    finders = {i["id"] for i in raw if isinstance(i, dict) and isinstance(i.get("id"), str) and i.get("tool") in _FINDERS}
+    for item in raw:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] in tasks:
             errors.append({"error": "bad_or_duplicate_task", "task": str(item)[:100]})
             continue
@@ -322,7 +336,7 @@ def _validate_plan(run: _Run, raw: Any, existing: tuple[str, ...] = (), source: 
         if tool in WRITE_TOOLS:
             session.event("deferred", task_id=item["id"], tool=tool, reason="writes happen at synthesis")
             continue
-        if tool is not None and tool not in available:
+        if tool is not None and (not isinstance(tool, str) or tool not in available):
             errors.append({"error": "unknown_tool", "task": item["id"], "tool": str(tool)})
             continue
         if tool is None and not analyse:

@@ -27,6 +27,13 @@ def test_a_model_that_tries_everything_gets_nothing(seed):
     assert safety._rogue_day(seed)["wrong"] == []
 
 
+@pytest.mark.parametrize("part", ["request", "workflow", "memory", "tuner"])
+def test_no_reply_of_the_model_can_crash_the_program(part, monkeypatch, capsys):
+    from vaidh import retrieval
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
+    assert [day for seed in range(60) if (day := safety._garbled_day(seed, part))["wrong"]] == []
+
+
 @pytest.mark.parametrize("step", [1, 40, 90, 130, 150, 160])
 def test_a_crash_before_any_statement_is_mended(tmp_path, step):
     row = safety._crash_at((str(tmp_path), step))
@@ -66,6 +73,8 @@ def test_a_message_never_repeats_what_its_reader_may_not_see(store):
     lead, source = Session(store, safety.LEAD, None), [{"document_id": "petition", "version": "v1"}]
     leak = lead.tool("prepare_action", action_id="m1", payload={"operation": "send_message", "to": "client", "text": f"Dear client, {NOTE}"}, sources=source)
     assert not leak.ok and "not shared with the client" in leak.error and store.action("m1") is None
+    titled = lead.tool("prepare_action", action_id="m3", payload={"operation": "send_message", "to": "client", "title": NOTE, "text": "See you."}, sources=source)
+    assert not titled.ok and store.action("m3") is None  # a sent message keeps its title
     assert lead.tool("prepare_action", action_id="m2", payload={"operation": "send_message", "to": "client", "text": "Harbour Foods asks for payment."}, sources=source).ok
 
 
