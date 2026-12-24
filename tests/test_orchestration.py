@@ -791,3 +791,17 @@ def test_an_unknown_event_does_not_end_the_run():
                   else {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]})
     out = run_case(case([doc("o1", "Hearing on 2031-02-03.")], [{"type": "clerk_called", "text": "The clerk rang."}]), "proposed", "x", llm=llm)
     assert out["outcome"] == "success" and "The clerk rang." in llm.calls[0][-1]["content"]
+
+
+@pytest.mark.parametrize("facts, kept", [
+    ({"fee": "6400"}, {"fee": "6400"}), ({"fee": "9999"}, {"fee": None}),  # the list has a name for it, and the paper says 6,400
+    ({"claim_amount": 480000}, {"claim_amount": 480000}), ({"claim_amount": "INR 480,000"}, {"claim_amount": "INR 480,000"}), ({"claim_amount": 77}, {}),
+    ({"invoice_date": "2031-02-03"}, {"invoice_date": "2031-02-03"}), ({"invoice_date": "2031-02-04"}, {}),
+    ({"witnesses": ["Tam Reyes", "Ilse"]}, {"witnesses": ["Tam Reyes", "Ilse"]}), ({"witnesses": ["Tam Reyes", "Omar"]}, {}), ({"settled": True}, {})])
+def test_a_value_without_a_listed_name_is_kept_when_a_paper_states_it(facts, kept):
+    """The checker of the common cases compares facts by name. A right answer was cut away because its name was not in our list."""
+    paper = doc("p", "The fee is INR 6,400. The claim is for INR 480,000 under the invoice of 3 February 2031. Witnesses: Tam Reyes and Ilse Brandt.", "transcript")
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "p"}}]}
+    out = run_case(case([paper], goal="Report the fee, the claim amount, the invoice date and the witnesses."), "proposed", "x", llm=FakeLLM([read, *[final(evidence=["p"], **facts)] * 5]))
+    assert out["facts"] == kept
+    assert "short lower_case name of its own" in out["trace"][next(i for i, e in enumerate(out["trace"]) if e["type"] == "model_call")]["messages"][-1]["content"]

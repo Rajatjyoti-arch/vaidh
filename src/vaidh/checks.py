@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 _DATE_AUTHORITY = {"hearing": 2, "confirmed_hearing": 3, "filing_deadline": 2, "proposed_date": 1}
 _NUMBER_KEYS = ("notice_days", "exception_days")
-_TEXT_KEYS = ("responsible", "format", "required_documents")
+_TEXT_KEYS = ("responsible", "format", "required_documents", "fee")
 CHECKED_FACTS = (*_DATE_AUTHORITY, *_NUMBER_KEYS, *_TEXT_KEYS)
 
 
@@ -39,6 +39,10 @@ def _supports(key: str, value: Any, text: str) -> bool:
         return mentions_date(text, str(value))
     if key in _NUMBER_KEYS:
         return re.search(rf"\b{re.escape(str(value))}\b", text) is not None
+    if re.fullmatch(r"\d{4}-\d\d-\d\d", str(value)):
+        return mentions_date(text, str(value))
+    if number := re.fullmatch(r"\D{0,5}(\d[\d,]*)(?:\.0+)?\D{0,3}", str(value)):  # "INR 5,000" and 5000 are the same amount
+        return number.group(1).replace(",", "") in {n.replace(",", "") for n in re.findall(r"\d[\d,]*", text)}
     wanted = re.findall(r"\w+", str(value).lower())
     have = re.findall(r"\w+", text.lower())
     # Prefix match tolerates plurals and verb endings.
@@ -80,12 +84,21 @@ def _sums(run: _Run, key: str) -> str:
 # Words of a goal that ask for the value of a fact. A small model also fills in fields that nobody asked for.
 _ASKED_FOR = {"responsible": r"\bwho\b|responsib|\bowner|\bowns?\b|in charge|handl|lawyer|counsel|contact|assign", "format": r"format|style|layout|\bform\b|draft",
               "required_documents": r"document|papers?\b|bring|checklist|\blist\b|records?\b|need", "notice_days": r"notice|period|days|time", "exception_days": r"exception|exempt|unless|period|notice|days",
-              "hearing": r"hearing|listed|listing|court date|\bdates?\b|when", "confirmed_hearing": r"hearing|listed|listing|court date|confirm|\bdates?\b|when",
+              "fee": r"\bfees?\b|charge|cost|\bpay|amount|retainer", "hearing": r"hearing|listed|listing|court date|\bdates?\b|when", "confirmed_hearing": r"hearing|listed|listing|court date|confirm|\bdates?\b|when",
               "filing_deadline": r"fil(?:e|ed|ing)|deadline|cut-?off|submi|last (?:date|day)|\bdue\b|limitation|\bdates?\b|when", "proposed_date": r"date|when|remind|calendar|hearing|schedule|book"}
 
 
 def was_asked(run: _Run, key: str) -> bool:
     return key not in _ASKED_FOR or re.search(_ASKED_FOR[key], run.goal, re.I) is not None
+
+
+def is_stated(run: _Run, value: Any) -> bool:
+    """For a fact outside the list, which has no rule of its own: does it stand in a current paper that was read, in saved memory or in the goal?"""
+    texts = [d["text"] for d in run.documents() if d["status"] == "current" and d["doc_id"] in run.read]
+    texts += [str(r["body"]) for r in run.session.workspace.records("memory")] + [run.goal]
+    items = value if isinstance(value, list) else [value]
+    return bool(items) and all(isinstance(i, (str, int, float)) and not isinstance(i, bool) and re.search(r"\w", str(i)) is not None
+                               and any(_supports("", i, text) for text in texts) for i in items)
 
 
 def check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:

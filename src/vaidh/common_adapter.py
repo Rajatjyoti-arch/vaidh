@@ -41,6 +41,7 @@ FACT_KEYS = {
     "format": "requested draft format, the short phrase the user stated",
     "notice_days": "integer, the ordinary notice period",
     "exception_days": "integer, the period under the exception",
+    "fee": "the current fee, digits only as a string (\"5000\"); only when the goal asks for it",
 }
 
 SESSION_GOAL = prompts.register("adapter.session", """

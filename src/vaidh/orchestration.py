@@ -23,6 +23,7 @@ from .checks import (
     bad_evidence,
     check_facts,
     check_work,
+    is_stated,
     misread_orders,
     names_outside_the_list,
     no_authority,
@@ -198,7 +199,8 @@ def _context(run: _Run) -> str:
     if run.fact_keys:
         parts.append("Fact names to use IF the goal asks for such a value (this is a vocabulary, not a form to fill in; "
                      "leave facts {} when the goal asks for none, and null only for a requested but unknown value): "
-                     + json.dumps(run.fact_keys, ensure_ascii=False))
+                     + json.dumps(run.fact_keys, ensure_ascii=False)
+                     + "\nA requested value that none of these names fits gets a short lower_case name of its own, taken from the goal's words.")
     parts.append("TOOLS:\n" + session.tool_catalogue())
     if any(t.name in LIBRARY_TOOLS for t in session.available()):
         parts.append("COURT LIBRARY: public judgments, separate from the matter documents. When the goal needs authority or asks about a "
@@ -669,6 +671,8 @@ def _verify(run: _Run, final: dict) -> dict:
         else:
             del facts[key]
     unsupported = [k for k in unsupported if k in facts]
+    if run.fact_keys:  # names of its own: kept when the value can be shown somewhere, else left out
+        facts = {k: v for k, v in facts.items() if k in run.fact_keys or is_stated(run, v)}
     visible = {d["doc_id"] for d in run.documents()}
     for doc_id in bad_evidence(run, final):
         evidence.remove(doc_id)
@@ -719,8 +723,6 @@ def _same_hearing(run: _Run, facts: dict) -> None:
 def _finish(run: _Run, final: dict) -> Outcome:
     visible = {d["doc_id"] for d in run.documents()} | run.library
     facts = dict(final.get("facts")) if isinstance(final.get("facts"), dict) else {}
-    if run.fact_keys:
-        facts = {k: v for k, v in facts.items() if k in run.fact_keys}
     if isinstance(facts.get("required_documents"), list):
         facts["required_documents"] = sorted(str(v).strip().lower() for v in facts["required_documents"])
     outcome = final.get("outcome") if final.get("outcome") in OUTCOMES else "failed"
