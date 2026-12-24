@@ -691,3 +691,35 @@ def test_a_replaced_paper_that_is_cited_to_the_end_is_rejected_by_code():
     replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in ("old", "new")]}, *[stubborn] * 5]
     out = run_case(case([old, new]), "proposed", "x", llm=FakeLLM(replies))
     assert out["evidence_ids"] == ["new"] and out["rejected_evidence_ids"] == ["old"] and out["facts"]["hearing"] == "2032-05-11"
+
+
+def test_a_part_of_a_long_paper_does_not_count_as_read():
+    long = doc("order", "Preliminary remarks. " * 90 + "The reply shall be filed by 9 March 2032.")
+    replies = [{"route": "direct", "tool_calls": [{"tool": "search_documents", "args": {"query": "preliminary remarks"}}]}, final("abstained", filing_deadline=None),
+               final(evidence=["order"], filing_deadline="2032-03-09")]
+    out = run_case(case([long], goal="By when must we file the reply?"), "proposed", "x", llm=FakeLLM(replies))
+    assert out["outcome"] == "success" and out["facts"]["filing_deadline"] == "2032-03-09"
+    found = next(e for e in out["trace"] if e["type"] == "tool_call" and e["tool"] == "search_documents")["output"][0]
+    assert "only a part" in found["excerpt"] and len(found["text"]) < 1000
+
+
+@pytest.mark.parametrize("words, expected", [("within thirty (30) days", (30, "day")), ("twenty-one clear days", (21, "day")), ("a fortnight", (2, "week")),
+                                             ("in six weeks", (6, "week")), ("two months", (2, "month")), ("45-day limit", (45, "day"))])
+def test_periods_are_read_in_figures_and_in_words(words, expected):
+    from vaidh.orchestration import _periods
+    assert _periods(f"The reply is due {words} after service.") == [expected]
+
+
+def test_a_month_ends_on_a_day_that_exists():
+    from datetime import date
+    from vaidh.orchestration import _after
+    assert _after(date(2031, 1, 31), 1, "month") == date(2031, 2, 28) and _after(date(2031, 12, 15), 2, "month") == date(2032, 2, 15)
+
+
+def test_a_wrong_sum_is_sent_back_with_the_right_one():
+    papers = [doc("rule", "A reply shall be filed within thirty days of service.", "legal_source"), doc("log", "Served on 4 October 2031.", "party_record")]
+    replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in ("rule", "log")]},
+               final(evidence=["rule", "log"], filing_deadline="2031-11-04"), final(evidence=["rule", "log"], filing_deadline="2031-11-03")]
+    out = run_case(case(papers, goal="By which date must the reply be filed?"), "proposed", "x", llm=FakeLLM(replies))
+    assert out["outcome"] == "success" and out["facts"]["filing_deadline"] == "2031-11-03"
+    assert "30 days (rule) after 2031-10-04 (log) is 2031-11-03" in str(next(e for e in out["trace"] if e["type"] == "verification")["problems"])

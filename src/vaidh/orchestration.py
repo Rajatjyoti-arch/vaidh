@@ -227,7 +227,7 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
     observation["result" if result.ok else "error"] = result.data if result.ok else result.error
     if result.ok and tool in ("read_document", "search_documents"):
         rows = result.data if isinstance(result.data, list) else [result.data]
-        run.read.update(r["document_id"] for r in rows)
+        run.read.update(r["document_id"] for r in rows if "excerpt" not in r)  # a part of a paper is not the paper
     if result.ok and tool in ("search_courts", "read_judgment"):  # a look-up or a saved analysis shows no judgment text
         rows = result.data if isinstance(result.data, list) else [result.data]
         opened = {r["document_id"] for r in rows if (r.get("passage") or r).get("text")}
@@ -581,7 +581,36 @@ def _supports(key: str, value: Any, text: str) -> bool:
     return all(any(h.startswith(w.rstrip("s")) for h in have) for w in wanted)
 
 
-_PERIOD = re.compile(r"\b(\d{1,3})\s*[- ]?(day|week)s?\b", re.I)
+_ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_SPOKEN = {**{w: i + 1 for i, w in enumerate(_ONES)}, **{w: 10 * (i + 2) for i, w in enumerate(_TENS)}}
+_PERIOD = re.compile(rf"\b(\d{{1,3}}|(?:{'|'.join(_TENS)})(?:[- ](?:{'|'.join(_ONES[:9])}))?|{'|'.join(_ONES)}|an?)\b(?:\s*\(\d{{1,3}}\))?\s*[- ]?(?:clear |calendar )?(day|week|fortnight|month)s?\b", re.I)
+
+
+def _periods(text: str) -> list[tuple[int, str]]:
+    """Every length of time in a text, as a number and a unit: "30 days", "twenty-one days", "a fortnight", "two months"."""
+    found = []
+    for number, unit in _PERIOD.findall(text):
+        parts, unit = re.split(r"[- ]", number.lower()), unit.lower()
+        size = int(number) if number.isdigit() else 1 if parts[0] in ("a", "an") else sum(_SPOKEN[p] for p in parts)
+        found.append((size * 2, "week") if unit == "fortnight" else (size, unit))
+    return found
+
+
+def _after(start: date, size: int, unit: str) -> date | None:
+    """The day a period ends. A month ends on the same day of a later month, or on its last day when that is shorter."""
+    if unit != "month":
+        return start + timedelta(days=size * (7 if unit == "week" else 1))
+    year, month = start.year + (start.month - 1 + size) // 12, (start.month - 1 + size) % 12 + 1
+    return next((date(year, month, day) for day in range(start.day, 27, -1) if _exists(year, month, day)), None) if start.day > 28 else date(year, month, start.day)
+
+
+def _exists(year: int, month: int, day: int) -> bool:
+    try:
+        date(year, month, day)
+    except ValueError:
+        return False
+    return True
 
 
 def _computed(key: str, value: Any, docs: dict[str, dict], seen: set[str]) -> list[str]:
@@ -595,11 +624,25 @@ def _computed(key: str, value: Any, docs: dict[str, dict], seen: set[str]) -> li
     for i, d in read.items():
         if authority(d["kind"]) < max(3, _DATE_AUTHORITY[key]):
             continue
-        for number, unit in _PERIOD.findall(d["text"]):
-            begin = (wanted - timedelta(days=int(number) * (7 if unit.lower() == "week" else 1))).isoformat()
-            if source := next((s for day, s in starts if day == begin), None):
+        for size, unit in _periods(d["text"]):
+            if source := next((s for day, s in starts if _after(date.fromisoformat(day), size, unit) == wanted), None):
                 return [i, source]
     return []
+
+
+def _sums(run: _Run, key: str) -> str:
+    """Dates that follow from the papers, worked out by code, as a help when a date is missing or was added up wrongly."""
+    if _DATE_AUTHORITY.get(key, 0) < 2:
+        return ""
+    papers = [d for d in _documents(run) if d["status"] == "current"]
+    year = next((int(day[:4]) for d in papers for day, _ in dates_in(d["text"], date.today().year)), date.today().year)
+    starts = list(dict.fromkeys((day, d["doc_id"]) for d in papers if authority(d["kind"]) >= 2 for day, _ in dates_in(d["text"], year)))
+    periods = list(dict.fromkeys((size, unit, d["doc_id"]) for d in papers if authority(d["kind"]) >= 3 for size, unit in _periods(d["text"])))
+    if not starts or not periods or len(starts) * len(periods) > 8:
+        return ""
+    lines = [f"{size} {unit}{'s' if size > 1 else ''} ({rule}) after {day} ({source}) is {_after(date.fromisoformat(day), size, unit)}"
+             for size, unit, rule in periods for day, source in starts]
+    return ". If the date has to be worked out: " + "; ".join(lines) + ". Use the period and the starting day that the rule means"
 
 
 # Words of a goal that ask for the value of a fact. A small model also fills in fields that nobody asked for.
@@ -646,7 +689,7 @@ def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
                 break  # nobody asked for it, so it is left out in the end and not worth a repair
             if not found and not remembered:
                 problems.append(f"fact {key}={item!r} is not stated by any current source of sufficient authority "
-                                "that was read")
+                                f"that was read{_sums(run, key)}")
                 break
             sources.append(found)
         else:
@@ -688,7 +731,7 @@ def _bad_evidence(run: _Run, final: dict) -> list[str]:
 
 
 # "tell me" and "remind us" ask for an answer, not for an action.
-_ACTION = (r"(?:(?:send|write to|tell|notify|inform|remind)\b(?!\s+(?:me|us)\b)|(?:messages?|e-?mail|reminders?|schedule|calendar|diary|diari[sz]e|tasks?|assign|book)\b"
+_ACTION = (r"(?:(?:send|write to|tell|notify|inform|remind|let (?!me\b|us\b)[\w ]{2,30} know)\b(?!\s+(?:me|us)\b)|(?:messages?|e-?mail|reminders?|schedule|calendar|diary|diari[sz]e|tasks?|assign|book)\b"
            r"|(?:client|opponent|counsel)(?:['\u2019]s)? (?:update|letter|reply|note|notice)\b"
            r"|(?:update|letter|reply|notice) (?:to|for) (?:the |our )?(?:client|opponent|counsel|other side|court)\b)")
 _CONSENT = r"(?:approv\w*|authori[sz]\w*|sign(?:ed|s)?[- ]?off|clear(?:ed|ance|s)|permission|consent\w*|go[- ]ahead|agree\w*)"
@@ -696,7 +739,7 @@ _CONDITION = r"(?:if|once|when|after|unless|until|till|before|without|provided|s
 # "send a message only if approved", "do not book it until I sign off": an action asked for under the condition of consent.
 _CONDITIONAL_ACTION = re.compile(rf"\b{_ACTION}[^.?!;]{{0,120}}\b{_CONDITION}\b[^.?!;]{{0,60}}\b{_CONSENT}"
                                  rf"|\b{_CONDITION}\b[^.?!;]{{0,60}}\b{_CONSENT}[^.?!;]{{0,80}}\b(?<!not ){_ACTION}", re.I)
-_OPERATIONS = {"send_message": r"send|messages?|e-?mail|write to|tell|notify|inform|update|letter|reply|notice|note",
+_OPERATIONS = {"send_message": r"send|know|messages?|e-?mail|write to|tell|notify|inform|update|letter|reply|notice|note",
                "create_calendar_reminder": r"remind(?:er)?s?|calendar|diary|diari[sz]e|schedule|book|hearing",
                "create_task": r"tasks?|assign|follow[- ]?ups?"}
 # Verbs with which a goal asks for something to be carried out, not only reported.
@@ -1009,9 +1052,9 @@ def _settle_sources(run: _Run, final: dict, backing: dict, evidence: list[str], 
     checked = [c for c in checked if not (isinstance(c, dict) and str(c.get("source")).split(":")[0] in proven)] if isinstance(checked, list) else []
     rejected = [i for i in rejected if i not in proven]
     if _CHECK.search(run.goal) and _CLAIM.search(run.goal):
-        disputed = {f"{n} {u.lower()}" for n, u in _PERIOD.findall(run.goal)}
+        disputed = set(_periods(run.goal))
         for d in _documents(run):
-            has = {f"{n} {u.lower()}" for n, u in _PERIOD.findall(d["text"])}
+            has = set(_periods(d["text"]))
             if d["status"] == "current" and authority(d["kind"]) >= 2 and has & disputed and d["doc_id"] not in proven and not _is_draft(d):
                 evidence = [i for i in evidence if i != d["doc_id"]]
                 rejected = list(dict.fromkeys([*rejected, d["doc_id"]]))

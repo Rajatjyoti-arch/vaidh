@@ -224,6 +224,19 @@ def _doc_summary(doc: dict) -> dict:
             "superseded_by": doc["superseded_by"], "visibility": doc["visibility"]}
 
 
+SHORT_PAPER = 1500  # characters: a paper up to this length is shown whole in a search result
+
+
+def _excerpt(text: str, wanted: set[str]) -> dict:
+    """The whole text of a short paper. Of a longer one the part with most of the wanted words, and the note that more is left."""
+    if len(text) <= SHORT_PAPER:
+        return {"text": text}
+    size, step = 900, 300
+    start = max(range(0, len(text) - size + step, step), key=lambda i: (len(wanted & set(words(text[i:i + size]))), -i))
+    return {"text": ("... " if start else "") + text[start:start + size] + (" ..." if start + size < len(text) else ""),
+            "excerpt": f"only a part of {len(text)} characters; open it with read_document"}
+
+
 def register_matter_tools(s: Session) -> None:
     ws, store = s.workspace, s.store
 
@@ -234,7 +247,7 @@ def register_matter_tools(s: Session) -> None:
         wanted = set(words(query))
         scored = [(len(wanted & set(words(d["text"] + " " + d["kind"] + " " + d["doc_id"]))), d) for d in ws.documents()]
         scored.sort(key=lambda pair: -pair[0])
-        return [{**_doc_summary(d), "text": d["text"][:600]} for hits, d in scored if hits][:int(limit)]
+        return [{**_doc_summary(d), **_excerpt(d["text"], wanted)} for hits, d in scored if hits][:int(limit)]
 
     def read_document(document_id: str, version: str | None = None) -> dict:
         doc = ws.document(document_id, version)
