@@ -411,3 +411,24 @@ def test_both_sides_are_weighed_with_their_findings_and_the_role_of_each_sentenc
     assert re.search(r"POSITION:\nP1 \(opposes, cites S\d+\): A certificate does not always bar a claim\.", weighed)
     assert "CHALLENGE:\n(none yet)" in weighed  # the challenger said the same, and a point counts once
     assert any(re.search(r"^S\d+ \[(RATIO|ANALYSIS|ARG_\w+|FAC|RPC|PRE_\w+)", text, re.M) for text in seen)
+
+
+def test_of_a_long_passage_the_part_that_answers_the_query_is_shown():
+    document_id = next(i for i, j in data.judgments().items() if "Boghara" in j["title"])
+    sentences = research._court_sentences()[document_id]
+    passage = " ".join(s["text"] for s in sentences[40:110])
+    starts = {query: research._anchor(document_id, passage, query)[0] for query in (sentences[48]["text"], sentences[100]["text"])}
+    first, last = starts.values()
+    assert first <= 48 and 90 < last <= 100  # two questions about one long passage open it at two places
+
+
+def test_the_practice_questions_are_scored_against_their_own_answer_key(monkeypatch):
+    from pathlib import Path
+
+    from vaidh.evaluation import research_score as rs
+    monkeypatch.setattr(rs, "_development", None)
+    practice = json.loads((Path(__file__).resolve().parents[1] / "experiments" / "cases" / "research_dev.json").read_text())
+    question = practice["questions"][0]["question_id"]
+    rs.use_development_set(practice)
+    found, needed = rs.score_investigation(question, {})["evidence_coverage"]
+    assert found == 0 and needed >= 5

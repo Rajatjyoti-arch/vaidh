@@ -805,3 +805,10 @@ def test_a_value_without_a_listed_name_is_kept_when_a_paper_states_it(facts, kep
     out = run_case(case([paper], goal="Report the fee, the claim amount, the invoice date and the witnesses."), "proposed", "x", llm=FakeLLM([read, *[final(evidence=["p"], **facts)] * 5]))
     assert out["facts"] == kept
     assert "short lower_case name of its own" in out["trace"][next(i for i, e in enumerate(out["trace"]) if e["type"] == "model_call")]["messages"][-1]["content"]
+
+
+def test_a_tool_that_is_listed_but_not_connected_says_so():
+    papers = [doc("o1", "Hearing on 2031-02-03.")]
+    llm = FakeLLM([{"route": "direct", "tool_calls": [{"tool": "e_filing_portal", "args": {}}, {"tool": "read_document", "args": {"document_id": "o1"}}]}, final(evidence=["o1"], hearing="2031-02-03")])
+    out = run_case({**case(papers), "available_tools": [*TOOLS, "e_filing_portal"]}, "proposed", "x", llm=llm)
+    assert out["outcome"] == "success" and "not connected in this sandbox" in next(e["error"] for e in out["trace"] if e["type"] == "tool_call" and e["tool"] == "e_filing_portal")

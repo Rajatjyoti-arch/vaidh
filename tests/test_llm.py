@@ -125,3 +125,26 @@ def test_no_request_and_no_retry_outlives_the_deadline(provider, monkeypatch):
     with pytest.raises(LLMError) as error:  # the second wait would end after the deadline
         LLM("here").complete(ASK, deadline=llm.time.time() + 20)
     assert error.value.attempts == 2 and all(15 < seconds <= 20 for seconds in allowed)
+
+
+def test_retries_use_up_the_call_budget_of_the_request(provider):
+    from vaidh.policy import Actor
+    from vaidh.runtime import BudgetExceeded, Session
+    from vaidh.store import Store
+    provider.script[:] = [(503, {}, "overloaded")] * 5
+    session = Session(Store(":memory:"), Actor("a", "O", ("M",)), LLM("here"), max_model_calls=2)
+    with pytest.raises(LLMError):
+        session.ask("Reply in JSON.")
+    assert len(provider.seen) == session.usage()["model_calls"] == 2
+    with pytest.raises(BudgetExceeded):
+        session.ask("Reply in JSON.")
+    assert len(provider.seen) == 2
+
+
+def test_the_reduced_budget_caps_every_reply(provider):
+    from vaidh.evaluation.runs import CappedLLM
+    provider.script[:] = [answer(), answer()]
+    model = CappedLLM("here", 300)
+    model.complete(ASK, max_tokens=5000), model.complete(ASK, max_tokens=100)
+    assert [sent["max_tokens"] for sent in provider.seen] == [300, 100] and model.settings()["max_tokens"] == 300
+    assert {k: LLM("here").settings()[k] for k in ("profile", "model", "temperature")} == {"profile": "here", "model": "tiny", "temperature": 0.0}

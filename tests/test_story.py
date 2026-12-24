@@ -338,3 +338,25 @@ def test_the_time_of_a_reminder_is_taken_from_the_request_and_not_from_the_model
 def test_an_intent_is_matched_by_what_it_does(name, operation):
     from vaidh.story import _operation
     assert _operation(name) == operation
+
+
+def test_a_story_that_cannot_go_on_says_what_it_was_waiting_for(tmp_path):
+    runner = StoryRunner(tmp_path / "out", "reactive", llm=FakeLLM(scripted), use_research=False, use_memory=False, timeout=30)
+    runner.events = [*runner.events[:1], {"event_id": "E99", "type": "add_documents", "documents": [], "trigger": {"type": "before_tool_write", "source_version": "v9"}}]
+    report = runner.run()
+    assert not report["completed"] and report["stopped"]["waiting_for"] == "E99" and report["stopped"]["unfinished"] == ["E99"]
+
+
+def test_a_moved_hearing_leaves_one_draft_reminder_and_cancels_the_old_one(tmp_path):
+    desk = Desk(tmp_path)
+    hearing = lambda version, day: {"summary": "Noted.", "hearing": {"source": f"notice:{version}", "datetime": f"2031-05-{day}T11:00:00+05:30", "location": "Room 3"}}
+    policy = {"calendar_days_before_confirmed_hearing": 1, "local_time": "10:00", "timezone": "Asia/Kolkata"}
+
+    def ask(version, day):
+        session = Session(desk.store, desk.actor, FakeLLM(lambda messages: hearing(version, day)), scope=version)
+        workflow.handle_request(session, {"request_id": version, "text": "Draft a reminder for Tara one day before the hearing.", "reminder_timing_policy": policy}, use_memory=False)
+        return [(a["payload"]["remind_at"][:10], a["status"]) for a in desk.store.actions() if a["payload"]["operation"] == "create_calendar_reminder"]
+    desk.add("notice", "The matter is listed for 20 May 2031 at 11:00 AM.", "court_notice")
+    assert ask("v1", 20) == [("2031-05-19", "pending")]
+    desk.add("notice", "The matter is now listed for 27 May 2031 at 11:00 AM.", "court_notice", version="v2", supersedes="v1")
+    assert sorted(ask("v2", 27)) == [("2031-05-19", "cancelled"), ("2031-05-26", "pending")]

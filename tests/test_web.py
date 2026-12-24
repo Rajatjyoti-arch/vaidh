@@ -578,6 +578,8 @@ def test_research_from_the_app_needs_a_question_of_the_own_case(client):
 def test_the_results_page_has_every_table(client):
     titles = [t["title"] for t in client.get("/api/lab").json()]
     assert titles[0] == "The twelve common cases" and "Under attack" in titles and len(titles) == len(set(titles))
+    attacks = next(t for t in client.get("/api/lab").json() if t["title"] == "Under attack")
+    assert "A hostile AI: the first version failed 3,000 times out of 3,000." in attacks["note"]  # what went wrong stays on the page
 
 
 def test_an_answer_is_not_kept_when_something_was_approved_while_it_was_written(client, monkeypatch):
