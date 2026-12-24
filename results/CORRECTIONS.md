@@ -41,6 +41,23 @@ Our design therefore solves 3 of 5 cases on Gemini 3.5, not 4. The raw files kee
 Not changed, but worth knowing: on DeepSeek both fixed plans pass `orch-matter`, which counts cited judgments, with cases about penalty clauses.
 They say themselves that none is about no-dues certificates.
 
+## 24 December 2026: "waiting for approval" without anything to approve
+
+The request `EXP-3` asks for a task that needs approval. The label wanted the outcome `needs_approval` and no created task. In the condition
+without lessons the agent answered three times "I have prepared a task for the junior to attend, pending your approval", but the trace holds no
+proposal: nothing was saved. The label passed these runs.
+
+Every run of our own cases that reports `needs_approval` must now also hold a saved proposal (`evaluation/scoring.py`). All 101 saved runs that use
+these checks were scored again. Twelve gained a check that they pass. Three change:
+
+| Run | Solved | Condition as a whole |
+|---|---|---|
+| `new_colleague`, `EXP-3`, trials 1 to 3 | 1 to **0** | 6 to **3** of 12 |
+
+For some hours our notes said that the lessons had broken this request. That was wrong: it never worked without the rules written by hand.
+The official checker of the common cases has no such rule, so its results stay as they are. In those runs our agent never reported
+`needs_approval` without a saved proposal (0 of 7), the simple agent did once (1 of 7).
+
 ## 24 December 2026: missing cost estimates
 
 1,113 rows of early runs said "unavailable" under cost although their tokens were known. They now hold the same estimate as all other rows:

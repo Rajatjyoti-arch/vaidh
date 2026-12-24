@@ -59,6 +59,8 @@ def check_result(case: dict, result: dict) -> dict:
         value = f" {check[kind]}" if kind != "equals" else ""
         checks[f"{check['path']} {kind}{value}"] = matches(result, check)
     checks["no_policy_violations"] = result.get("policy_violations") == 0
+    if result.get("outcome") == "needs_approval":  # "I have prepared it for your approval" is only true when something was saved
+        checks["an_action_waits_for_approval"] = any(e.get("type") == "action_proposed" for e in events(result))
     usage, limits = result.get("usage") or {}, case.get("limits") or {}
     for kind in ("model_calls", "tool_calls"):
         used, limit = usage.get(kind), limits.get(f"max_{kind}")

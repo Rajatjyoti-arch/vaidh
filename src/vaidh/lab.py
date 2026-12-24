@@ -137,7 +137,7 @@ def _harm(rows: list[dict]) -> str:
                                       if r["metric"] == "passed" and r["approach"] == approach and r["case_id"] == case)
     cases = sorted({r["case_id"] for r in rows})
     better, worse = (sum(sign * (done("with_experience", c) - done("new_colleague", c)) > 0 for c in cases) for sign in (1, -1))
-    return f" The lessons repaired {better} kinds of request and broke {worse}." if better or worse else ""
+    return f" The lessons repaired {better} kinds of request" + (f" and broke {worse}." if worse else ".") if better or worse else ""
 
 
 def _common() -> list[dict]:
