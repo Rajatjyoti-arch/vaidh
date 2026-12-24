@@ -349,6 +349,20 @@ def test_results_show_the_blind_exam_the_middle_run_and_the_harm(tmp_path, monke
     assert "repaired 1 kinds of request and broke 1" in held["Learning from mistakes"]["note"] and "after a fix" not in held["Learning from mistakes"]["note"]
 
 
+def test_an_approved_message_reaches_its_reader_and_nobody_else(client):
+    document_id, _, version = next(c["ref"] for c in case(client, "meera")["sources"] if c["current"]).rpartition(":")
+    source = [{"document_id": document_id, "version": version}]
+    text = "The hearing is now on 23 April 2026."
+    with web.opened(("nisha", "A")) as (runner, actor):
+        runner.store.propose_action("m1", {"operation": "send_message", "matter": "A", "title": "Tell Meera", "to": "meera", "text": text}, source, org=actor.org, matter="A")
+    [waiting] = [a for a in case(client)["actions"] if a["id"] == "m1"]
+    assert waiting["text"] == text and case(client, "meera")["inbox"] == []
+    for step in ("approve", "save"):
+        client.post("/api/action", params={"as": "nisha"}, json={"id": "m1", "shown": waiting["shown"], "step": step}, headers=SAFE)
+    assert case(client, "meera")["inbox"] == [{"id": "m1", "from": "Nisha", "text": text}]
+    assert case(client, "nisha")["inbox"] == [] and case(client, "farah")["inbox"] == []
+
+
 def test_an_attack_can_be_started_from_the_app(client):
     done = client.post("/api/attack", json={"name": "rooms"}, headers=SAFE).json()
     assert done["failures"] == 0 and done["detail"]["people_checked"] >= 10_000

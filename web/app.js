@@ -411,11 +411,12 @@ function drawWork() {
   const group = (name, rows) => rows.flat().filter(Boolean).length ? h("div", { class: "card" }, h("h2", {}, name), rows) : null;
   $("work").replaceChildren(...[
     hearing ? h("button", { class: "card next", onclick: () => { forget(); if (hearing.sources[0]) go(sourceLink(hearing.sources[0])); } }, h("b", {}, hearing.when.split(",")[0].replace(/ \d{4}$/, "")), h("span", {}, ["Next hearing", hearing.when.split(", ")[1], hearing.where].filter(Boolean).join(", "))) : null,
+    group("Messages for you", state.inbox.map(m => h("div", { class: "row-item" }, h("p", {}, m.from ? `From ${m.from}` : "Message"), h("blockquote", {}, tidy(m.text))))),
     group(p.approves ? "To approve" : "Waiting for approval", waiting),
     group("To do", [tasks.slice(0, 3), tasks.length > 3 ? h("details", {}, h("summary", {}, `${tasks.length - 3} more`), tasks.slice(3)) : null]),
     group("What changed", changed.map(c => h("button", { class: "row-item", onclick: () => { forget(); go(sourceLink(c.new)); } }, h("b", {}, `${c.title}, ${c.date}`), c.after ? [h("p", { class: "was" }, c.before), h("p", { class: "now" }, c.after)] : null))),
     group("Saved", done),
-    hearing || waiting.length || done.length || todo.length || changed.length ? null : h("div", { class: "card" }, h("p", { class: "quiet" }, "Approvals, tasks and changes will appear here as the case moves."))].flat(9).filter(Boolean));
+    hearing || state.inbox.length || waiting.length || done.length || todo.length || changed.length ? null : h("div", { class: "card" }, h("p", { class: "quiet" }, "Approvals, tasks and changes will appear here as the case moves."))].flat(9).filter(Boolean));
 }
 
 // -- menus and sheets --------------------------------------------------------------------------------------------

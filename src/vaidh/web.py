@@ -149,6 +149,19 @@ def _action(store: Store, actor: Actor, action: dict, people: dict, names: dict)
             + ([f"A source was replaced: {', '.join(names.get(s, 'a paper') for s in stale)}."] if stale else [])}
 
 
+def _inbox(store: Store, actor: Actor, people: dict) -> list[dict]:
+    """Messages that were approved and sent to this person, newest first, read through the same filter as everything else."""
+    me = {actor.actor_id.casefold(), str(people.get(actor.actor_id, {}).get("name", "")).casefold()}
+    senders = {a["approval_id"]: a["approver_id"] for a in store.approvals()}
+    out = []
+    for row in Workspace(store, actor).records("outbox"):
+        if isinstance(row["body"], dict) and str(row["body"].get("to") or "").casefold() in me:
+            receipt = store.receipt(row["id"]) or {}
+            sender = senders.get(receipt.get("approval_id"), "")
+            out.append({"id": row["id"], "from": people.get(sender, {}).get("name", sender), "text": str(row["body"].get("text") or "")})
+    return out[::-1]
+
+
 def _best_saved(runner: Any, actor: Actor, question: str) -> str | None:
     """The newest measured run of the most thorough strategy that finished with checked findings."""
     names = [n for n, raw in ui.saved_investigations(runner, actor).items() if f"/{question}-" in n and "-dev" not in n
@@ -214,7 +227,7 @@ def case(runner: Any, actor: Actor) -> dict:
                          for h in view["hearings"] if h["datetime"]), None),
         "actions": waiting,
         "saved": [_action(store, actor, a, people, names) for a in ui.actions(store, actor, "committed") if a["action_id"] in saved],
-        "todo": todo, "changed": changed[::-1],
+        "todo": todo, "changed": changed[::-1], "inbox": _inbox(store, actor, people),
         "updates": {"done": ui.delivered(store), "total": len(ui.updates(runner))} if home else None,
         "profiles": [(name, p.model) for name, p in config.PROFILES.items()
                      if name not in ("judge", "local") and os.environ.get(p.key_env or "")], "profile": PROFILE,
