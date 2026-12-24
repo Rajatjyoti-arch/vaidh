@@ -27,6 +27,8 @@ No source code was copied from these projects. Ideas marked *adopted* were built
   scratch. `eval-plan` asks for predictions, decisions and stop rules before a measurement; adopted as `experiments/sealed/PLAN.md`.
 - [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT): a finding counts only when a run proves it; subtract before you add; a log of every attempt with its evidence
   (`docs/DECISIONS.md`).
+- [Elephant-Goldfish Model](https://github.com/google/elephant-goldfish-model) (Apache-2.0): whoever wrote something cannot see its gaps, so readers without any of the
+  history check the documents against the code and the plan of a measurement against the programs that carry it out. Done before `freeze-9`.
 - [Matt Pocock's skills](https://github.com/mattpocock/skills) (MIT): review along two separate axes, the standards of the code and what was asked for; a module should hide much behind
   little, which led to `checks.py` and `dates.py`.
 

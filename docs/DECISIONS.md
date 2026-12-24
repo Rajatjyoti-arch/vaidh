@@ -64,6 +64,9 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | Demand a correction of a saved date from any new date in the answer | a date from a mere message was demanded as well | only a proved value | yes, a mistake in our own check | `d474f0f` |
 | Keep a requested value that has no name on our list | a right fee was cut away in four saved replies | kept when code finds it in a paper | yes | `359e7d4` |
 
+`review.sh` uses new random numbers every time. On its first run in a fresh copy it found one more crash in 3,000 days, in a function that was an hour old: the owner of a
+task was an object (`31dc17e`). 60,000 further days were clean.
+
 The same damaged replies were then sent all the way to the page of the app: 4 of 2,000 answers ended with an error, a plan whose arguments were a single word. Now none
 does (`bf7302a`).
 
