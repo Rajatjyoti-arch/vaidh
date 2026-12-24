@@ -74,7 +74,7 @@ def run(profile: str, phase: str, trial: int, make_llm=None) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--profile", default=DEFAULT_PROFILE)
-    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix", "round2", "round3"])
     parser.add_argument("--trial", type=int, default=1)
     args = parser.parse_args()
     if run(args.profile, args.phase, args.trial):

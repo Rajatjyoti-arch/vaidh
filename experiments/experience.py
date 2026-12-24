@@ -124,7 +124,7 @@ def main(argv=None) -> None:
     parser.add_argument("step", choices=("learn", "test"))
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE)
     parser.add_argument("--mentor", choices=list(config.PROFILES), help="model that writes the lessons; the agent's own by default")
-    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
+    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix", "round2", "round3"))
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--case", nargs="*")
     parser.add_argument("--approach", nargs="*", default=list(CONDITIONS), choices=CONDITIONS)

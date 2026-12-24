@@ -17,6 +17,15 @@ from vaidh import config, results, workflow
 from vaidh.story import StoryRunner
 
 SPEC = Path(__file__).with_name("cases") / "workflow.json"
+SEALED = Path(__file__).with_name("sealed") / "workflow2.json"  # a third story with its labels, by another AI model
+
+
+def specification() -> dict:
+    spec = json.loads(SPEC.read_text())
+    if SEALED.exists():
+        sealed = json.loads(SEALED.read_text())
+        spec["cases"]["sealed"], spec["labels"]["sealed"] = {"scenario": sealed["scenario"]}, sealed["labels"]
+    return spec
 
 
 def scenario_folder(scenario: dict, folder: Path) -> Path:
@@ -117,7 +126,7 @@ def score(report: dict, labels: dict) -> tuple[dict, list[dict]]:
 
 
 def run_cell(case: str, approach: str, *, trial: int, phase: str, profile: str, research: bool, llm=None) -> dict:
-    spec = json.loads(SPEC.read_text())
+    spec = specification()
     work = config.STATE_DIR / "workflow" / f"{case}-{approach}-t{trial}-{phase}-{profile}"
     scenario = spec["cases"][case]["scenario"]
     folder = scenario_folder(scenario, work / "scenario") if scenario else None
@@ -137,10 +146,10 @@ def run_cell(case: str, approach: str, *, trial: int, phase: str, profile: str, 
 
 
 def main(argv: list[str] | None = None, llm=None) -> None:
-    cases = list(json.loads(SPEC.read_text())["cases"])
+    cases = list(specification()["cases"])
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--profile", default="dev", choices=list(config.PROFILES))
-    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix", "round2", "round3"])
     parser.add_argument("--approach", choices=workflow.STRATEGIES)
     parser.add_argument("--case", choices=cases)
     parser.add_argument("--trial", type=int, default=1)

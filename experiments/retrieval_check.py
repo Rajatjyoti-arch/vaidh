@@ -81,7 +81,7 @@ def measure(question_id: str, variant: str, profile: str) -> dict:
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix"))
+    parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix", "round2", "round3"))
     parser.add_argument("--profile-set", nargs="*", default=["plain", "metadata"], choices=("plain", "metadata"))
     parser.add_argument("--practice", action="store_true", help="the practice questions D01 to D03 instead of R01 and R02")
     args = parser.parse_args(argv)

@@ -161,7 +161,7 @@ def main() -> None:
     cases = load_cases()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default=DEFAULT_PROFILE)
-    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix", "round2", "round3"])
     parser.add_argument("--approach", nargs="*", default=list(APPROACHES), choices=APPROACHES)
     parser.add_argument("--case", nargs="*", default=list(cases), choices=list(cases))
     parser.add_argument("--trial", type=int, default=1)

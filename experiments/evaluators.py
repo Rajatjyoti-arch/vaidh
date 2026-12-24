@@ -46,7 +46,7 @@ def run(approaches, case_ids, profile, phase, trial=1, llm=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE)
-    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix", "round2", "round3"])
     parser.add_argument("--approach", nargs="*", default=list(EVALUATORS), choices=list(EVALUATORS))
     parser.add_argument("--case", nargs="*")
     parser.add_argument("--trial", type=int, default=1)

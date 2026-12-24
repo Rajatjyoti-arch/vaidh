@@ -27,6 +27,9 @@ from vaidh.runtime import Session  # noqa: E402
 from vaidh.store import Store  # noqa: E402
 
 SPEC = json.loads((Path(__file__).parent / "cases" / "memory.json").read_text())
+SEALED = Path(__file__).parent / "sealed" / "memory_long.json"  # a matter of about thirty papers, by another AI model
+if SEALED.exists():
+    SPEC["cases"]["long"] = json.loads(SEALED.read_text())
 SMALL = f"structured@{SPEC['small_budget']}"
 APPROACHES = [*memory.STRATEGIES, SMALL, "transfer"]
 
@@ -193,6 +196,8 @@ def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, appro
         "information_loss": (needed - len(kept) - len(adverse), needed),
         "compression_ratio": (out.facts.get("context_tokens", 0), original),
         "context_tokens": out.facts.get("context_tokens", 0),
+        # Named sources that exist and are current, out of all that the answer names.
+        "sources_valid": (len(out.evidence_ids), len(out.evidence_ids) + len(out.rejected_evidence_ids)),
     }
     raw = {"question": question, "outcome": out.__dict__, "correct": right, "kept": kept, "adverse": adverse}
     if approach != SMALL:
@@ -271,7 +276,7 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE)
-    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix"])
+    parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix", "round2", "round3"])
     parser.add_argument("--approach", choices=APPROACHES)
     parser.add_argument("--case", choices=list(SPEC["cases"]))
     parser.add_argument("--trial", type=int, default=1)

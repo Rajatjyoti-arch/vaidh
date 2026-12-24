@@ -25,18 +25,18 @@ MATRIX = [("retrieve_verify", "plain"), ("iterative", "plain"), ("adversarial", 
 
 def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = (1,)) -> list[list[str]]:
     """The commands of one stage. Trials are the outer loop, so that an interrupted stage has compared every approach equally often."""
-    if len(trials) > 1 and stage not in ("common", "blind", "parallelism", "evaluators", "optimise", "optimise2"):
+    if len(trials) > 1 and stage not in ("common", "blind", "sealed", "parallelism", "optimise3", "evaluators", "optimise", "optimise2"):
         return [cell for t in trials for cell in cells(stage, phase, profile, (t,))]
     common = ["--profile", profile, "--phase", phase, *(["--trial", str(trials[0])] if tuple(trials) != (1,) else [])]
     if stage in ("investigate", "score"):
         command = "run" if stage == "investigate" else "score"
         return [[PY, "experiments/investigation.py", command, *common, "--case", q, "--approach", s, "--retrieval", p]
                 for q in ("R01", "R02") for s, p in MATRIX]
-    if stage == "memory":
-        return [[PY, "experiments/memory.py", *common, "--case", c, "--fresh"] for c in ("supplied-a", "quill")]
-    if stage == "workflow":
+    if stage in ("memory", "memory_long"):
+        return [[PY, "experiments/memory.py", *common, "--case", c, "--fresh"] for c in (("long",) if stage == "memory_long" else ("supplied-a", "quill"))]
+    if stage in ("workflow", "workflow_sealed"):
         return [[PY, "experiments/workflow.py", *common, "--case", c, "--approach", a]
-                for c in ("story", "invented") for a in ("reactive", "proactive", "adaptive")]
+                for c in (("sealed",) if stage == "workflow_sealed" else ("story", "invented")) for a in ("reactive", "proactive", "adaptive")]
     if stage == "optimise":
         return [[PY, "experiments/prompts.py", "--optimise", "--profile", profile]]
     if stage == "prompts":
@@ -46,6 +46,12 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
     if stage == "prompts2":
         return [[PY, "experiments/prompts.py", "--round", "2", *common, "--approach", a]
                 for a in ("static", "manual", "automatic")]
+    if stage == "optimise3":  # the agent is the plain one, the editor a stronger model
+        return [[PY, "experiments/prompts.py", "--optimise", "--round", "3", "--rounds", "2", "--dev-size", "8", "--profile", profile, "--editor", "alt"]]
+    if stage == "prompts3":
+        return [[PY, "experiments/prompts.py", "--round", "3", *common, "--approach", a] for a in ("static", "manual", "automatic")]
+    if stage == "sealed":
+        return [["scripts/run_common.sh", phase, "sealed", who] for who in ("baseline", "agent")]
     if stage == "common":
         return [["scripts/run_common.sh", phase, part, who] for part in ("full", "repeat") for who in ("baseline", "agent")]
     if stage == "blind":
@@ -86,7 +92,7 @@ def saved_runs(cell: list[str]) -> set[Path]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", nargs="+")
-    parser.add_argument("--phase", default="final", choices=["dev", "final", "post_fix", "round2"])
+    parser.add_argument("--phase", default="final", choices=["dev", "final", "post_fix", "round2", "round3"])
     parser.add_argument("--profile", default="main", choices=list(config.PROFILES))
     parser.add_argument("--trials", type=int, nargs="*", default=[1])
     parser.add_argument("--dry-run", action="store_true")
