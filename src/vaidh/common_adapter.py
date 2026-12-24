@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from . import config, prompts, research
+from .checks import says
 from .llm import LLM, FakeLLM
 from .orchestration import run_goal
 from .policy import VISIBILITY, Actor
@@ -55,6 +56,18 @@ The user's words are the source: do not look for documents. Save every durable m
 
 
 # -- tools and state -----------------------------------------------------------------------------
+# One name per fact, so that it is found again and corrected: what a value has to look like, and words that make it another fact.
+_USUAL_KEYS = {"hearing": r"\d{4}-\d\d-\d\d", "fee": r"\D{0,5}\d[\d,.]*\D{0,5}", "responsible": r"[^\d]{2,80}", "format": r".{2,120}"}
+_ANOTHER_FACT = {"previous", "old", "former", "original", "earlier", "proposed", "tentative", "suggested", "possible", "unconfirmed"}
+
+
+def _usual_key(key: str, value: Any, known: set[str]) -> str:
+    """The usual name of a fact that a model saves under a longer one: "draft_format" is the format, "hearing_date" the hearing."""
+    words = set(re.findall(r"[a-z]+", str(key).lower()))
+    usual = [k for k, form in _USUAL_KEYS.items() if k in words and re.fullmatch(form, str(value))]
+    return usual[0] if key not in known and len(usual) == 1 and not words & _ANOTHER_FACT else key
+
+
 def _session(
     store: Store, actor: Actor, llm: Any, limits: dict, available: list[str] | None, prompt_overrides: dict, deadline: float | None = None
 ) -> Session:
@@ -88,6 +101,7 @@ def _session(
         refs = current(sources)
         if stale := store.stale_sources(refs):
             raise ValueError(f"superseded source {stale}")
+        key = _usual_key(key, value, {r["id"] for r in workspace.records("memory")})
         old = store.record("memory", key)
         if old and isinstance(old["body"], str) and isinstance(value, (int, float)):
             value = str(value)
@@ -224,11 +238,24 @@ def _make_llm(profile: str) -> Any:
     return LLM(profile, max_tokens=3000)
 
 
+def _save_only_what_was_said(session: Session, said: str) -> None:
+    """In a conversation the person's words are the only source. A small model once saved our own instructions as wishes of the client."""
+    write = session.tools["write_memory"].run
+
+    def write_memory(key: str, value: Any, sources: list | None = None, visibility: str = "matter_shared") -> dict:
+        if not says(said, value):
+            raise ValueError("the user did not say this; save only what the user's own words give, in those words")
+        return write(key, value, sources, visibility)
+
+    session.tools["write_memory"].run = write_memory
+
+
 def _work(job: dict, store: Store, llm: Any, command: dict, on_task_done) -> dict:
     actor = Actor(**{**job["actor"], "matters": tuple(job["actor"]["matters"])})
     session = _session(store, actor, llm, job["limits"], job["available_tools"], job["prompts"], job["deadline"])
     if command["cmd"] == "session":
         session.allowed_tools = [t for t in session.allowed_tools if t in ("read_memory", "write_memory")]
+        _save_only_what_was_said(session, command["text"])
         goal, fact_keys = session.prompt("adapter.session").format(text=command["text"]), None
         on_task_done = None
     else:

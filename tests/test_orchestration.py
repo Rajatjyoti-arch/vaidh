@@ -1225,3 +1225,37 @@ def test_a_date_the_court_confirmed_also_replaces_the_saved_one():
     )
     assert out["state"]["memory"] == {"hearing": "2031-02-10", "fee": "6400"} and out["outcome"] == "success"
     assert "saved memory 'hearing' still holds '2031-02-03'" in str(out["trace"])
+
+
+def test_in_a_conversation_only_what_the_person_said_is_saved_and_under_its_usual_name():
+    """A small open model saved the wish as "draft_format", and beside it two sentences of our own instructions."""
+    save = lambda key, value: {"tool": "write_memory", "args": {"key": key, "value": value}}
+    calls = [
+        save("draft_format", "short issue memo"),
+        save("working_instruction", "do not look for documents"),
+        save("responsible_lawyer", "Daniel Cho"),
+    ]
+    told = {"type": "session", "text": "Daniel Cho is the responsible lawyer. Please use a short issue memo."}
+    answer = final(format="short issue memo", responsible="Daniel Cho")
+    llm = FakeLLM([{"route": "direct", "tool_calls": calls, **answer}, *[answer] * 5])
+    out = run_case(case(events=[told], goal="Who is responsible, and which format did I ask for?"), "proposed", "x", llm=llm)
+    assert out["state"]["memory"] == {"format": "short issue memo", "responsible": "Daniel Cho"}
+    assert any("the user did not say this" in str(e.get("error")) for e in out["trace"] if e["type"] == "tool_call")
+
+
+@pytest.mark.parametrize(
+    "key, value, known, usual",
+    [
+        ("hearing_date", "2031-02-03", (), "hearing"),
+        ("hearing_location", "Room 3", (), "hearing_location"),
+        ("previous_hearing", "2031-01-03", (), "previous_hearing"),
+        ("agreed_fee", "6400", (), "fee"),
+        ("fee_due_date", "2031-02-03", (), "fee_due_date"),
+        ("hearing_date", "2031-02-03", ("hearing_date",), "hearing_date"),
+        ("notice_days", 30, (), "notice_days"),
+    ],
+)
+def test_a_fact_gets_its_usual_name_only_when_it_is_that_fact(key, value, known, usual):
+    from vaidh.common_adapter import _usual_key
+
+    assert _usual_key(key, value, set(known)) == usual

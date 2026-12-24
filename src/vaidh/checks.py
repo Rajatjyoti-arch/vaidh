@@ -105,6 +105,11 @@ def was_asked(run: _Run, key: str) -> bool:
     return key not in _ASKED_FOR or re.search(_ASKED_FOR[key], run.goal, re.I) is not None
 
 
+def says(text: str, value: Any) -> bool:
+    """Whether a text gives this value: every word of it, the same date in any usual form, or the same amount."""
+    return isinstance(value, (str, int, float)) and re.search(r"\w", str(value)) is not None and _supports("", value, text)
+
+
 def is_stated(run: _Run, value: Any) -> bool:
     """For a fact outside the list, which has no rule of its own: does it stand in a current paper that was read, in saved memory or in the goal?"""
     texts = [d["text"] for d in run.documents() if d["status"] == "current" and d["doc_id"] in run.read]
