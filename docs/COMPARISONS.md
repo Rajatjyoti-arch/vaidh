@@ -72,6 +72,40 @@ At list prices; free tiers were used, so nothing was paid. Tokens are measured b
 
 One common case costs 0.19 cents with one agent (3.4 calls, 5,138 tokens) and 0.23 cents with ours (3.8 calls, 5,938 tokens), on G35.
 
+## Token economy
+
+The assignment judges efficiency together with accuracy, so the fair measure is **tokens for one solved case**: all tokens of an agent, also for the cases it missed, divided by the
+cases it solved.
+
+| Cases | Model | One agent | Ours | Difference |
+|---|---|---|---|---|
+| 12 common | G35 | 6,851 | 6,478 | 5% less |
+| 12 common | DS | 5,852 | 5,124 | 12% less |
+| 12 blind | G35 | 6,648 | 7,298 | 10% more |
+| 12 blind | G31 | 5,448 | 5,632 | 3% more |
+| 5 that invite planning | G35 | 13,577 | 24,011 | 77% more |
+| 5 that invite planning | DS | 11,575 | 13,938 | 20% more |
+
+On ordinary requests the two are about equal. **Planning is not economical**: it costs clearly more and solves no more.
+
+| What saves tokens | Without | With | Quality |
+|---|---|---|---|
+| Code judges a run first, the AI judge only sees the rest | 12,636 tokens, 16 calls | 4,473 tokens, 7 calls | 11 of 11 bad runs caught instead of 10, one false alarm |
+| A summary instead of the full history in the context (G35, mean of two matters) | 1,199 | 331 | 13 of 13 questions right instead of 11 |
+| Saved facts instead of the full history | 1,199 | 788 | 12 of 13 instead of 11 |
+| Review a change only when it matters (per story) | G31 57,950, DS 61,024 | G31 51,904, DS 55,981 | the same 10 of 11 steps in time |
+| No hidden reasoning on DS (one prompt, practice) | 9,841 | 1,281 | same practice exam passed |
+
+**Writing a memory costs tokens first.** Over the whole test, preparation included, the full history used 7,602 tokens, the summary 15,042 and the saved facts 24,745 (G35, two
+matters). With contexts as short as above, the summary pays after about 4 further requests on a matter, the saved facts only after about 21.
+
+| What costs tokens | Without | With | What it buys |
+|---|---|---|---|
+| The checking step (ablation, per run) | 3,008 | 4,835 | 3 of 3 cases instead of 2 |
+| A limit of 3 AI calls (per run) | 4,925 | 5,276 | nothing: fewer calls, but longer ones |
+
+In the app, papers are sent in one steady order, so that the provider can reuse the start of the last request, and a question that was already answered since anything last changed uses no model.
+
 ## Where we do not follow the assignment to the letter
 
 - **Task 2 suggests reusing the research questions.** Our 13 memory questions are our own. Six of them are about the papers of matter A, on which R01 to R03 rest, but R01 and R02 themselves were
