@@ -344,7 +344,7 @@ def test_results_show_the_blind_exam_the_middle_run_and_the_harm(tmp_path, monke
         ("new_colleague", "E1", 0), ("with_experience", "E1", 1), ("new_colleague", "E2", 1), ("with_experience", "E2", 0))]
     (tmp_path / "results.csv").write_text(head + "\n".join(rows) + "\n")
     held = {t["title"]: t for t in lab.tables()}
-    assert [(r["name"], r["main"]["text"]) for r in held["The blind exam"]["rows"]] == [("Single agent, Gemini 3.5", "2 of 2"), ("Our system, Gemini 3.5", "1 of 2")]
+    assert [(r["name"], r["main"]["text"]) for r in held["The first blind exam"]["rows"]] == [("Single agent, Gemini 3.5", "2 of 2"), ("Our system, Gemini 3.5", "1 of 2")]
     assert held["Working at the same time"]["rows"][0]["more"][0] == "24"
     assert "repaired 1 kinds of request and broke 1" in held["Learning from mistakes"]["note"] and "after a fix" not in held["Learning from mistakes"]["note"]
 

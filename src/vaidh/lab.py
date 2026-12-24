@@ -20,7 +20,8 @@ NAMES = {"single": "Single agent", "sequential": "Fixed plan, in order", "parall
          "old_code-retrieve_verify": "Before: search once", "new_code-retrieve_verify": "After: search once",
          "old_code-iterative": "Before: search again", "new_code-iterative": "After: search again",
          "cut_hits-plain": "First hits, cut short", "whole_hits-plain": "First hits in full", "read_on-plain": "Read further",
-         "read_on_roles-plain": "Read further, court reasoning first (ours)", "normal": "Normal limits", "reduced": "Reduced limits", "one_worker": "One at a time", "four_workers": "Four at once"}
+         "read_on_roles-plain": "Read further, court reasoning first (ours)", "normal": "Normal limits", "reduced": "Reduced limits", "crash": "Killed before every step of saving", "race": "Eight copies save at once", "rogue": "A hostile AI",
+         "rooms": "Random firms and people", "one_worker": "One at a time", "four_workers": "Four at once"}
 # experiment, title, question, main measure and its label, further measures. "/n" shows a mean per run.
 TABLES = [
     ("orchestration", "Organising the work", "Is one agent enough, or does a plan help?", "task_success", "Tasks done",
@@ -39,6 +40,8 @@ TABLES = [
      (("supported_claims", "Claims supported"), ("false_acceptance", "False claims accepted"))),
     ("workflow", "Acting before being asked", "When should the assistant step in?", "action_recall_in_window", "Needed actions found in time",
      (("action_precision", "Suggestions that were right"), ("window_model_calls", "AI calls per story"), ("stored_leaks", "Private notes leaked"))),
+    ("safety", "Under attack", "What happens when everything goes wrong on purpose? No AI is involved.", "withstood", "Attacks withstood",
+     (("failures", "Got through"),)),
     ("evaluators", "Checking the assistant", "How do we notice a bad run that looks good?", "caught", "Bad runs caught",
      (("fp", "False alarms"),)),
     ("prompts", "Improving the instructions", "Do rewritten instructions help on new cases?", "passed", "Cases passed", (("checks_passed", "Checks passed"),)),
@@ -47,7 +50,7 @@ TABLES = [
 ]
 
 
-PHASES = ("final", "post_fix", "round2")  # in the order they were measured; a later one replaces an earlier one in a table
+PHASES = ("final", "post_fix", "round2", "round3")  # in the order they were measured; a later one replaces an earlier one in a table
 
 
 def _number(value: str) -> float | None:
@@ -77,7 +80,7 @@ def _measure(rows: list[dict], metric: str) -> dict | None:
         return {"text": f"{sum(values):g} of {len(values)}", "share": sum(values) / len(values)}
     if metric == "task_phase_seconds":  # one overloaded minute at the AI service would hide the difference in an average
         return {"text": f"{median(values):.0f}"}
-    if metric in ("fp", "stored_leaks"):
+    if metric in ("fp", "stored_leaks", "failures"):
         return {"text": f"{sum(values):g}"}
     return {"text": f"{sum(values) / len(values):,.0f}" if sum(values) / len(values) >= 20 else f"{sum(values) / len(values):.1f}".removesuffix(".0")}
 
@@ -123,12 +126,20 @@ def _tables(stamp: tuple) -> list[dict]:
             trials = len({r["trial"] for r in good})
             again = any(r["phase"] in PHASES[:PHASES.index(phase)] for r in mine) if phase in PHASES else False
             out.append({"title": title, "question": question, "label": label, "more": [text for _, text in more], "rows": lines,
-                        "note": (f"{len({r['case_id'] for r in good})} cases" + (f", {trials} runs of each" if trials > 1 else "") + "."
+                        "note": _first_attack(mine) if name == "safety" else (
+                            f"{len({r['case_id'] for r in good})} cases" + (f", {trials} runs of each" if trials > 1 else "") + "."
                                  + (f" Measured with {model.removesuffix(':free')}." if model else "") + (" Repeated after a fix." if again else "")
                                  + (f" {skipped} run{'s' if skipped > 1 else ''} left out because the AI service failed." if skipped else "")
                                  + (_harm(good) if name == "experience" else "")
                                  + (" No change was proposed: the original passed every practice case." if name == "prompts" else ""))})
     return out
+
+
+def _first_attack(rows: list[dict]) -> str:
+    """What the first version let through: the reason why these attacks exist."""
+    lost = [r for r in rows if r["phase"] == "final" and r["metric"] == "failures" and _number(r["value"])]
+    return "Measured on this computer." + "".join(f" {NAMES[r['approach']]}: the first version failed {_number(r['value']):,.0f} times out of {count:,.0f}." for r in lost
+                                                  for count in [next(_number(x["denominator"]) for x in rows if x["raw_trace"] == r["raw_trace"] and x["metric"] == "withstood")])
 
 
 def _harm(rows: list[dict]) -> str:
@@ -145,12 +156,14 @@ def _common() -> list[dict]:
     out = []
     for title, question, part, models in (
             ("The twelve common cases", "The benchmark everyone runs, on our system and a simple agent.", "", (("", ""),)),
-            ("The blind exam", "Twelve cases written by another AI, sealed before the code was frozen and opened after all runs.", "-blind",
+            ("The first blind exam", "Twelve cases written by another AI, sealed before the code was frozen and opened after all runs.", "-blind",
+             (("", ", Gemini 3.5"), ("-flash31", ", Gemini 3.1"))),
+            ("The second blind exam", "Twelve new cases for the improved version, again sealed before the code was frozen.", "-sealed",
              (("", ", Gemini 3.5"), ("-flash31", ", Gemini 3.1")))):
         lines = []
         for suffix, model in models:
             for name, who in (("baseline", "Single agent"), ("agent", "Our system")):
-                path = next((p for phase in ("post_fix", "final")
+                path = next((p for phase in ("round3", "post_fix", "final")
                              if (p := config.RESULTS_DIR / "common" / f"{phase}{suffix}" / f"{name}{part}.json").exists()), None)
                 if path:
                     runs = json.loads(path.read_text())
