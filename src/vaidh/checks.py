@@ -473,12 +473,18 @@ def check_work(run: _Run, final: dict) -> list[str]:
     undone = _left_undone(run)
     problems += undone + ([] if undone else _parts_unproven(run, final)) + _never_saved(run, final)
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
-    for row in session.workspace.records("memory"):
-        # A date the court confirmed also replaces the saved one when the answer gives it under its other name only.
-        value = facts.get(row["id"]) or (facts.get("confirmed_hearing") if row["id"] == "hearing" else None)
-        if isinstance(value, (str, int)) and isinstance(row["body"], (str, int)) and str(value) != str(row["body"]):
+    # Only a value that is proved may replace a saved one.
+    backing, _ = check_facts(run, final)
+    proved = {k: v for k, v in facts.items() if k in backing or (k not in CHECKED_FACTS and is_stated(run, v))}
+    if (
+        "confirmed_hearing" in proved
+    ):  # a date the court confirmed also replaces the saved one when the answer gives it under this name only
+        proved.setdefault("hearing", proved["confirmed_hearing"])
+    for key, saved in readable.items():
+        value = proved.get(key)
+        if isinstance(value, (str, int)) and isinstance(saved, (str, int)) and str(value) != str(saved):
             problems.append(
-                f"saved memory {row['id']!r} still holds {row['body']!r}, not {value!r}; correct it with "
+                f"saved memory {key!r} still holds {saved!r}, not {value!r}; correct it with "
                 "write_memory and then update the artifacts that depend on it"
             )
     claimed = {kind: word for word, kind in claimed_effects(str(final.get("answer") or ""), own_only=True)}

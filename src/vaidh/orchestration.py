@@ -694,6 +694,29 @@ def _save_withheld(run: _Run, final: dict) -> bool:
     )["ok"]
 
 
+def _correct_saved(run: _Run, final: dict, backing: dict) -> bool:
+    """Correct an outdated saved fact, and the saved work that shows it, when the model was told to and did not.
+
+    Nothing is guessed: the new value stands in a current paper of enough authority, and a correction needs no approval.
+    """
+    if not any(t.name == "write_memory" for t in run.session.available()):
+        return False
+    proved = {k: (final["facts"][k], [i for found in sources for i in found]) for k, sources in backing.items()}
+    if "confirmed_hearing" in proved:
+        proved.setdefault("hearing", proved["confirmed_hearing"])
+    done = False
+    for row in run.session.workspace.records("memory"):
+        value, sources = proved.get(row["id"], (None, []))
+        if not sources or not isinstance(value, str) or not isinstance(row["body"], (str, int)) or str(row["body"]) == value:
+            continue
+        if _call(run, "write_memory", {"key": row["id"], "value": value, "sources": sources}, "verify")["ok"]:
+            done = True
+            for work in run.session.workspace.records("artifact"):
+                if row["id"] in (work["depends_on"] or []) and isinstance(work["body"], dict) and row["id"] in work["body"]:
+                    _call(run, "update_artifact", {"artifact_id": work["id"], "changes": {row["id"]: value}, "sources": sources}, "verify")
+    return done
+
+
 def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
     """Everything the checks object to in a draft, and the papers behind its facts."""
     visible = {d["doc_id"] for d in run.documents()}
@@ -751,6 +774,8 @@ def _verify(run: _Run, final: dict) -> dict:
                 break
         # Checked again even without a call left to repair: a claimed success must not stand over missing work.
         undone = check_work(run, final)
+        if undone and _correct_saved(run, final, backing):
+            undone = check_work(run, final)
         if undone and _save_withheld(run, final):
             final = {**final, "outcome": "needs_approval"}
             undone = check_work(run, final)

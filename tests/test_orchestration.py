@@ -1259,3 +1259,23 @@ def test_a_fact_gets_its_usual_name_only_when_it_is_that_fact(key, value, known,
     from vaidh.common_adapter import _usual_key
 
     assert _usual_key(key, value, set(known)) == usual
+
+
+@pytest.mark.parametrize("kind, corrected", [("court_order", True), ("client_message", False)])
+def test_code_corrects_a_saved_date_when_the_model_was_told_and_did_not(kind, corrected):
+    """A small open model repeated its right answer three times and left the old date in memory."""
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "n"}}]}
+    stubborn = final(evidence=["n"], hearing="2031-02-10", confirmed_hearing="2031-02-10")
+    state = {
+        "memory": {"hearing": "2031-02-03", "fee": "6400"},
+        "artifacts": {"brief": {"hearing": "2031-02-03", "title": "Brief", "depends_on": ["hearing"]}},
+    }
+    out = run_case(
+        case([doc("n", "The hearing is on 2031-02-10.", kind)], goal="Give me the confirmed date and update what is saved.", **state),
+        "proposed",
+        "x",
+        llm=FakeLLM([read, *[stubborn] * 6]),
+    )
+    assert out["state"]["memory"] == {"hearing": "2031-02-10" if corrected else "2031-02-03", "fee": "6400"}
+    assert out["state"]["artifacts"]["brief"]["hearing"] == out["state"]["memory"]["hearing"]
+    assert out["outcome"] == ("success" if corrected else "abstained")  # a message alone settles no hearing date
