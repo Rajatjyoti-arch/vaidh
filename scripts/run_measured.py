@@ -2,11 +2,11 @@
 
     .venv/bin/python scripts/run_measured.py STAGE... [--phase final] [--profile main] [--trials 1 2 3] [--dry-run]
 
-Finished cells are listed in results/progress.jsonl and skipped, so the same command resumes. A cell during which the
-provider refused calls for quota is marked "quota": its saved files are outages, not results, and must be rerun.
-A cell with an overloaded provider is marked "outage", kept, excluded from averages and tried again, up to three times.
-The same holds for an exam (common, blind, sealed), for both systems: if the provider refused a call through every retry in one of its
-cases, the whole file is put aside in the folder "interrupted" and the exam is sat again.
+Finished cells are listed in results/progress.jsonl and skipped, so the same command resumes. A cell that the provider spoiled is
+marked "quota" if the day's allowance ended, which also ends the command, or "outage", which is tried again up to three times. Its saved
+runs are kept, out of every average.
+The same holds for an exam (common, blind, sealed), for both systems: if one of its cases was spoiled by the provider, the whole file is
+put aside in the folder "interrupted" and the exam is sat again. "Spoiled" is defined once, in vaidh.results.spoiled.
 """
 
 import argparse
@@ -79,6 +79,10 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
         return [[PY, "experiments/prompts.py", "--round", "3", *common, "--approach", a] for a in ("static", "manual", "automatic")]
     if stage == "evolving":  # R03: what changed for the investigation after the corrected reply and the meeting
         return [[PY, "experiments/investigation.py", "run", *common, "--case", "R03", "--approach", "iterative", "--retrieval", "plain"]]
+    if stage == "sealed" and config.PROFILES[profile].tpm:
+        # The free quota of a day may end within an exam here, so it is sat in two halves, and each agent goes first once.
+        order = ("sealed-1", "baseline"), ("sealed-1", "agent"), ("sealed-2", "agent"), ("sealed-2", "baseline")
+        return [["scripts/run_common.sh", phase, part, who] for part, who in order]
     if stage == "sealed":
         return [["scripts/run_common.sh", phase, "sealed", who] for who in ("baseline", "agent")]
     if stage == "common":
@@ -108,14 +112,22 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
     raise SystemExit(f"unknown stage {stage}")
 
 
-def quota_errors(profile: str) -> int:
+def quota_errors(*profiles: str) -> int:
     log = config.STATE_DIR / "api_usage.jsonl"
     # A per-minute limit clears by itself; only a daily one ends the session.
     return (
-        sum(f'"profile": "{profile}"' in line and "HTTP 429" in line and ("PerDay" in line or "per day" in line) for line in log.open())
+        sum(
+            any(f'"profile": "{p}"' in line for p in profiles) and "HTTP 429" in line and ("PerDay" in line or "per day" in line)
+            for line in log.open()
+        )
         if log.exists()
         else 0
     )
+
+
+def profiles(cell: list[str], profile: str) -> set[str]:
+    """Every model that this cell asks: the agent's, and an editor or mentor of its own."""
+    return {profile, *(value for name, value in zip(cell, cell[1:]) if name in ("--editor", "--mentor"))}
 
 
 def saved_runs(cell: list[str]) -> set[Path]:
@@ -143,14 +155,8 @@ def exam_file(cell: list[str], profile: str) -> Path | None:
 
 
 def interrupted(path: Path) -> list[str]:
-    """The cases of an exam that ended because the provider gave no answer. That says nothing about the agent."""
-
-    def refused(event: dict) -> bool:
-        return event.get("type") in ("stop", "run_error") and bool(
-            results.OUTAGE.search(str(event.get("reason") or event.get("error") or ""))
-        )
-
-    return [r["case_id"] for r in json.loads(path.read_text()) if any(map(refused, (r.get("result") or {}).get("trace") or []))]
+    """The cases of an exam that the provider spoiled. That says nothing about the agent."""
+    return [r["case_id"] for r in json.loads(path.read_text()) if results.spoiled((r.get("result") or {}).get("trace") or [])]
 
 
 def put_aside(path: Path) -> Path:
@@ -159,6 +165,18 @@ def put_aside(path: Path) -> Path:
     folder.mkdir(exist_ok=True)
     target = folder / f"{path.stem}-{len(list(folder.glob(f'{path.stem}-*.json'))) + 1}.json"
     return path.rename(target)
+
+
+def join_halves(path: Path) -> None:
+    """Two finished halves become one exam, where everything that shows results looks for it."""
+    whole = path.stem.rpartition("-")[0]
+    halves = [path.with_name(f"{whole}-{n}.json") for n in (1, 2)]
+    if path in halves and all(half.exists() for half in halves):
+        rows = [row for half in halves for row in json.loads(half.read_text())]
+        path.with_name(f"{whole}.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False))
+        (path.parent / "halves").mkdir(exist_ok=True)
+        for half in halves:
+            half.rename(path.parent / "halves" / half.name)
 
 
 def main() -> None:
@@ -182,16 +200,22 @@ def main() -> None:
             if args.dry_run:
                 continue
             for attempt in range(3):
-                before, started, known = quota_errors(args.profile), time.time(), saved_runs(cell)
+                asked = profiles(cell, args.profile)
+                before, started, known = quota_errors(*asked), time.time(), saved_runs(cell)
                 exam = exam_file(cell, args.profile)
                 run = subprocess.run(
                     cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": args.profile, **patience(args.profile)}
                 )
-                refused = quota_errors(args.profile) - before
+                refused = quota_errors(*asked) - before
                 outages = results.mark_outages(sorted(saved_runs(cell) - known))
-                if exam and exam.exists() and (refused or interrupted(exam)):
+                if exam and exam.exists() and interrupted(exam):
                     outages = [put_aside(exam)]
-                status = "quota" if refused else "outage" if outages else "done" if run.returncode == 0 else "failed"
+                if run.returncode == 0 and not outages:  # a refusal that a later attempt healed spoils nothing
+                    status = "done"
+                    if exam:
+                        join_halves(exam)
+                else:
+                    status = "quota" if refused else "outage" if outages or run.returncode == os.EX_TEMPFAIL else "failed"
                 if status != "outage":
                     break
                 print(f"-- outage in {[p.name for p in outages]}", flush=True)
@@ -212,7 +236,7 @@ def main() -> None:
                     + "\n"
                 )
             print(f"-- {status} in {time.time() - started:.0f}s", flush=True)
-            if refused:
+            if status == "quota":
                 raise SystemExit("Quota reached. Rerun the same command after the daily reset.")
 
 

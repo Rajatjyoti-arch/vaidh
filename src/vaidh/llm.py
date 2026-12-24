@@ -38,6 +38,7 @@ class Reply:
     waited: float = 0.0  # pacing and retry waits only
     finish_reason: str = "stop"
     reused_tokens: int = 0  # input the provider served from its own prefix cache, when it says so
+    refused: int = 0  # attempts that the provider did not answer, as opposed to text of the model that it could not read
 
     @property
     def data(self) -> Any:
@@ -61,6 +62,11 @@ def parse_json(text: str) -> Any:
 
 
 _AS_TEXT = "No function can be called here. Write the JSON object as the text of your reply."
+
+
+def own_text(error: str) -> bool:
+    """The provider worked, and what the model wrote was not usable. That is the model's failure, not an outage."""
+    return "failed_generation" in error or "called a tool" in error
 
 
 def _pace(profile: config.ModelProfile, tokens: int = 0) -> float:
@@ -126,7 +132,8 @@ class LLM:
         if self.profile.thinking:
             body["reasoning_effort"] = self.profile.thinking
         started, waited, last = time.time(), 0.0, ""
-        size = sum(len(m["content"]) for m in messages) // 4 + 700  # with a usual reply
+        size = sum(len(m["content"]) for m in messages) // 4 + 1900  # with the reply: 1,200 tokens on average where a limit counts them
+        refused = 0
         for attempt in range(1, self.max_attempts + 1):
             waited += _pace(self.profile, size)
             try:
@@ -138,12 +145,13 @@ class LLM:
                     choice["message"].get("content") or "",
                     usage.get("prompt_tokens") or 0,
                     max(usage.get("completion_tokens") or 0, (usage.get("total_tokens") or 0) - (usage.get("prompt_tokens") or 0)),
-                    self.model,
+                    payload.get("model") or self.model,  # as the provider names it: a silent change of model would show here
                     attempt,
                     time.time() - started,
                     waited,
                     finish_reason=choice.get("finish_reason") or "stop",
                     reused_tokens=reused,
+                    refused=refused,
                 )
                 self._log(reply)
                 return reply
@@ -153,15 +161,17 @@ class LLM:
                 if error.code not in (400, 408, 409, 429) and error.code < 500:
                     raise LLMError(last, attempt) from None
                 # The request was fine and what the model wrote was not: a function call nobody offered, or text the provider cannot read.
-                its_text = "failed_generation" in last or "called a tool" in last
+                its_text = own_text(last)
                 if error.code == 400 and not its_text and "json" not in last.lower():
                     raise LLMError(last, attempt) from None
                 if its_text:
                     body = {**body, "messages": [*messages, {"role": "user", "content": _AS_TEXT}]}
+                refused += not its_text
                 delay = _retry_delay(error.headers.get("retry-after"), last, attempt)
             except (OSError, http.client.HTTPException, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:
                 last = self._scrub(f"{type(error).__name__}: {error}")
                 self._log(None, last)
+                refused += 1
                 delay = 2.0 * attempt
             if attempt == self.max_attempts or left() < delay + 5 or not may_retry():
                 break

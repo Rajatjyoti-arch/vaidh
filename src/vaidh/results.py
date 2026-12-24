@@ -5,14 +5,36 @@ from __future__ import annotations
 import csv
 import fcntl
 import json
+import os
 import re
+import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
-from . import config
+from . import config, llm
 
 # LLMError texts for calls the provider refused: they say nothing about the agent.
 OUTAGE = re.compile(r"failed after \d+ attempts:|HTTP 4\d\d: |_KEY is not set")
+
+
+def spoiled(trace: list[dict]) -> list[str]:
+    """What the provider spoiled in a run: calls refused through every retry, or refusals that used up the calls of the case.
+
+    The benchmark counts every attempt as a call, so a run can end for lack of calls that the provider never answered.
+    """
+    calls = [e for e in trace if e.get("type") == "model_call"]
+    refused = [str(e.get("error")) for e in calls if e.get("status") == "error" and OUTAGE.search(str(e.get("error")))]
+    refused = [e for e in refused if not llm.own_text(e)]
+    if not refused and any(e.get("refused") for e in calls) and any(e.get("type") == "budget_exhausted" for e in trace):
+        return ["the calls of this run were used up by attempts that the provider refused"]
+    return refused
+
+
+def provider_down(why: str) -> NoReturn:
+    """End an experiment that the provider cut short. The exit code means "try again later", and scripts/run_measured.py does."""
+    print(f"no answer from the provider: {why[:300]}", file=sys.stderr)
+    raise SystemExit(os.EX_TEMPFAIL)
+
 
 FIELDS = [
     "experiment",
@@ -104,9 +126,10 @@ def save_run(
 
 
 def mark_outages(paths: list[Path]) -> list[Path]:
-    """Flag runs in which the provider refused a call through every retry, whatever the approach.
+    """Flag runs in which the provider refused a call through every retry, whatever the approach, and return them.
 
-    They stay on disk and in the table with metric `run_error`, which keeps them out of every average.
+    They stay on disk and in the table with metric `run_error`, which keeps them out of every average. A run that its experiment
+    flagged itself is returned too, so that the cell is tried again.
     """
     table, hit = config.RESULTS_DIR / "results.csv", []
     if not table.exists():
@@ -119,7 +142,9 @@ def mark_outages(paths: list[Path]) -> list[Path]:
         for path in paths:
             name = str(path.relative_to(config.RESULTS_DIR.parent))
             mine = [r for r in rows if r["raw_trace"] == name]
-            if mine and name not in flagged and OUTAGE.search(path.read_text()):
+            if name in flagged:
+                hit.append(path)
+            elif mine and OUTAGE.search(path.read_text()):
                 writer.writerow({**mine[0], "metric": "run_error", "value": 1, "numerator": "", "denominator": ""})
                 hit.append(path)
     return hit

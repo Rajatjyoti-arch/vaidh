@@ -141,6 +141,10 @@ def run_cell(case: str, approach: str, *, trial: int, phase: str, profile: str, 
     runner = StoryRunner(work, approach, profile, llm=llm, use_research=research, scenario_dir=folder)
     report = runner.run()
     metrics, rows = score(report, spec["labels"][case])
+    # `window_model_calls` counts every attempt, so an overloaded provider can decide a comparison. This one counts replies.
+    metrics["window_model_replies"] = sum(
+        t["type"] == "model_call" and t["data"]["status"] == "ok" and t["data"]["scope"].startswith("window-") for t in runner.store.trace()
+    )
     raw = {
         "report": report,
         "labels": spec["labels"][case],

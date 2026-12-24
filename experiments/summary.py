@@ -130,7 +130,7 @@ def _checker_outputs() -> list[str]:
     lines = ["## Common checker outputs", ""]
     found = False
     for path in sorted(config.RESULTS_DIR.rglob("*.json")):
-        if "raw" in path.relative_to(config.RESULTS_DIR).parts:
+        if {"raw", "interrupted", "halves"} & set(path.relative_to(config.RESULTS_DIR).parts):  # not exams of their own
             continue
         try:
             records = json.loads(path.read_text())

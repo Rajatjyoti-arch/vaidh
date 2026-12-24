@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .. import config, prompts
 from ..llm import LLM
-from ..results import OUTAGE, save_run
+from ..results import OUTAGE, save_run, spoiled
 from .scoring import check_result, events
 
 CASE_DIR = config.REPO_ROOT / "experiments" / "cases"
@@ -110,15 +110,16 @@ def cached_run(
             error = f"{type(problem).__name__}: {problem}"
             result = {"outcome": "failed", "trace": [], "error": error}
     # An outage is kept as a trial but never reused, so rerunning the cell tries again.
+    lost = spoiled(events(result))
     error = error or next(
         (
             e.get("error") or e.get("reason")
             for e in events(result)
             if e.get("type") == "run_error" or str(e.get("reason", "")).startswith("model unavailable")
         ),
-        None,
+        lost[0] if lost else None,
     )
-    outage = bool(OUTAGE.search(str(error)))  # says nothing about the approach, so it is excluded from averages
+    outage = bool(lost or OUTAGE.search(str(error)))  # says nothing about the approach, so it is excluded from averages
     budgeted = {**case, "limits": {**case.get("limits", {}), **(limits or {})}}
     score = check_result(budgeted, result)
     if any(path.parent == config.RESULTS_DIR / "raw" / experiment / label for path in old):

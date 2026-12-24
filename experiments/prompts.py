@@ -34,7 +34,8 @@ import vaidh.common_adapter  # noqa: F401  registers the prompts under test
 from vaidh import config, optimiser, prompts
 from vaidh.evaluation.runs import CASE_DIR, cached_run, load_cases
 from vaidh.evaluation.scoring import check_result
-from vaidh.llm import LLM
+from vaidh.llm import LLM, LLMError
+from vaidh.results import provider_down
 
 PROMPT_NAME = "orchestration.rules"
 CONDITIONS = ("static", "manual", "automatic")
@@ -155,14 +156,17 @@ def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1
             if not out["outage"]:
                 return out["result"]
             time.sleep(60)
-        raise SystemExit("provider unavailable; rerun to resume from the finished cases")  # never score an outage
+        provider_down("rerun to resume from the finished cases")  # never score an outage
 
     if size and len(cases) > size:
         cases = tuning_set(cases, run, size, {PROMPT_NAME: start_text(number)})
         print("tuning on", ", ".join(c["id"] for c in cases))
-    history = optimiser.optimise(
-        run, check_result, cases, PROMPT_NAME, start_text(number), llm or LLM(editor or profile, max_tokens=1500), max_rounds=rounds
-    )
+    try:
+        history = optimiser.optimise(
+            run, check_result, cases, PROMPT_NAME, start_text(number), llm or LLM(editor or profile, timeout=180), max_rounds=rounds
+        )
+    except LLMError as error:  # nothing is written, and the finished runs are reused next time
+        provider_down(f"the editor: {error}")
     if editor:
         history["editor"] = LLM(editor).model
     history["dev_cases"] = [c["id"] for c in cases]

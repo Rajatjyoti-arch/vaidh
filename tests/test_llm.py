@@ -184,10 +184,16 @@ def test_long_requests_keep_the_token_limit_of_the_provider(provider, monkeypatc
     provider.script[:] = [answer()] * 2
     long = [
         {"role": "user", "content": "Reply in JSON. " + "word " * 1800}
-    ]  # about 2,250 tokens and a usual reply: half a minute of the limit
+    ]  # about 2,250 tokens, and 1,900 kept free for the reply: some forty seconds of the limit
     model = LLM("tight")
     model.complete(long)
-    assert 25 < model.complete(long).waited < 33
+    assert 38 < model.complete(long).waited < 45
+
+
+def test_what_the_provider_refused_is_counted_apart_from_what_the_model_spoiled(provider):
+    provider.script[:] = [(503, {}, "overloaded"), (400, {}, "failed_generation: We need to find"), answer()]
+    reply = LLM("here").complete(ASK)
+    assert (reply.attempts, reply.refused) == (3, 1)
 
 
 def test_a_request_that_is_wrong_itself_is_not_repeated(provider):

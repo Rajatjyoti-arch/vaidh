@@ -15,7 +15,6 @@ import re
 
 from . import prompts
 from .evaluation.attribution import attribute
-from .llm import LLMError
 
 PROPOSER = prompts.register(
     "optimiser.proposer",
@@ -83,6 +82,9 @@ _COMMON = {
     "abstained",
     "needs_approval",
     "failed",
+    "ignore",
+    "law",
+    "legal",
 }
 
 
@@ -97,6 +99,10 @@ def _strings(value) -> list[str]:
 def _answers(dev_cases: list[dict]) -> set[str]:
     """Case-specific tokens a general instruction has no reason to contain."""
     tokens: set[str] = set()
+    leaves = [s for case in dev_cases for s in _strings(case)]
+    # "5 May" does not make a name of the word "may". Whatever the papers also write in lower case is ordinary, unless it is an id.
+    ordinary = {w for s in leaves if " " in s for w in re.findall(r"(?<![\w-])[a-z]{3,}(?![\w-])", s)}
+    ordinary -= {s.lower() for s in leaves if " " not in s}
     for case in dev_cases:
         text = " ".join(_strings(case))
         tokens.update(re.findall(r"\d{4}-\d{2}-\d{2}", text))
@@ -106,7 +112,7 @@ def _answers(dev_cases: list[dict]) -> set[str]:
         tokens.update(re.findall(r"(?<=[a-z,] )[A-Z][a-z]{2,}", text))
         tokens.update(re.findall(r"\b([A-Z][a-z]{2,})(?= (?:will|has|is|says|looks|handles)\b)", text))
         tokens.update(c["equals"] for c in case.get("checks", []) if isinstance(c.get("equals"), str) and len(c["equals"]) > 3)
-    return {t for t in tokens if t.lower() not in _COMMON}
+    return {t for t in tokens if t.lower() not in _COMMON and not (t[:1].isupper() and t.lower() in ordinary)}
 
 
 def guard(text: str, dev_cases: list[dict], current: str = "") -> list[str]:
@@ -116,11 +122,11 @@ def guard(text: str, dev_cases: list[dict], current: str = "") -> list[str]:
     problems = []
     if len(text) > max(2 * len(current), len(current) + 800):
         problems.append("proposal is too long")
-    plain = text.replace(",", "")
-    for token in sorted(_answers(dev_cases)):
-        haystack = plain if token.isdigit() else text
-        if re.search(rf"(?<![\w-]){re.escape(token)}(?![\w-])", haystack, re.I) and token not in current:
-            problems.append(f"contains case-specific value {token!r}")
+
+    def holds(where: str, token: str) -> bool:
+        return bool(re.search(rf"(?<![\w-]){re.escape(token)}(?![\w-])", where.replace(",", "") if token.isdigit() else where, re.I))
+
+    problems += [f"contains case-specific value {t!r}" for t in sorted(_answers(dev_cases)) if holds(text, t) and not holds(current, t)]
     for sentence in re.split(r"(?<=[.!?;])\s+|\n", text):
         for pattern in _FORBIDDEN:
             match = re.search(pattern, sentence, re.I)
@@ -192,14 +198,10 @@ def _apply_edit(text: str, data) -> str | None:
 
 
 def _ask_edit(llm, prompt_name: str, text: str, user: str, usage: dict) -> dict | None:
-    """One local edit from the model, applied to `text`, or None."""
+    """One local edit from the model, applied to `text`, or None. A provider that does not answer ends the tuning: that is no opinion."""
     messages = [{"role": "system", "content": prompts.get(prompt_name)}, {"role": "user", "content": user}]
     for _ in range(2):  # one repair retry
-        try:
-            reply = llm.complete(messages, json_mode=True, max_tokens=1500)
-        except LLMError as error:
-            usage["model_calls"] += error.attempts
-            return None
+        reply = llm.complete(messages, json_mode=True, max_tokens=4000)  # hidden reasoning counts too
         usage["model_calls"] += reply.attempts
         usage["input_tokens"] += reply.input_tokens
         usage["output_tokens"] += reply.output_tokens
@@ -216,7 +218,7 @@ def _propose(llm, text: str, failures: list[dict], angle: str, refused: list[str
     shown = json.dumps(failures[:4], ensure_ascii=False, default=str)[:5000]
     user = f"{ANGLES[angle]}\nCURRENT INSTRUCTION:\n{text}\n<runs>\n{shown}\n</runs>"
     if refused:
-        user += "\nAlready tried and refused, propose something different:\n" + "\n".join(refused)
+        user += "\nThese rules were tried and did not help. Look for another cause, and propose a different rule:\n" + "\n".join(refused)
     return _ask_edit(llm, PROPOSER, text, user, usage)
 
 
@@ -290,7 +292,7 @@ def optimise(run, score, dev_cases: list[dict], prompt_name: str, start_text: st
         for version in versions:
             if version["round"] == number and version["decision"] == "accepted":
                 version["adopted"] = version["text"] == best_text
-        refused += [f"- {str(t.get('reasoning', ''))[:200]} ({t['reason'][:200]})" for t in tried if t["decision"] == "rejected"]
+        refused += [f"- {t['edit']['rule'][:300]} ({t['reason'][:200]})" for t in tried if t["decision"] == "rejected" and "edit" in t]
 
     degraded = measure(DEGRADED)
     decision, reason = _decide(best, degraded)

@@ -291,6 +291,17 @@ def test_fabricated_quotes_earn_no_coverage():
     assert score["evidence_coverage"][0] == score["required_findings"][0] == score["valid_offsets"][0] == 0
 
 
+def test_the_guard_tells_an_ordinary_word_from_a_name():
+    """The first real editor was refused every time: a paper named a day in May, and the instruction said what an approval may cover."""
+    text = "The hearing is on 5 May 2031, says Rosa, and Vera agrees. The client may ask for a copy; vera sends it."
+    case = {"id": "G-1", "goal": text, "checks": [{"path": "state.tasks.t.owner", "equals": "vera"}]}
+    current = "An approval may cover one action."
+    assert optimiser.guard(current + " A client may see only what is shared.", [case], current) == []
+    assert optimiser.guard("A client may see only what is shared.", [case], "Cite sources.") == []
+    for name in ("Rosa", "rosa", "Vera", "vera", "2031"):  # an id in lower case does not make a name ordinary
+        assert optimiser.guard(f"{current} Ask {name} first.", [case], current), name
+
+
 def test_guard_catches_names_at_sentence_start_and_split_negation():
     dev = load_cases("dev")
     assert optimiser.guard("Trust Neha.", dev, "")
@@ -299,7 +310,7 @@ def test_guard_catches_names_at_sentence_start_and_split_negation():
 
 
 def test_proposer_never_sees_expected_evidence_ids():
-    seen = FakeLLM([{"reasoning": "r", "rule": "Read every source."}])
+    seen = FakeLLM([{"reasoning": "r", "rule": "Read every source."}] * 2)
     case = {"id": "X-1", "goal": "g", "checks": []}
     optimiser.optimise(
         lambda c, p: {"outcome": "success", "trace": []},
@@ -359,7 +370,8 @@ def test_outages_are_kept_but_excluded_from_averages(folders):
     bad = results.save_run(
         "workflow", "proactive", "c", 1, {"trace": "main failed after 4 attempts: HTTP 503"}, {"recall": (0, 2)}, task="4"
     )
-    assert results.mark_outages([good, bad]) == [bad] and results.mark_outages([good, bad]) == []
+    assert results.mark_outages([good, bad]) == [bad] == results.mark_outages([good, bad])  # flagged once, and named each time
+    assert (folders / "results" / "results.csv").read_text().count("run_error") == 1
     text = experiment("summary").build()
     assert "1/2 (50%)" in text and "proactive 1" in text and bad.exists()
 
@@ -512,10 +524,11 @@ def test_an_exam_the_provider_interrupted_is_put_aside_and_sat_again(folders, mo
         if cell[0] == "git":
             return subprocess.CompletedProcess(cell, 0, stdout="abc1234\n")
         sittings.append(cell[3])
-        reason = "model unavailable: flash31 failed after 4 attempts: HTTP 503" if sittings == ["baseline"] else "answered"
+        # In the first sitting one call is refused through every retry, although the agent still comes to an answer.
+        lost = {"status": "error", "error": "flash31 failed after 4 attempts: HTTP 503"} if sittings == ["baseline"] else {"status": "ok"}
         target = folders / "results" / "common" / "round3-flash31" / f"{cell[3]}-{cell[2]}.json"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(json.dumps([{"case_id": "X01", "passed": True, "result": {"trace": [{"type": "stop", "reason": reason}]}}]))
+        target.write_text(json.dumps([{"case_id": "X01", "passed": True, "result": {"trace": [{"type": "model_call", **lost}]}}]))
         return subprocess.CompletedProcess(cell, 0, stdout="")
 
     monkeypatch.setattr(runner.subprocess, "run", sit)
@@ -528,6 +541,72 @@ def test_an_exam_the_provider_interrupted_is_put_aside_and_sat_again(folders, mo
     assert sorted(p.name for p in kept.glob("*.json")) == ["agent-sealed.json", "baseline-sealed.json"]
     runner.main()  # everything is finished, so nothing is run again
     assert len(sittings) == 3
+
+
+@pytest.mark.parametrize(
+    "trace,spoiled",
+    [
+        ([{"type": "model_call", "status": "error", "error": "qwen failed after 4 attempts: HTTP 429: tokens per day"}], True),
+        # The provider worked. What the model wrote was not usable, four times: that is its own miss.
+        ([{"type": "model_call", "status": "error", "error": "qwen failed after 4 attempts: HTTP 400: failed_generation"}], False),
+        # Every attempt counts as a call, so refusals can use up the calls of a case.
+        ([{"type": "model_call", "status": "ok", "refused": 2}, {"type": "budget_exhausted", "kind": "model"}], True),
+        ([{"type": "model_call", "status": "ok", "refused": 0}, {"type": "budget_exhausted", "kind": "model"}], False),
+        ([{"type": "model_call", "status": "ok", "refused": 2}, {"type": "stop", "reason": "answered"}], False),
+        ([], False),
+    ],
+)
+def test_what_the_provider_spoiled_is_told_apart_from_a_miss(trace, spoiled):
+    from vaidh import results
+
+    assert bool(results.spoiled(trace)) is spoiled
+
+
+def test_on_a_small_daily_quota_an_exam_is_sat_in_two_halves(folders, monkeypatch):
+    import subprocess
+
+    spec = importlib.util.spec_from_file_location("run_measured", ROOT / "scripts" / "run_measured.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    monkeypatch.setattr(runner, "PROGRESS", folders / "results" / "progress.jsonl")
+    sittings, kept, usage = [], folders / "results" / "common" / "round3-qwen", folders / "api_usage.jsonl"
+    monkeypatch.setattr(config, "STATE_DIR", folders)
+
+    def sit(cell, **kwargs):
+        if cell[0] == "git":
+            return subprocess.CompletedProcess(cell, 0, stdout="abc1234\n")
+        assert kwargs["env"]["VAIDH_CHECK_SECONDS"] == "900"
+        sittings.append((cell[2], cell[3]))
+        lost = {"status": "ok"}
+        if len(sittings) == 3:  # the allowance of the day ends in the third part
+            error = "HTTP 429: tokens per day (TPD)"
+            usage.write_text(json.dumps({"profile": "qwen", "error": error}) + "\n")
+            lost = {"status": "error", "error": f"qwen failed after 4 attempts: {error}"}
+        kept.mkdir(parents=True, exist_ok=True)
+        case = "X01" if cell[2] == "sealed-1" else "X07"
+        row = {"case_id": case, "passed": True, "result": {"trace": [{"type": "model_call", **lost}]}}
+        (kept / f"{cell[3]}-{cell[2]}.json").write_text(json.dumps([row]))
+        return subprocess.CompletedProcess(cell, 0, stdout="")
+
+    monkeypatch.setattr(runner.subprocess, "run", sit)
+    monkeypatch.setattr(sys, "argv", ["run_measured.py", "sealed", "--profile", "qwen", "--phase", "round3"])
+    with pytest.raises(SystemExit, match="Quota reached"):
+        runner.main()
+    assert sorted(p.name for p in kept.glob("*.json")) == ["agent-sealed-1.json", "baseline-sealed-1.json"]
+    runner.main()  # the next day
+    assert sittings == [("sealed-1", "baseline"), ("sealed-1", "agent"), *[("sealed-2", "agent")] * 2, ("sealed-2", "baseline")]
+    assert sorted(p.name for p in kept.glob("*.json")) == ["agent-sealed.json", "baseline-sealed.json"]
+    assert [r["case_id"] for r in json.loads((kept / "agent-sealed.json").read_text())] == ["X01", "X07"]
+    text = experiment("summary").build()  # neither the halves nor the interrupted part are exams of their own
+    assert text.count("Passed 2/2") == 2 and "Passed 1/1" not in text
+
+
+def test_a_tuning_step_without_an_answer_is_no_opinion(two_rounds):
+    module, _, results = two_rounds
+    fails = lambda case, approach, profile, **kwargs: {"outcome": "failed", "answer": "", "trace": [], "usage": {}}
+    with pytest.raises(SystemExit) as end:
+        module.optimise("flash31", 1, llm=FakeLLM([LLMError("judge failed after 4 attempts: HTTP 503")]), run_case=fails, number=2)
+    assert end.value.code == 75 and not list(results.rglob("optimiser.json"))  # 75 asks the runner to try again later
 
 
 def test_the_end_of_a_daily_quota_is_told_apart_from_a_busy_minute(folders):

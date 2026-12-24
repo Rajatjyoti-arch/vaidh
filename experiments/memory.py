@@ -4,7 +4,8 @@
 
 Each case is prepared once (session 1, restart, session 2, restart, re-reading a deleted source), then every
 cell (case, approach) runs in its own process on the same SQLite file. `--case` and `--approach` select cells;
-a prepared case is reused unless `--fresh` is given.
+a prepared case is reused unless `--fresh` is given. If the provider stopped answering, nothing is lost: started again, also with
+`--fresh`, the case goes on with the approaches that are still missing.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from vaidh import config, data, memory  # noqa: E402
 from vaidh.llm import LLM  # noqa: E402
 from vaidh.policy import Actor  # noqa: E402
-from vaidh.results import save_run  # noqa: E402
+from vaidh.results import provider_down, save_run, spoiled  # noqa: E402
 from vaidh.runtime import Session  # noqa: E402
 from vaidh.store import Store  # noqa: E402
 
@@ -93,6 +94,11 @@ def mine(store: Store, who: Actor, refs: list[str]) -> list[str]:
     return [r for r in refs if (d := store.document(*r.split(":"))) and who.may_access(d["org"], d["matter"], d["visibility"])]
 
 
+def lost_calls(store: Store, *scopes: str) -> list[str]:
+    """Calls in these steps that the provider did not answer. They say nothing about a strategy."""
+    return spoiled([{"type": e["type"], **e["data"]} for e in store.trace() if e["data"].get("scope") in scopes])
+
+
 def snapshot(store: Store) -> dict:
     return {f"{kind}:{r['id']}": r for kind in ("memory", "artifact") for r in store.records(kind, status=None)}
 
@@ -126,6 +132,9 @@ def stage(name: str, args: argparse.Namespace, case: dict, store: Store) -> None
         if case.get("readd"):
             memory.remember(structured, [case["readd"]])
         store.set_kv("prepared", True)
+    if lost := lost_calls(store, structured.scope, summary.scope):  # papers would be missing from what was saved
+        store.set_kv("prepared", False)
+        provider_down(lost[0])
 
 
 # -- one measured cell --------------------------------------------------------------------------
@@ -243,6 +252,8 @@ def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, appro
         writes, detail = write_metrics(store, case)
         metrics.update(writes, **repair_metrics(store, case))
         raw["memory"] = detail + [store.kv("repair")["result"]]
+    if lost := lost_calls(store, stamp):
+        raw["provider_errors"], metrics["run_error"] = lost, 1
     usage = run.usage()
     if strategy in ("structured", "summary"):
         prep = store.usage(f"prep-{strategy}")
@@ -263,6 +274,8 @@ def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, appro
         elapsed_seconds=round(time.time() - started, 2),
     )
     print(case_id, approach, json.dumps(metrics), f"calls={usage['model_calls']}")
+    if lost:
+        provider_down(lost[0])
 
 
 def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Store) -> None:
@@ -284,12 +297,18 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
         ],
     }
     lesson = memory.learn(learner, summary) or next(iter(memory.recall_lessons(learner, spec["request"], 1)), None)
+    if lost := lost_calls(store, stamp):
+        provider_down(lost[0])
     learning = learner.usage()
-    score = {}
+    score, done = {}, []
     for name, use in (("transfer-with-lesson", True), ("transfer-without-lesson", False)):
         started = time.time()
         run = session(store, actor(case["actors"]["lead"]), args, f"{stamp}-{name}")
         out = memory.answer(run, spec["request"], "structured", SPEC["small_budget"], use_lessons=use)
+        if lost := lost_calls(store, run.scope):  # both answers or neither, so nothing is saved yet
+            provider_down(lost[0])
+        done.append((name, use, run, out, round(time.time() - started, 2)))
+    for name, use, run, out, seconds in done:
         covered = [i["id"] for i in spec["rubric"] if present(i, out.answer, window=10_000)]
         score[use] = len(covered)
         usage = run.usage()
@@ -309,7 +328,7 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
             changed_component="retained_lesson",
             budget=f"context_tokens={SPEC['small_budget']}",
             usage=usage,
-            elapsed_seconds=round(time.time() - started, 2),
+            elapsed_seconds=seconds,
         )
         print(case_id, name, json.dumps(metrics), f"calls={usage['model_calls']}")
     if lesson:
@@ -324,7 +343,7 @@ def main() -> None:
     parser.add_argument("--approach", choices=APPROACHES)
     parser.add_argument("--case", choices=list(SPEC["cases"]))
     parser.add_argument("--trial", type=int, default=1)
-    parser.add_argument("--fresh", action="store_true", help="prepare the case again")
+    parser.add_argument("--fresh", action="store_true", help="prepare the case again, unless its last attempt was cut short")
     parser.add_argument("--stage", choices=["s1", "s2", "s3", "cell"], help=argparse.SUPPRESS)
     args = parser.parse_args()
     for case_id in [args.case] if args.case else list(SPEC["cases"]):
@@ -334,10 +353,11 @@ def main() -> None:
             store = Store(db)
             if args.stage != "cell":
                 stage(args.stage, args, case, store)
-            elif args.approach == "transfer":
-                transfer_cell(args, case_id, case, store)
             else:
-                cell(args, case_id, case, store, args.approach)
+                transfer_cell(args, case_id, case, store) if args.approach == "transfer" else cell(
+                    args, case_id, case, store, args.approach
+                )
+                store.set_kv("measured", [*(store.kv("measured") or []), args.approach])
             continue
 
         def spawn(name: str, approach: str | None = None) -> None:
@@ -355,20 +375,25 @@ def main() -> None:
                 "--trial",
                 str(args.trial),
             ]
-            subprocess.run(command + (["--approach", approach] if approach else []), check=True)
+            if code := subprocess.run(command + (["--approach", approach] if approach else [])).returncode:
+                raise SystemExit(code)
 
-        ready = False
-        if db.exists() and not args.fresh:
+        wanted = [a for a in ([args.approach] if args.approach else APPROACHES) if a != "transfer" or case_id == SPEC["transfer"]["case"]]
+        ready, measured = False, []
+        if db.exists():
             store = Store(db)
-            ready = bool(store.kv("prepared"))
+            ready, measured = bool(store.kv("prepared")), store.kv("measured") or []
             store.close()
+        if args.fresh and not set(wanted) - set(measured):  # the last attempt was complete, so this is a new one
+            ready = False
         if not ready:
+            measured = []
             for path in db.parent.glob(db.name + "*"):
                 path.unlink()
             for name in ("s1", "s2", "s3"):
                 spawn(name)
-        for approach in [args.approach] if args.approach else APPROACHES:
-            if approach != "transfer" or case_id == SPEC["transfer"]["case"]:
+        for approach in wanted:
+            if not (args.fresh and approach in measured):
                 spawn("cell", approach)
 
 

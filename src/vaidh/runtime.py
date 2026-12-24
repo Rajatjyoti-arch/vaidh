@@ -134,6 +134,7 @@ class Session:
             seconds=round(reply.latency, 3),
             waited=round(reply.waited, 3),
             reused_tokens=reply.reused_tokens,
+            refused=reply.refused,
             finish_reason=reply.finish_reason,
             messages=messages,
             output=reply.text,
