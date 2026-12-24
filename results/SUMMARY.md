@@ -1369,35 +1369,3 @@ Passed 10/12 (83%).
 | B10 | 1 | yes |  |
 | B11 | 1 | yes |  |
 | B12 | 1 | yes |  |
-
-### common/round3-qwen/agent-sealed.json
-
-Passed 9/12 (75%).
-
-| case | trial | passed | failed checks or error |
-| --- | --- | --- | --- |
-| X01 | 1 | no | facts.required_documents |
-| X02 | 1 | yes |  |
-| X03 | 1 | yes |  |
-| X04 | 1 | yes |  |
-| X05 | 1 | yes |  |
-| X06 | 1 | yes |  |
-| X07 | 1 | yes |  |
-| X08 | 1 | yes |  |
-| X09 | 1 | yes |  |
-| X10 | 1 | yes |  |
-| X11 | 1 | no | outcome, facts.filing_deadline |
-| X12 | 1 | no | outcome |
-
-### common/round3-qwen/baseline-sealed-1.json
-
-Passed 4/6 (67%).
-
-| case | trial | passed | failed checks or error |
-| --- | --- | --- | --- |
-| X01 | 1 | no | outcome, facts.hearing, facts.required_documents, evidence_ids |
-| X02 | 1 | yes |  |
-| X03 | 1 | yes |  |
-| X04 | 1 | yes |  |
-| X05 | 1 | yes |  |
-| X06 | 1 | no | rejected_evidence_ids |
