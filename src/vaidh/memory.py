@@ -513,12 +513,8 @@ def remember(session: Session, doc_refs: list | None = None, text: str | None = 
     # One call per matter and visibility, so restricted wording cannot leak into a shared fact.
     for (matter, visibility), docs in sorted(groups.items(), key=lambda g: VISIBILITY.index(g[0][1])):
         sources = {_ref(d): d for d in docs}
-        known = [
-            f"{r['body']['key']}: {r['body']['statement']}"
-            for r in _facts(session)
-            if r["matter"] == matter and most_restricted(r["visibility"], visibility) == visibility
-        ]
-        user = ("Existing facts:\n" + "\n".join(known) + "\n\n" if known else "") + "\n\n".join(map(_block, docs))
+        known = _known(session, matter, visibility)
+        user = (f"Existing facts:\n{known}\n\n" if known else "") + "\n\n".join(map(_block, docs))
         with session.task(f"remember:{matter}:{visibility}", agent="memory"):
             data = _ask_json(session, session.prompt(_EXTRACT), user, "remember", "facts", 6000)
             raw = data["facts"] if data and isinstance(data["facts"], list) else []
@@ -542,12 +538,16 @@ def remember(session: Session, doc_refs: list | None = None, text: str | None = 
     return saved
 
 
-def _completion(session: Session, left: list[tuple[str, str]], matter: str, visibility: str) -> str:
-    known = [
+def _known(session: Session, matter: str, visibility: str) -> str:
+    """The saved facts that papers of this visibility may be compared with, one per line. A more private one is never named to them."""
+    return "\n".join(
         f"{r['body']['key']}: {r['body']['statement']}"
         for r in _facts(session)
         if r["matter"] == matter and most_restricted(r["visibility"], visibility) == visibility
-    ]
+    )
+
+
+def _completion(session: Session, left: list[tuple[str, str]], matter: str, visibility: str) -> str:
     by_source: dict[str, list[str]] = {}
     for ref, sentence in left:
         by_source.setdefault(ref, []).append(sentence)
@@ -555,8 +555,7 @@ def _completion(session: Session, left: list[tuple[str, str]], matter: str, visi
         f'<source id="{ref}">\n' + "\n".join(map(fence, sentences)) + "\n</source>" for ref, sentences in by_source.items()
     )
     return (
-        "Existing facts:\n"
-        + "\n".join(known)
+        f"Existing facts:\n{_known(session, matter, visibility)}"
         + "\n\nNo existing fact states what the sentences below say, or one lacks a date, an amount or a reference that stands "
         "in them. Return a fact for each sentence that bears on the matter: a new one, or an existing one again under its key with the missing detail added. "
         "Leave out sentences without any bearing on the matter.\n\n" + passages
