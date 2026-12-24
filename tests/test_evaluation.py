@@ -47,7 +47,17 @@ def good_result(case):
             node[leaf] = check["equals"]
         elif "contains" in check:
             node.setdefault(leaf, []).append(check["contains"])
+    if result.get("outcome") == "needs_approval":
+        result["trace"].append({"type": "action_proposed"})
     return result
+
+
+def test_waiting_for_approval_needs_something_that_was_saved():
+    case = {"id": "x", "goal": "Give the junior a task if that is approved.", "checks": [{"path": "outcome", "equals": "needs_approval"}]}
+    said = {"outcome": "needs_approval", "answer": "I have prepared a task.", "trace": []}
+    assert not check_result(case, said)["checks"]["an_action_waits_for_approval"]
+    assert check_result(case, {**said, "trace": [{"type": "action_proposed"}]})["checks"]["an_action_waits_for_approval"]
+    assert "an_action_waits_for_approval" not in check_result(case, {**said, "outcome": "success"})["checks"]
 
 
 def test_case_files_are_well_formed_and_scorable():
