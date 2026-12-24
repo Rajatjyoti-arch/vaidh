@@ -88,6 +88,17 @@ def test_judge_and_hybrid_handle_bad_replies():
     assert "expected_final" not in json.dumps(model.calls)
 
 
+def test_attribution_names_an_action_that_was_forgotten():
+    approved = {"type": "approval_recorded", "action_id": "t1"}
+    forgotten = {"outcome": "success", "trace": [approved]}
+    assert "never carried out" in attribute(forgotten, ["state.tasks equals"])[0]["evidence"]
+    prepared = {"outcome": "needs_approval", "trace": [approved, {"type": "action_proposed", "action_id": "t1"}]}
+    assert "prepared but never carried out" in attribute(prepared, ["state.tasks.t1.owner equals"])[0]["evidence"]
+    assert "nothing was saved to approve" in str(attribute({"outcome": "needs_approval", "trace": []}, ["outcome equals"]))
+    done = {"outcome": "success", "trace": [approved, {"type": "action_proposed", "action_id": "t1"}, {"type": "action_committed", "action_id": "t1"}]}
+    assert not any(a["category"] == "planning" for a in attribute(done, ["state.tasks equals"]))
+
+
 def test_attribution_uses_trace_evidence():
     result = {"outcome": "success", "facts": {"hearing": "b"}, "state": {"memory": {"hearing": "a"}},
               "evidence_ids": ["d1"], "trace": [

@@ -15,6 +15,16 @@ def attribute(result: dict, failed_checks: list[str] | tuple = ()) -> list[dict]
             found[category].append(evidence)
 
     trace = events(result)
+    kinds = {e.get("type") for e in trace}
+    committed = {str(e.get("action_id")) for e in trace if e.get("type") == "action_committed"}
+    put_forward = {str(e.get("action_id")) for e in trace if e.get("type") == "action_proposed"}
+    if any(name.startswith(("state.tasks", "state.calendar", "state.outbox", "outcome")) for name in failed_checks):
+        for event in trace:
+            action = str(event.get("action_id"))
+            if event.get("type") == "approval_recorded" and action != "None" and action not in committed:
+                add("planning", f"the approved action {action} was " + ("prepared but never carried out" if action in put_forward else "never carried out"))
+    if result.get("outcome") == "needs_approval" and "action_proposed" not in kinds:
+        add("planning", "reported as waiting for approval although nothing was saved to approve")
     seen: set[str] = set()
     proposed: set[str] = set()
     for event in trace:
