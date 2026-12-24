@@ -281,3 +281,30 @@ def test_what_the_model_left_out_is_found_by_code_and_asked_for_once(tmp_path):
     ledger = store.record("memory", "M/ledger")["body"]
     assert ledger["statement"].endswith("4 May 2031.") and ledger["previous"] == []  # completed, not corrected: no earlier value
     assert store.record("memory", "M/certificate-copy") and len(s.llm.calls) == 2
+
+
+HANDOVER = ("The yard manager Ilse Brandt saw the crane fail on 4 May 2031. Ilse Brandt's mobile is 98100-22222. Her home address is 7 Mill Lane, Port Aven. "
+            "Our clerk Omar Reyes can be reached on 98100-33333.")
+
+
+def test_deleting_one_contact_detail_removes_the_others_of_that_person_but_nothing_else(tmp_path):
+    store = Store(tmp_path / "d.db")
+    store.add_document("handover", HANDOVER, org="O9", matter="M")
+    store.add_document("mail", "Please ring Ilse on 98100 22222 before 2031-05-20. The hearing is on 20 May 2031.", org="O9", matter="M")
+    phone = fact("brandt-phone", "Ilse Brandt's mobile is 98100-22222.", "handover:v1", "Ilse Brandt's mobile is 98100-22222.")
+    s = session(store, [{"facts": [phone]}, {"facts": []}])
+    memory.remember(s, ["handover:v1"])
+    assert memory.forget(s, "brandt-phone", "asked by the person")["deleted"] == ["M/brandt-phone"]
+    # The address had never been noted. A second look at the paper must not bring it in now.
+    address = fact("brandt-home", "Ilse Brandt lives at 7 Mill Lane.", "handover:v1", "Her home address is 7 Mill Lane, Port Aven.")
+    marked = fact("brandt-address", "Her home address was [deleted on request].", "handover:v1", "Her home address is [deleted on request].")
+    saw = fact("crane-witness", "Ilse Brandt saw the crane fail on 4 May 2031.", "handover:v1", "The yard manager Ilse Brandt saw the crane fail on 4 May 2031.")
+    s = session(store, [{"facts": [address, marked, saw]}, {"facts": []}])
+    assert [f["id"] for f in memory.remember(s, ["handover:v1", "mail:v1"])] == ["M/crane-witness"]
+    shown = " ".join(str(c) for c in s.llm.calls)
+    assert "Mill Lane" not in shown and "22222" not in shown and "98100-33333" in shown and "20 May 2031" in shown and "2031-05-20" in shown
+
+
+def test_deleting_an_amount_deletes_nothing_else():
+    text = "Quill Dairy claims a loss of INR 118,000 for order PO-2031-55512. Quill Dairy paid a deposit of INR 40,000 on 2031-05-20."
+    assert memory._personal_details(text) == [] and memory._details_of_the_same_person(["Quill Dairy claims a loss of INR 118,000"], [text]) == set()

@@ -2,6 +2,7 @@
 import csv
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -362,6 +363,36 @@ def test_second_prompt_round_is_kept_apart_and_frozen(two_rounds):
         module.compare(["static"], None, "dev", "final", run_case=runner, number=2)
 
 
+def test_third_round_tunes_the_plain_agent_and_never_reads_the_sealed_cases_as_practice(two_rounds):
+    module, cases, results = two_rounds
+    for folder, name in (("sealed", "stress3"), ("blind", "cases")):
+        (cases.parent / folder).mkdir()
+        (cases.parent / folder / f"{name}.json").write_text(json.dumps([invented_case(f"{folder[0].upper()}-9", checks=folder == "sealed")]))
+    (cases.parent / "blind" / "expected.json").write_text(json.dumps({"B-9": [{"path": "facts.code", "equals": "blind-label-4"}]}))
+    ran, better = [], "Read every source before answering."
+
+    def run_case(case, approach, profile, **kwargs):
+        text = kwargs["prompts"][module.PROMPT_NAME]
+        ran.append((case["id"], approach, text))
+        good = better in text
+        return {"outcome": "success" if good else "failed", "facts": {"code": "blind-label-4"} if good else {}, "trace": [],
+                "policy_violations": 0, "usage": {"model_calls": 1, "tool_calls": 1}}
+
+    editor = FakeLLM([{"reasoning": "r", "rule": better}, {"reasoning": "s", "rule": "Be brief."}])
+    history = module.optimise("dev", 2, llm=editor, run_case=run_case, number=3, size=8, editor="judge")
+    assert {r[0] for r in ran} == {"B-1", "B-9"} and {r[1] for r in ran} == {"single"}
+    assert history["best_text"].endswith(better) and history["editor"] == config.PROFILES["judge"].model
+    assert "blind-label-4" not in json.dumps(editor.calls)  # the editor never sees an expected value
+    texts = module.texts(3)
+    assert len(texts["static"]) < len(texts["manual"]) and better in texts["automatic"]
+    ran.clear()
+    module.compare(["static", "manual", "automatic"], None, "dev", "round3", run_case=run_case, number=3)
+    assert [r[0] for r in ran] == ["S-9"] * 3 and len({r[2] for r in ran}) == 3
+    assert (results / "prompts" / "round3" / "freeze.json").exists()
+    with pytest.raises(SystemExit, match="frozen"):
+        module.optimise("dev", 1, llm=editor, run_case=run_case, number=3)
+
+
 def test_first_round_is_unchanged_and_a_perfect_start_is_noted(two_rounds):
     module, _, results = two_rounds
     seen = []
@@ -393,3 +424,32 @@ def test_tuning_uses_the_failed_cases_and_keeps_passing_ones_as_a_guard():
 
     assert [c["id"] for c in runner.tuning_set(cases, run, 5)] == ["T0", "T1", "T2", "T5", "T6"]
     assert [c["id"] for c in runner.tuning_set(cases[:3], run, 2)] == ["T0", "T2"]
+
+
+def test_an_exam_the_provider_interrupted_is_put_aside_and_sat_again(folders, monkeypatch):
+    import subprocess
+    spec = importlib.util.spec_from_file_location("run_measured", Path(__file__).resolve().parents[1] / "scripts" / "run_measured.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    monkeypatch.setattr(runner, "PROGRESS", folders / "results" / "progress.jsonl")
+    monkeypatch.setattr(runner.time, "sleep", lambda seconds: None)
+    sittings = []
+
+    def sit(cell, **kwargs):
+        if cell[0] == "git":
+            return subprocess.CompletedProcess(cell, 0, stdout="abc1234\n")
+        sittings.append(cell[3])
+        reason = "model unavailable: flash31 failed after 4 attempts: HTTP 503" if sittings == ["baseline"] else "answered"
+        target = folders / "results" / "common" / "round3-flash31" / f"{cell[3]}-{cell[2]}.json"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps([{"case_id": "X01", "passed": True, "result": {"trace": [{"type": "stop", "reason": reason}]}}]))
+        return subprocess.CompletedProcess(cell, 0, stdout="")
+
+    monkeypatch.setattr(runner.subprocess, "run", sit)
+    monkeypatch.setattr(sys, "argv", ["run_measured.py", "sealed", "--profile", "flash31", "--phase", "round3"])
+    runner.main()
+    kept = folders / "results" / "common" / "round3-flash31"
+    assert sittings == ["baseline", "baseline", "agent"] and [p.name for p in (kept / "interrupted").iterdir()] == ["baseline-sealed-1.json"]
+    assert sorted(p.name for p in kept.glob("*.json")) == ["agent-sealed.json", "baseline-sealed.json"]
+    runner.main()  # everything is finished, so nothing is run again
+    assert len(sittings) == 3

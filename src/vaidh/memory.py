@@ -140,14 +140,55 @@ def _tombstones(session: Session) -> list[dict]:
             if t["org"] == session.actor.org and t["matter"] in session.actor.matters]
 
 
+DELETED = "[deleted on request]"
+
+
 def _redact(text: str, tombstones: list[dict]) -> str:
     text = unicodedata.normalize("NFKC", text)
-    for stone in tombstones:
-        for quote in stone["body"]["quotes"]:
-            pattern = r"\s+".join(map(re.escape, unicodedata.normalize("NFKC", quote).split()))
-            if pattern:
-                text = re.sub(pattern, "[deleted on request]", text, flags=re.I)
+    # The longest first, so that a number inside a deleted sentence does not break the sentence before it is found.
+    for quote in sorted({q for stone in tombstones for q in stone["body"]["quotes"]}, key=len, reverse=True):
+        quote = unicodedata.normalize("NFKC", quote)
+        if re.fullmatch(r"\+?[\d -]+", quote):  # a telephone number, however it is spaced
+            pattern = r"[\s-]?".join(re.findall(r"\d", quote))
+        else:
+            pattern = r"\s+".join(map(re.escape, quote.split()))
+        if pattern:
+            text = re.sub(pattern, DELETED, text, flags=re.I)
     return text
+
+
+_SENTENCE = re.compile(r"(?<=[.?!])\s+(?=[\[\"'(A-Z0-9])|\n\s*\n")
+# How a person can be reached or identified: a telephone number (ten digits or more, so no date), an e-mail address, a home address, an identity number.
+_DETAIL = re.compile(r"(?P<phone>(?<![\w,./-])\+?\d(?:[ -]?\d){9,}(?![\w/-]))|(?P<mail>[\w.+-]+@[\w-]+(?:\.\w+)+)"
+                     r"|(?:\baddress(?: is|:)|\b(?:lives?|living|resid(?:es?|ing)) at)\s+(?P<home>[^.;\n]{6,})"
+                     r"|\b(?:passport|aadhaar|licen[cs]e|account)(?: number| no\.?)?(?: is|:)?\s+(?P<number>[A-Z]{0,4}\d[A-Z\d -]{4,}[A-Z\d])", re.I)
+_NAME = re.compile(r"\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*")
+_NO_NAME = frozenset("The This That These Those It He She They We You His Her Their Our My Your An In On At For From If When No Not And But Please Call "
+                     "Contact Phone Mobile Email Home Address Mr Mrs Ms Dr".split())
+
+
+def _personal_details(text: str) -> list[tuple[str, str]]:
+    """Every contact detail in a text with the person it belongs to: the last name before it, also from the sentence before ("Her number is ...")."""
+    found, person = [], ""
+    for sentence in _SENTENCE.split(unicodedata.normalize("NFKC", text)):
+        details = [(m.start(m.lastgroup), m.group(m.lastgroup).strip()) for m in _DETAIL.finditer(sentence)]
+        names = [(m.start(), m.group()) for m in _NAME.finditer(sentence)
+                 if m.group() not in _NO_NAME and not any(at <= m.start() < at + len(d) for at, d in details)]
+        for at, detail in details:
+            before = [name for start, name in names if start < at]
+            found.append((before[-1] if before else person or (names[0][1] if names else ""), detail))
+        person = names[-1][1] if names else person
+    return found
+
+
+def _details_of_the_same_person(quotes: list[str], texts: list[str]) -> set[str]:
+    """If the quotes give a contact detail of somebody: all contact details of that person in the texts. Otherwise nothing.
+
+    Without this, only what the model happened to note could be deleted, and a second look at the same paper brought the rest back.
+    """
+    known = [(set(re.findall(r"[a-z]{3,}", who.casefold())), detail) for text in texts for who, detail in _personal_details(text)]
+    gone = [(who, detail) for who, detail in known if any(_norm(detail) in _norm(q) for q in quotes)]
+    return {detail for who, detail in known if any(detail == d or who & w for w, d in gone)}
 
 
 def _overlaps(a: str, b: str) -> bool:
@@ -173,6 +214,10 @@ def forget(session: Session, key: str, reason: str) -> dict:
     facts = _facts(session, None)
     hit = [r for r in facts if r["status"] != "deleted" and key in (r["id"], r["body"].get("key"))]
     quoted = [q["quote"] for r in hit for q in r["body"].get("quotes", [])]
+    matters = {r["matter"] for r in hit}
+    details = _details_of_the_same_person(quoted, [d["text"] for d in ws.documents() if d["matter"] in matters]
+                                          + [str(n["body"].get("text")) for n in ws.records("note") if n["matter"] in matters])
+    quoted += details
     hit += [r for r in facts if r not in hit and r["status"] != "deleted"
             and any(_overlaps(q["quote"], old) for q in r["body"].get("quotes", []) for old in quoted)]
     deleted, stale = [], []
@@ -182,7 +227,7 @@ def forget(session: Session, key: str, reason: str) -> dict:
             history = [body, *body.get("previous", [])]
             quotes = [q for b in history for q in b.get("quotes", [])]
             ws.put("tombstone", row["id"],
-                   {"key": body.get("key"), "reason": reason, "quotes": sorted({q["quote"] for q in quotes}),
+                   {"key": body.get("key"), "reason": reason, "quotes": sorted({q["quote"] for q in quotes} | details),
                     "documents": sorted({q["document_id"] for q in quotes})},
                    matter=row["matter"], visibility=row["visibility"], reason=reason)
             ws.put("memory", row["id"], {"key": body.get("key"), "deleted": True}, matter=row["matter"],
@@ -192,7 +237,7 @@ def forget(session: Session, key: str, reason: str) -> dict:
             if set(deleted) & _links(row):
                 _set_status(session, row, "stale", "depends on a deleted fact")
                 stale.append(row["id"])
-    session.event("forgot", key=key, reason=reason, deleted=deleted, stale=stale)
+    session.event("forgot", key=key, reason=reason, deleted=deleted, stale=stale, contact_details=len(details))
     return {"deleted": deleted, "stale": stale}
 
 
@@ -262,6 +307,8 @@ def _fact(raw: Any, sources: dict[str, dict]) -> tuple[dict | None, str]:
     quotes = _verified(raw.get("quotes"), sources)
     if not quotes:
         return None, "quote_not_in_source"
+    if DELETED.strip("[]") in raw["statement"]:
+        return None, "deleted_on_request"
     if _INSTRUCTION.search(raw["statement"]) or any(_INSTRUCTION.search(q["quote"]) for q in quotes):
         return None, "instruction_not_fact"
     kind = raw.get("kind") if raw.get("kind") in FACT_KINDS else "assertion"
@@ -297,7 +344,7 @@ def _unrecorded(session: Session, docs: list[dict], matter: str) -> list[tuple[s
     stems = lambda text: {w[:5] for w in _terms(text) if len(w) > 3}
     stones = _tombstones(session)
     # What was deleted on request is not asked for again, and a line that stands in several papers is a form, not a fact.
-    pieces = {_ref(d): [" ".join(s.split()) for s in re.split(r"(?<=[.?!])\s+(?=[\[\"'(A-Z0-9])|\n\s*\n", _redact(d["text"], stones))] for d in docs}
+    pieces = {_ref(d): [" ".join(s.split()) for s in _SENTENCE.split(_redact(d["text"], stones))] for d in docs}
     often = {s for s, n in Counter(s for found in pieces.values() for s in set(found)).items() if n > 1}
     left = []
     for doc in docs:
@@ -308,7 +355,7 @@ def _unrecorded(session: Session, docs: list[dict], matter: str) -> list[tuple[s
         known, texts = _details(" ".join(told)), [stems(t) for t in told] + [stems(q["quote"]) for f in mine for q in f["quotes"]]
         for sentence in pieces[_ref(doc)]:
             says, letters = stems(sentence), [c for c in sentence if c.isalpha()]
-            if len(says) < 4 or sentence in often or _INSTRUCTION.search(sentence) or sum(c.isupper() for c in letters) > 0.5 * len(letters):
+            if len(says) < 4 or sentence in often or DELETED in sentence or _INSTRUCTION.search(sentence) or sum(c.isupper() for c in letters) > 0.5 * len(letters):
                 continue
             covered = max((len(says & t) for t in texts), default=0) >= 0.4 * len(says)
             missing = _details(re.sub(r"^\W*[A-Z]{0,2}\d{1,3}[.)\]]", "", sentence)) - known

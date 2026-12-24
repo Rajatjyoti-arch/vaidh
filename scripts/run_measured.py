@@ -5,6 +5,8 @@
 Finished cells are listed in results/progress.jsonl and skipped, so the same command resumes. A cell during which the
 provider refused calls for quota is marked "quota": its saved files are outages, not results, and must be rerun.
 A cell with an overloaded provider is marked "outage", kept, excluded from averages and tried again, up to three times.
+The same holds for an exam (common, blind, sealed), for both systems: if the provider refused a call through every retry in one of its
+cases, the whole file is put aside in the folder "interrupted" and the exam is sat again.
 """
 import argparse
 import json
@@ -47,7 +49,7 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
         return [[PY, "experiments/prompts.py", "--round", "2", *common, "--approach", a]
                 for a in ("static", "manual", "automatic")]
     if stage == "optimise3":  # the agent is the plain one, the editor a stronger model
-        return [[PY, "experiments/prompts.py", "--optimise", "--round", "3", "--rounds", "2", "--dev-size", "8", "--profile", profile, "--editor", "alt"]]
+        return [[PY, "experiments/prompts.py", "--optimise", "--round", "3", "--rounds", "2", "--dev-size", "8", "--profile", profile, "--editor", "judge"]]
     if stage == "prompts3":
         return [[PY, "experiments/prompts.py", "--round", "3", *common, "--approach", a] for a in ("static", "manual", "automatic")]
     if stage == "sealed":
@@ -89,6 +91,29 @@ def saved_runs(cell: list[str]) -> set[Path]:
     return {p for folder in (config.RESULTS_DIR / "raw").glob(f"{own}*") for p in folder.rglob("*.json")}
 
 
+def exam_file(cell: list[str], profile: str) -> Path | None:
+    """Where scripts/run_common.sh writes the result of this cell; None for every other cell."""
+    if cell[0] == PY:
+        return None
+    _, phase, part, who = cell
+    return config.RESULTS_DIR / "common" / (phase if profile == "main" else f"{phase}-{profile}") / f"{who}{'' if part == 'full' else f'-{part}'}.json"
+
+
+def interrupted(path: Path) -> list[str]:
+    """The cases of an exam that ended because the provider gave no answer. That says nothing about the agent."""
+    def refused(event: dict) -> bool:
+        return event.get("type") in ("stop", "run_error") and bool(results.OUTAGE.search(str(event.get("reason") or event.get("error") or "")))
+    return [r["case_id"] for r in json.loads(path.read_text()) if any(map(refused, (r.get("result") or {}).get("trace") or []))]
+
+
+def put_aside(path: Path) -> Path:
+    """Keep an interrupted exam, but out of every table and out of the way of the next sitting."""
+    folder = path.parent / "interrupted"
+    folder.mkdir(exist_ok=True)
+    target = folder / f"{path.stem}-{len(list(folder.glob(f'{path.stem}-*.json'))) + 1}.json"
+    return path.rename(target)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("stage", nargs="+")
@@ -112,9 +137,12 @@ def main() -> None:
                 continue
             for attempt in range(3):
                 before, started, known = quota_errors(args.profile), time.time(), saved_runs(cell)
+                exam = exam_file(cell, args.profile)
                 run = subprocess.run(cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": args.profile})
                 refused = quota_errors(args.profile) - before
                 outages = results.mark_outages(sorted(saved_runs(cell) - known))
+                if exam and exam.exists() and (refused or interrupted(exam)):
+                    outages = [put_aside(exam)]
                 status = "quota" if refused else "outage" if outages else "done" if run.returncode == 0 else "failed"
                 if status != "outage":
                     break
