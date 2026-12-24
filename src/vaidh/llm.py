@@ -152,9 +152,11 @@ class LLM:
                 self._log(None, last)
                 if error.code not in (400, 408, 409, 429) and error.code < 500:
                     raise LLMError(last, attempt) from None
-                if error.code == 400 and not re.search(r"json|called a tool", last, re.I):
+                # The request was fine and what the model wrote was not: a function call nobody offered, or text the provider cannot read.
+                its_text = "failed_generation" in last or "called a tool" in last
+                if error.code == 400 and not its_text and "json" not in last.lower():
                     raise LLMError(last, attempt) from None
-                if "called a tool" in last:  # some models answer with a function call although none is offered
+                if its_text:
                     body = {**body, "messages": [*messages, {"role": "user", "content": _AS_TEXT}]}
                 delay = _retry_delay(error.headers.get("retry-after"), last, attempt)
             except (OSError, http.client.HTTPException, KeyError, IndexError, TypeError, json.JSONDecodeError) as error:

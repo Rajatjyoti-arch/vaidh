@@ -168,8 +168,11 @@ def test_the_reduced_budget_caps_every_reply(provider):
     }
 
 
-def test_a_model_that_wants_to_call_a_function_is_asked_for_text(provider):
-    provider.script[:] = [(400, {}, "Tool choice is none, but model called a tool"), answer()]
+@pytest.mark.parametrize(
+    "refusal", ["Tool choice is none, but model called a tool", '{"code": "output_parse_failed", "failed_generation": "We need to find"}']
+)
+def test_a_reply_the_provider_cannot_read_is_asked_for_again_as_text(provider, refusal):
+    provider.script[:] = [(400, {}, refusal), answer()]
     assert LLM("here").complete(ASK).attempts == 2
     assert provider.seen[0]["messages"] == ASK and "No function can be called here" in provider.seen[1]["messages"][-1]["content"]
 
@@ -185,3 +188,10 @@ def test_long_requests_keep_the_token_limit_of_the_provider(provider, monkeypatc
     model = LLM("tight")
     model.complete(long)
     assert 25 < model.complete(long).waited < 33
+
+
+def test_a_request_that_is_wrong_itself_is_not_repeated(provider):
+    provider.script[:] = [(400, {}, "Unknown parameter: temperature")]
+    with pytest.raises(LLMError) as error:
+        LLM("here").complete(ASK)
+    assert error.value.attempts == 1 and len(provider.seen) == 1
