@@ -95,9 +95,12 @@ def play(run: dict) -> dict:
     try:
         result = run_case(run["case"], "proposed", "replay", llm=recording)
     except Exception as error:  # a crash of our own code is the most important thing this can find
-        return {**run, "trace": None, "crash": f"{type(error).__name__}: {error}", "objections": [], "result": None}
+        return {**run, "trace": None, "crash": f"{type(error).__name__}: {error}", "objections": [], "mended": False, "result": None}
     first = next((e for e in result["trace"] if e["type"] == "verification"), None)
-    return {**run, "trace": None, "crash": None, "objections": (first or {}).get("problems") or [], "result": {k: result[k] for k in ("outcome", "facts", "answer")}}
+    objections = (first or {}).get("problems") or []
+    # An objection that the recorded run then mended was right, even though the run ended well.
+    mended = bool(objections) and not recording.ended and run["passed"]
+    return {**run, "trace": None, "crash": None, "objections": objections, "mended": mended, "result": {k: result[k] for k in ("outcome", "facts", "answer")}}
 
 
 def main() -> None:
@@ -107,9 +110,9 @@ def main() -> None:
     runs = saved_runs()
     with ProcessPoolExecutor(6) as pool:
         played = list(pool.map(play, runs, chunksize=8))
-    count = collections.Counter((r["passed"], bool(r["objections"])) for r in played)
+    count = collections.Counter((r["passed"], "mended" if r["mended"] else bool(r["objections"])) for r in played)
     print(f"{len(played)} saved runs, {sum(len([e for e in r['trace'] if e['type'] == 'model_call']) for r in runs)} model replies played back, 0 model calls")
-    print(f"good runs: {count[True, False]} left alone, {count[True, True]} objected to")
+    print(f"good runs: {count[True, False]} left alone, {count[True, 'mended']} sent back and mended in the recording, {count[True, True]} objected to at the end")
     print(f"bad runs:  {count[False, True]} objected to, {count[False, False]} not noticed")
     print(f"crashes:   {sum(bool(r['crash']) for r in played)}")
     if args.verbose:
