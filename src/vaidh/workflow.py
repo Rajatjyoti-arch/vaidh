@@ -17,7 +17,8 @@ from zoneinfo import ZoneInfo
 from . import data, prompts
 from .llm import LLMError
 from .policy import PolicyError, authority, most_restricted
-from .runtime import BudgetExceeded, Outcome, Session, dates_in, fence, mentions_date
+from .dates import dates_in, mentions_date
+from .runtime import BudgetExceeded, Outcome, Session, fence
 from .store import source_ref
 
 STRATEGIES = ("reactive", "proactive", "adaptive")

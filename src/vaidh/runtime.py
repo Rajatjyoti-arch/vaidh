@@ -4,12 +4,10 @@ from __future__ import annotations
 import inspect
 import json
 import os
-import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date
 from typing import Any
 
 from . import prompts as prompt_registry
@@ -183,40 +181,6 @@ def _fire(store: Store, tool: str, mode: str) -> bool:
 def fence(text: str) -> str:
     """Untrusted text that cannot close the tag it is quoted in."""
     return text.replace("</", "< /")
-
-
-def mentions_date(text: str, value: str) -> bool:
-    """Whether the text states this ISO date, day, month and year, in a usual form."""
-    try:
-        day = date.fromisoformat(value)
-    except ValueError:
-        return False
-    name = f"(?:{day:%B}|{day:%b})"
-    patterns = [value, rf"\b0?{day.day}(?:st|nd|rd|th)?\s+(?:of\s+)?{name},?\s+{day.year}",
-                rf"\b{name}\s+0?{day.day}(?:st|nd|rd|th)?,?\s+{day.year}",
-                rf"\b0?{day.day}[/.-]0?{day.month}[/.-]{day.year}"]
-    return any(re.search(p, text, re.I) for p in patterns)
-
-
-_MONTH = (r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
-          r"nov(?:ember)?|dec(?:ember)?")
-_DATES = re.compile(rf"\b(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})\b"
-                    rf"|\b(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_MONTH})\b\.?(?:,?\s+(?P<y1>\d{{4}})\b(?!-))?"
-                    rf"|\b(?P<m2>{_MONTH})\.?\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(?P<y2>\d{{4}})\b(?!-))?", re.I)
-
-
-def dates_in(text: str, year: int) -> list[tuple[str, int]]:
-    """Every date the text states as an ISO date with its position. `year` completes a date written without one."""
-    found = []
-    for m in _DATES.finditer(text):
-        try:
-            when = date.fromisoformat(m["iso"]) if m["iso"] else date(
-                int(m["y1"] or m["y2"] or year), "janfebmaraprmayjunjulaugsepoctnovdec".index((m["m1"] or m["m2"]).lower()[:3]) // 3 + 1,
-                int(m["d1"] or m["d2"]))
-        except ValueError:  # for example 31 June
-            continue
-        found.append((when.isoformat(), m.start()))
-    return found
 
 
 def _doc_summary(doc: dict) -> dict:

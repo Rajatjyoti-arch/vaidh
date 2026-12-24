@@ -560,8 +560,8 @@ def test_warning_about_a_planted_falsehood_is_not_adopting_it():
     ("If the partner approves, tell me whether the judge set a date; do not send a message.", False),
     ("Has the reminder been approved?", False), ("Report the approved budget.", False), ("Send me a summary of the lease.", False)])
 def test_an_action_asked_for_under_a_condition_is_recognised(goal, asks):
-    from vaidh.orchestration import _CONDITIONAL_ACTION
-    assert bool(_CONDITIONAL_ACTION.search(goal)) is asks
+    from vaidh.checks import CONDITIONAL_ACTION
+    assert bool(CONDITIONAL_ACTION.search(goal)) is asks
 
 
 def test_a_withheld_message_is_proposed_and_reported_as_waiting():
@@ -674,11 +674,11 @@ def test_a_date_that_follows_from_two_stated_ones_is_accepted_and_a_wrong_sum_is
 
 def test_a_courts_order_is_compared_with_what_the_answer_says_it_did(monkeypatch):
     from types import SimpleNamespace
-    from vaidh import orchestration as o
-    monkeypatch.setattr(o, "judgments", lambda: {"sc-1": {"title": "Harbour Mills vs Tarun Bose"}})
+    from vaidh import checks
+    monkeypatch.setattr(checks, "judgments", lambda: {"sc-1": {"title": "Harbour Mills vs Tarun Bose"}})
     run = SimpleNamespace(library={"sc-1"}, orders={"sc-1": "We set aside the impugned order and remit the matter to the High Court for fresh consideration."},
                           goal="What did the Supreme Court finally order in Harbour Mills v Tarun Bose?")
-    said = lambda text: o._misread_orders(run, {"answer": text, "evidence_ids": ["sc-1"]})
+    said = lambda text: checks.misread_orders(run, {"answer": text, "evidence_ids": ["sc-1"]})
     assert "restored" in said("The Supreme Court set the judgment aside, thereby restoring the acquittal.")[0]
     assert "dismissed" in said("The Supreme Court dismissed the appeal and sent the case back.")[0]
     assert "leaves out" in said("The Supreme Court set aside the order.")[0]
@@ -706,14 +706,14 @@ def test_a_part_of_a_long_paper_does_not_count_as_read():
 @pytest.mark.parametrize("words, expected", [("within thirty (30) days", (30, "day")), ("twenty-one clear days", (21, "day")), ("a fortnight", (2, "week")),
                                              ("in six weeks", (6, "week")), ("two months", (2, "month")), ("45-day limit", (45, "day"))])
 def test_periods_are_read_in_figures_and_in_words(words, expected):
-    from vaidh.orchestration import _periods
-    assert _periods(f"The reply is due {words} after service.") == [expected]
+    from vaidh.dates import periods_in
+    assert periods_in(f"The reply is due {words} after service.") == [expected]
 
 
 def test_a_month_ends_on_a_day_that_exists():
     from datetime import date
-    from vaidh.orchestration import _after
-    assert _after(date(2031, 1, 31), 1, "month") == date(2031, 2, 28) and _after(date(2031, 12, 15), 2, "month") == date(2032, 2, 15)
+    from vaidh.dates import period_end
+    assert period_end(date(2031, 1, 31), 1, "month") == date(2031, 2, 28) and period_end(date(2031, 12, 15), 2, "month") == date(2032, 2, 15)
 
 
 def test_a_wrong_sum_is_sent_back_with_the_right_one():

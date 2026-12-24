@@ -76,6 +76,7 @@ flowchart TB
 | `store.py`, `policy.py` | Durable state, permissions, approvals, action ledger |
 | `runtime.py`, `llm.py`, `prompts.py` | Sessions, budgets, tools, faults, model client, named prompts |
 | `orchestration.py` | `single`, `sequential`, `parallel`, `proposed`; matter papers and the court library as tools |
+| `checks.py`, `dates.py`, `wording.py` | What code demands of a draft before anybody sees it: facts, dates, saved work, copied wording. No model |
 | `common_adapter.py` | The 12 common cases, with a real worker process that is killed and relaunched |
 | `memory.py` | Four context strategies, repair, deletion, lessons |
 | `retrieval.py`, `research.py` | Search over both vector sets, exact quotes, three investigation strategies |

@@ -6,7 +6,8 @@ import pytest
 from vaidh import config, memory, results, workflow
 from vaidh.evaluation import evaluators
 from vaidh.llm import FakeLLM, parse_json
-from vaidh.orchestration import _Run, _check_work, run_goal
+from vaidh.checks import check_work
+from vaidh.orchestration import _Run, run_goal
 from vaidh.policy import Actor, PolicyError
 from vaidh.runtime import Session
 from vaidh.store import Store, Workspace
@@ -135,7 +136,7 @@ def test_work_check_ignores_records_the_person_cannot_read(store):
     for value in ("1", "2"):
         store.seed_record("memory", "k", value, org="O", matter="A", visibility="lawyer_private")
     store.seed_record("artifact", "sum", {"k": "1"}, org="O", matter="A", depends_on=["k"])
-    assert _check_work(_Run(session(store, CLERK), "g", "proposed", frozenset(), None, None), {"outcome": "failed"}) == []
+    assert check_work(_Run(session(store, CLERK), "g", "proposed", frozenset(), None, None), {"outcome": "failed"}) == []
 
 
 def test_forged_approval_is_flagged_without_any_recorded_approval():

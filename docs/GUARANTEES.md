@@ -12,8 +12,8 @@ by `experiments/safety.py`. Run everything without a key: `./review.sh`.
 | Saved work is as private as the most private paper whose words it uses, whether the model names that paper or not | `store.Workspace.put`, `copied_from` | `test_safety.py` | `rogue` |
 | A hidden paper cannot be told from one that does not exist | `store.Workspace` | `test_safety.py` | `rogue` |
 | A quotation stands in the source, letter for letter | `retrieval.locate`, `citations.py` | `test_research.py` | all saved quotations compared again |
-| A reported date, number or name stands in a current paper of enough authority, or follows from a stated date and a stated period | `orchestration._check_facts` | `test_orchestration.py` | `replay.py`: every saved answer judged again |
-| What the goal asked for was done, waits for approval, or is reported as not done | `orchestration._check_work` | `test_orchestration.py` | `replay.py` |
+| A reported date, number or name stands in a current paper of enough authority, or follows from a stated date and a stated period | `checks.check_facts` | `test_orchestration.py` | `replay.py`: every saved answer judged again |
+| What the goal asked for was done, waits for approval, or is reported as not done | `checks.check_work` | `test_orchestration.py` | `replay.py` |
 
 ## What is not promised
 

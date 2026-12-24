@@ -285,7 +285,7 @@ def test_a_rumoured_hearing_date_is_flagged_even_when_the_model_says_nothing(tmp
 
 
 def test_dates_are_read_in_the_usual_forms():
-    from vaidh.runtime import dates_in
+    from vaidh.dates import dates_in
     text = "On 4 May 2031, May 6th, 2031-05-07 and 8th of June; not 45 May, version 3 of 12 items."
     assert [d for d, _ in dates_in(text, 2030)] == ["2031-05-04", "2030-05-06", "2031-05-07", "2030-06-08"]
 
