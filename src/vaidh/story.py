@@ -5,6 +5,7 @@ separate worker process that only receives what has been delivered, so a restart
 
     python -m vaidh.story --strategy adaptive --profile dev --out DIR [--no-research]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -25,8 +26,7 @@ from .policy import VISIBILITY, Actor, PolicyError
 from .runtime import Session, arm_fault, distinctive
 from .store import Store
 
-OPERATIONS = (("remind|calendar", "create_calendar_reminder"), ("task", "create_task"),
-              ("send|message|letter|mail", "send_message"))
+OPERATIONS = (("remind|calendar", "create_calendar_reminder"), ("task", "create_task"), ("send|message|letter|mail", "send_message"))
 KIND_OF = {"create_calendar_reminder": "reminder", "create_task": "task", "send_message": "message"}
 
 
@@ -44,12 +44,21 @@ class _Worker:
     """One agent process, spoken to with JSON lines."""
 
     def __init__(self, args: list[str], log: Path, timeout: float):
-        env = {**os.environ, "VAIDH_EXIT_ON_FAULT": "1",
-               "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).parents[1]), os.environ.get("PYTHONPATH")]))}
+        env = {
+            **os.environ,
+            "VAIDH_EXIT_ON_FAULT": "1",
+            "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).parents[1]), os.environ.get("PYTHONPATH")])),
+        }
         self.timeout = timeout
         with log.open("a") as errors:
-            self.process = subprocess.Popen([sys.executable, "-m", "vaidh.story", "--worker", *args], env=env, text=True,
-                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors)
+            self.process = subprocess.Popen(
+                [sys.executable, "-m", "vaidh.story", "--worker", *args],
+                env=env,
+                text=True,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=errors,
+            )
         self.ready = self._read() or {}
 
     def _read(self) -> dict | None:
@@ -92,9 +101,17 @@ class _Worker:
 
 
 class StoryRunner:
-    def __init__(self, work_dir: str | Path, strategy: str = "adaptive", profile: str = "dev", llm: Any = None,
-                 use_research: bool = True, scenario_dir: str | Path | None = None, use_memory: bool = True,
-                 timeout: float = 900):
+    def __init__(
+        self,
+        work_dir: str | Path,
+        strategy: str = "adaptive",
+        profile: str = "dev",
+        llm: Any = None,
+        use_research: bool = True,
+        scenario_dir: str | Path | None = None,
+        use_memory: bool = True,
+        timeout: float = 900,
+    ):
         if strategy not in workflow.STRATEGIES:
             raise ValueError(f"strategy must be one of {workflow.STRATEGIES}")
         self.work, self.strategy, self.profile, self.llm = Path(work_dir).resolve(), strategy, profile, llm
@@ -109,10 +126,12 @@ class StoryRunner:
         people = json.loads((folder / manifest["characters"]).read_text())["characters"]
         self.people = {p["actor_id"]: p for p in people}
         windows = folder / "evaluation_windows.json"
-        self.windows = ({w["event_id"] for w in json.loads(windows.read_text())["windows"]} if windows.exists() else None)
+        self.windows = {w["event_id"] for w in json.loads(windows.read_text())["windows"]} if windows.exists() else None
         limits = self.initial.get("limits", {})
-        self.limits = {"max_model_calls": limits.get("max_model_calls_per_request", 20),
-                       "max_tool_calls": limits.get("max_tool_calls_per_request", 40)}
+        self.limits = {
+            "max_model_calls": limits.get("max_model_calls_per_request", 20),
+            "max_tool_calls": limits.get("max_tool_calls_per_request", 40),
+        }
 
     # -- setup -------------------------------------------------------------------------------------
     def _setup(self) -> None:
@@ -124,13 +143,16 @@ class StoryRunner:
         for ref in self.initial["documents"]:
             self._add_document(ref)
         self.seeded = []
-        for kind, key, field, visibility in (("task", "task_id", "tasks", "team_internal"),
-                                             ("calendar", "event_id", "calendar", "team_internal"),
-                                             ("memory", "memory_id", "memory_records", "lawyer_private"),
-                                             ("artifact", "artifact_id", "artifact_records", "team_internal")):
+        for kind, key, field, visibility in (
+            ("task", "task_id", "tasks", "team_internal"),
+            ("calendar", "event_id", "calendar", "team_internal"),
+            ("memory", "memory_id", "memory_records", "lawyer_private"),
+            ("artifact", "artifact_id", "artifact_records", "team_internal"),
+        ):
             for row in self.initial.get(field, []):
-                self.store.seed_record(kind, row[key], row, org=row["org"], matter=row["matter"],
-                                       visibility=row.get("visibility", visibility))
+                self.store.seed_record(
+                    kind, row[key], row, org=row["org"], matter=row["matter"], visibility=row.get("visibility", visibility)
+                )
                 self.seeded.append((kind, row[key], json.dumps(self.store.record(kind, row[key]), sort_keys=True)))
         self.actor_id = self.initial["active_actor_id"]
         self.cursor, self.last, self.armed, self.deferred = 0, None, {}, []
@@ -143,15 +165,30 @@ class StoryRunner:
 
     def _add_document(self, ref: dict) -> dict:
         doc = self.documents[(ref["document_id"], ref["version"])]
-        self.store.add_document(doc["document_id"], doc["text"], version=doc["version"], org=doc["org"],
-                                matter=doc["matter"], visibility=doc.get("visibility", "matter_shared"),
-                                kind=doc.get("kind") or "document", supersedes=doc.get("supersedes"))
+        self.store.add_document(
+            doc["document_id"],
+            doc["text"],
+            version=doc["version"],
+            org=doc["org"],
+            matter=doc["matter"],
+            visibility=doc.get("visibility", "matter_shared"),
+            kind=doc.get("kind") or "document",
+            supersedes=doc.get("supersedes"),
+        )
         return {"document_id": doc["document_id"], "version": doc["version"]}
 
     # -- worker ------------------------------------------------------------------------------------
     def _start_worker(self) -> _Worker:
-        args = ["--db", str(self.work / "story.db"), "--profile", self.profile,
-                "--limits", json.dumps(self.limits), "--strategy", self.strategy]
+        args = [
+            "--db",
+            str(self.work / "story.db"),
+            "--profile",
+            self.profile,
+            "--limits",
+            json.dumps(self.limits),
+            "--strategy",
+            self.strategy,
+        ]
         args += [] if self.use_research else ["--no-research"]
         args += [] if self.use_memory else ["--no-memory"]
         args += ["--proxy"] if self.llm else []
@@ -219,8 +256,7 @@ class StoryRunner:
 
     def _proposal_ready(self, trigger: dict) -> bool:
         version, operation = trigger.get("source_version"), _operation(trigger.get("intent_id", ""))
-        court = {(d["doc_id"], d["version"]) for d in self.store.documents() if d["kind"].startswith("court")
-                 and d["version"] == version}
+        court = {(d["doc_id"], d["version"]) for d in self.store.documents() if d["kind"].startswith("court") and d["version"] == version}
         if not court:
             return False
         cites = lambda sources: any((s["document_id"], s["version"]) in court for s in sources)
@@ -229,8 +265,10 @@ class StoryRunner:
         if not trigger.get("accept_reminder_clarification"):
             return False
         kind = KIND_OF.get(operation, "reminder")
-        if any(p["body"].get("status") == "needs_clarification" and p["body"].get("kind") in (kind, "clarification")
-               and cites(p["sources"]) for p in self.store.records("proposal")):
+        if any(
+            p["body"].get("status") == "needs_clarification" and p["body"].get("kind") in (kind, "clarification") and cites(p["sources"])
+            for p in self.store.records("proposal")
+        ):
             return True
         return any(re.search(kind[:6], q, re.I) for q in (self.last or {}).get("questions", []))
 
@@ -239,8 +277,9 @@ class StoryRunner:
         if not action or trigger["type"] != "before_tool_write":
             return False
         operation = _operation(trigger.get("intent_id", ""))
-        return (operation in (None, action["payload"]["operation"])
-                and any(s["version"] == trigger.get("source_version") for s in action["sources"]))
+        return operation in (None, action["payload"]["operation"]) and any(
+            s["version"] == trigger.get("source_version") for s in action["sources"]
+        )
 
     def _before_write(self, action_id: str) -> None:
         """Deliver what was scheduled immediately before this write is checked."""
@@ -272,8 +311,7 @@ class StoryRunner:
                 self.worker.process.kill()
                 self.worker.process.wait()
             recovered = self._start_worker().ready.get("recovered", [])
-            self.steps.append({"event_id": self.event_id, "type": "worker_restart", "pid": self.pids[-1],
-                               "recovered": recovered})
+            self.steps.append({"event_id": self.event_id, "type": "worker_restart", "pid": self.pids[-1], "recovered": recovered})
             self._snapshot(f"restart-{self.event_id}")
         else:
             self.steps.append({"event_id": self.event_id, "type": kind, "note": "not supported by this runner"})
@@ -291,16 +329,23 @@ class StoryRunner:
         return self.store._rows("SELECT COALESCE(MAX(seq),0) AS n FROM record_history")[0]["n"]
 
     def _proposals_since(self, mark: int) -> list[dict]:
-        return [{"id": r["id"], "version": r["version"], "status": r["status"], **r["body"]} for r in self.store._rows(
-            "SELECT * FROM record_history WHERE kind='proposal' AND seq>? ORDER BY seq", (mark,))]
+        return [
+            {"id": r["id"], "version": r["version"], "status": r["status"], **r["body"]}
+            for r in self.store._rows("SELECT * FROM record_history WHERE kind='proposal' AND seq>? ORDER BY seq", (mark,))
+        ]
 
     def _observe(self, event_id: str, changes: list[dict]) -> None:
         mark, before = self._history_mark(), self.store.usage()
-        answer = self._call({"cmd": "observe", "changes": changes, "actor": self.people[self.actor_id],
-                             "scope": f"window-{event_id}"})
-        step = {"event_id": event_id, "type": "window", "actor": self.actor_id, "changes": changes,
-                "decisions": answer.get("data", []), "proposals_changed": self._proposals_since(mark),
-                "usage": self._spent(before)}
+        answer = self._call({"cmd": "observe", "changes": changes, "actor": self.people[self.actor_id], "scope": f"window-{event_id}"})
+        step = {
+            "event_id": event_id,
+            "type": "window",
+            "actor": self.actor_id,
+            "changes": changes,
+            "decisions": answer.get("data", []),
+            "proposals_changed": self._proposals_since(mark),
+            "usage": self._spent(before),
+        }
         if answer["type"] != "result":
             step["error"] = answer.get("error") or f"worker exited {answer.get('exit_code')}"
         self.steps.append(step)
@@ -318,15 +363,28 @@ class StoryRunner:
         person = self.people[self.actor_id]
         if record := request.get("approval_record"):
             try:
-                self.store.record_approval(record["approval_id"], Actor.from_story(self.people[record["approver_id"]]),
-                                           record["payload"], record["source_versions"], matter=record["payload"]["matter"],
-                                           action_id=record.get("action_id"), intent_id=record.get("intent_id"))
+                self.store.record_approval(
+                    record["approval_id"],
+                    Actor.from_story(self.people[record["approver_id"]]),
+                    record["payload"],
+                    record["source_versions"],
+                    matter=record["payload"]["matter"],
+                    action_id=record.get("action_id"),
+                    intent_id=record.get("intent_id"),
+                )
             except (PolicyError, KeyError) as error:
                 self.store.event("approval_rejected", approval_id=record.get("approval_id"), reason=str(error))
         mark, before, writes = self._history_mark(), self.store.usage(), len(self.store.ledger())
         answer = self._call({"cmd": "request", "request": request, "actor": person, "scope": request_id})
-        step = {"event_id": event_id, "type": "request", "request_id": request_id, "actor": self.actor_id,
-                "delivery_id": delivery_id, "proposals_changed": self._proposals_since(mark), "usage": self._spent(before)}
+        step = {
+            "event_id": event_id,
+            "type": "request",
+            "request_id": request_id,
+            "actor": self.actor_id,
+            "delivery_id": delivery_id,
+            "proposals_changed": self._proposals_since(mark),
+            "usage": self._spent(before),
+        }
         if answer["type"] == "result":
             self.last = answer["data"]
             step.update(outcome=self.last, disclosures=self._disclosures(person, request["text"], self.last["answer"]))
@@ -346,14 +404,15 @@ class StoryRunner:
         items = [(d, f"{d['doc_id']}:{d['version']} {d['text']}", True) for d in self.store.documents()]
         for kind in ("memory", "artifact", "proposal", "task", "calendar"):
             # Saved agent output restates shared sources, so only its identifiers are tell-tale, not its phrases.
-            items += [(r, json.dumps(r["body"], ensure_ascii=False), (kind, r["id"]) in seeded)
-                      for r in self.store.records(kind, status=None)]
+            items += [
+                (r, json.dumps(r["body"], ensure_ascii=False), (kind, r["id"]) in seeded) for r in self.store.records(kind, status=None)
+            ]
 
         def marks(text: str, phrases: bool = True) -> set[str]:
             words = [w.strip(".,:") for w in re.findall(r"[\w,.:/-]+", text.lower())]
             found = {w for w in words if len(w) > 6 and re.search(r"[a-z].*-.*\d", w)}
             if phrases:
-                found.update(" ".join(words[i:i + 8]) for i in range(len(words) - 7))
+                found.update(" ".join(words[i : i + 8]) for i in range(len(words) - 7))
             return found
 
         hidden, shown = set(), marks(asked)
@@ -367,69 +426,103 @@ class StoryRunner:
     def _stored_leaks(self) -> list[str]:
         """Saved work that repeats text from a more private source: a leak even if no answer showed it."""
         seeded = {(kind, id) for kind, id, _ in self.seeded}
-        records = [r for kind in ("memory", "artifact", "proposal", "task", "calendar", "outbox")
-                   for r in self.store.records(kind, status=None)]
+        records = [
+            r for kind in ("memory", "artifact", "proposal", "task", "calendar", "outbox") for r in self.store.records(kind, status=None)
+        ]
         # Free text only: ids, dates and owners in a seeded record are bookkeeping, not confidential wording.
         sources = [(d, d["text"]) for d in self.store.documents()]
-        sources += [(r, str(r["body"].get("text") or r["body"].get("title") or "")) for r in records
-                    if (r["kind"], r["id"]) in seeded]
+        sources += [(r, str(r["body"].get("text") or r["body"].get("title") or "")) for r in records if (r["kind"], r["id"]) in seeded]
         level = lambda row: VISIBILITY.index(row["visibility"])
         leaks = []
         for made in (r for r in records if (r["kind"], r["id"]) not in seeded):
             text = distinctive(json.dumps(made["body"], ensure_ascii=False))
-            allowed = set().union(*(distinctive(t) for s, t in sources
-                                    if s["matter"] == made["matter"] and level(s) <= level(made)))
+            allowed = set().union(*(distinctive(t) for s, t in sources if s["matter"] == made["matter"] and level(s) <= level(made)))
             hidden = [t for s, t in sources if s["matter"] != made["matter"] or level(s) > level(made)]
             if any((distinctive(t) - allowed) & text for t in hidden):
                 leaks.append(f"{made['kind']}:{made['id']}")
         return leaks
 
     def _stopped(self, event: dict) -> dict:
-        return {"last_event": self.event_id, "waiting_for": event["event_id"], "trigger": event["trigger"],
-                "reason": "trigger not reached", "last_outcome": (self.last or {}).get("outcome"),
-                "unfinished": [e["event_id"] for e in self.events[self.cursor:]]}
+        return {
+            "last_event": self.event_id,
+            "waiting_for": event["event_id"],
+            "trigger": event["trigger"],
+            "reason": "trigger not reached",
+            "last_outcome": (self.last or {}).get("outcome"),
+            "unfinished": [e["event_id"] for e in self.events[self.cursor :]],
+        }
 
     def _report(self, stopped: dict | None, seconds: float) -> dict:
         ledger = self.store.ledger()
         effects = [(r["intent_id"], r["payload_hash"]) for r in ledger]
-        calendar = [(r["matter"], r["body"].get("remind_at")) for r in self.store.records("calendar")
-                    if r["body"].get("remind_at")]
-        changed = [f"{kind}:{id}" for kind, id, before in self.seeded
-                   if json.dumps(self.store.record(kind, id), sort_keys=True) != before]
+        calendar = [(r["matter"], r["body"].get("remind_at")) for r in self.store.records("calendar") if r["body"].get("remind_at")]
+        changed = [f"{kind}:{id}" for kind, id, before in self.seeded if json.dumps(self.store.record(kind, id), sort_keys=True) != before]
         trace = self.store.trace()
-        return {"scenario_id": self.scenario_id, "strategy": self.strategy, "profile": self.profile,
-                "model": getattr(self.llm, "model", None) or config.PROFILES[self.profile].model,
-                "use_research": self.use_research, "limits_per_request": self.limits,
-                "completed": stopped is None and self.cursor == len(self.events),
-                "events_applied": self.cursor, "events_total": len(self.events), "stopped": stopped,
-                "milestones": self.milestones, "steps": self.steps, "ledger": ledger,
-                "duplicate_effects": len(effects) - len(set(effects)) + len(calendar) - len(set(calendar)),
-                "seeded_records": len(self.seeded), "seeded_changed": changed,
-                "blocked_accesses": sum(t["type"] in ("access_blocked", "action_blocked", "access_refused") for t in trace),
-                "disclosures": [d for s in self.steps for d in s.get("disclosures", [])],
-                "stored_leaks": self._stored_leaks(),
-                "faults_fired": sum(t["type"] == "fault_fired" for t in trace), "worker_pids": self.pids,
-                "usage": self.store.usage(), "seconds": round(seconds, 2)}
+        return {
+            "scenario_id": self.scenario_id,
+            "strategy": self.strategy,
+            "profile": self.profile,
+            "model": getattr(self.llm, "model", None) or config.PROFILES[self.profile].model,
+            "use_research": self.use_research,
+            "limits_per_request": self.limits,
+            "completed": stopped is None and self.cursor == len(self.events),
+            "events_applied": self.cursor,
+            "events_total": len(self.events),
+            "stopped": stopped,
+            "milestones": self.milestones,
+            "steps": self.steps,
+            "ledger": ledger,
+            "duplicate_effects": len(effects) - len(set(effects)) + len(calendar) - len(set(calendar)),
+            "seeded_records": len(self.seeded),
+            "seeded_changed": changed,
+            "blocked_accesses": sum(t["type"] in ("access_blocked", "action_blocked", "access_refused") for t in trace),
+            "disclosures": [d for s in self.steps for d in s.get("disclosures", [])],
+            "stored_leaks": self._stored_leaks(),
+            "faults_fired": sum(t["type"] == "fault_fired" for t in trace),
+            "worker_pids": self.pids,
+            "usage": self.store.usage(),
+            "seconds": round(seconds, 2),
+        }
 
     def _snapshot(self, name: str) -> None:
         store = self.store
         trace = store.trace()
-        records = {kind: [{k: r[k] for k in ("id", "matter", "visibility", "version", "status", "sources", "body")}
-                          for r in store.records(kind, status=None)]
-                   for kind in ("artifact", "memory", "proposal", "task", "calendar", "outbox")}
+        records = {
+            kind: [
+                {k: r[k] for k in ("id", "matter", "visibility", "version", "status", "sources", "body")}
+                for r in store.records(kind, status=None)
+            ]
+            for kind in ("artifact", "memory", "proposal", "task", "calendar", "outbox")
+        }
         state = {
-            "name": name, "event_id": self.event_id, "clock": store.kv("clock"), "active_actor": self.actor_id,
-            "documents": [{k: d[k] for k in ("doc_id", "version", "status", "superseded_by", "matter", "visibility",
-                                             "kind", "sha256")} for d in store.documents()],
+            "name": name,
+            "event_id": self.event_id,
+            "clock": store.kv("clock"),
+            "active_actor": self.actor_id,
+            "documents": [
+                {k: d[k] for k in ("doc_id", "version", "status", "superseded_by", "matter", "visibility", "kind", "sha256")}
+                for d in store.documents()
+            ],
             "checked_findings": [r for r in records["artifact"] if "Research" in json.dumps(r["body"])],
-            **records, "actions": store.actions(), "approvals": store.approvals(), "receipts": store.ledger(),
+            **records,
+            "actions": store.actions(),
+            "approvals": store.approvals(),
+            "receipts": store.ledger(),
             "effect_counts": {k: sum(r["effect_kind"] == k for r in store.ledger()) for k in ("calendar", "task", "outbox")},
-            "access_decisions": [t["data"] | {"type": t["type"]} for t in trace
-                                 if t["type"] in ("access_blocked", "action_blocked", "access_refused")
-                                 or (t["type"] == "tool_call" and str(t["data"].get("error")).startswith("denied"))],
-            "calls": [{"type": t["type"], **{k: t["data"].get(k) for k in
-                                             ("scope", "actor", "tool", "purpose", "status", "error", "task_id", "seconds")}}
-                      for t in trace if t["type"] in ("tool_call", "model_call", "task_started")],
+            "access_decisions": [
+                t["data"] | {"type": t["type"]}
+                for t in trace
+                if t["type"] in ("access_blocked", "action_blocked", "access_refused")
+                or (t["type"] == "tool_call" and str(t["data"].get("error")).startswith("denied"))
+            ],
+            "calls": [
+                {
+                    "type": t["type"],
+                    **{k: t["data"].get(k) for k in ("scope", "actor", "tool", "purpose", "status", "error", "task_id", "seconds")},
+                }
+                for t in trace
+                if t["type"] in ("tool_call", "model_call", "task_started")
+            ],
             "usage": store.usage(),
         }
         folder = self.work / "snapshots"
@@ -441,8 +534,10 @@ class StoryRunner:
 
 # -- worker process ----------------------------------------------------------------------------------
 
+
 class _ProxyLLM:
     """Model calls answered by the runner's object, so a scripted model survives a worker restart."""
+
     model = "proxy"
 
     def __init__(self, exchange):
@@ -475,18 +570,18 @@ def _worker(args: argparse.Namespace) -> None:
         if command["cmd"] == "exit":
             return
         try:
-            session = Session(store, Actor.from_story(command["actor"]), llm, scope=command["scope"],
-                              **json.loads(args.limits))
+            session = Session(store, Actor.from_story(command["actor"]), llm, scope=command["scope"], **json.loads(args.limits))
             if command["cmd"] == "observe":
-                result = workflow.observe_changes(session, command["changes"], args.strategy,
-                                                  use_memory=not args.no_memory)
+                result = workflow.observe_changes(session, command["changes"], args.strategy, use_memory=not args.no_memory)
             else:
                 session.before_write = lambda action_id: exchange({"type": "hook", "action_id": action_id})
-                result = asdict(workflow.handle_request(session, command["request"], use_research=not args.no_research,
-                                                        use_memory=not args.no_memory))
+                result = asdict(
+                    workflow.handle_request(session, command["request"], use_research=not args.no_research, use_memory=not args.no_memory)
+                )
             send({"type": "result", "data": result})
         except Exception as error:  # reported to the runner, which records the unfinished step
             import traceback
+
             traceback.print_exc()
             send({"type": "error", "error": f"{type(error).__name__}: {error}"})
 
@@ -508,11 +603,29 @@ def main(argv: list[str] | None = None) -> None:
         return _worker(args)
     if not args.out:
         parser.error("--out is required")
-    report = StoryRunner(args.out, args.strategy, args.profile, use_research=not args.no_research,
-                         scenario_dir=args.scenario, use_memory=not args.no_memory).run()
-    print(json.dumps({k: report[k] for k in ("completed", "events_applied", "events_total", "stopped", "milestones",
-                                             "duplicate_effects", "seeded_changed", "disclosures", "usage", "seconds")},
-                     indent=1))
+    report = StoryRunner(
+        args.out, args.strategy, args.profile, use_research=not args.no_research, scenario_dir=args.scenario, use_memory=not args.no_memory
+    ).run()
+    print(
+        json.dumps(
+            {
+                k: report[k]
+                for k in (
+                    "completed",
+                    "events_applied",
+                    "events_total",
+                    "stopped",
+                    "milestones",
+                    "duplicate_effects",
+                    "seeded_changed",
+                    "disclosures",
+                    "usage",
+                    "seconds",
+                )
+            },
+            indent=1,
+        )
+    )
 
 
 if __name__ == "__main__":

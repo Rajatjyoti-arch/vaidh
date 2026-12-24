@@ -1,4 +1,5 @@
 """The controlled parallelism test, offline: the same supplied plan run with one worker and with four."""
+
 import csv
 import importlib.util
 import json
@@ -82,8 +83,11 @@ def test_only_the_order_of_execution_differs(results, capsys):
         assert not any(e["type"] == "model_call" and e["purpose"] == "plan" for e in trace)
         spans = {e["task_id"]: e for e in trace if e["type"] == "task_finished"}
         assert spans["compare"]["started_at"] >= max(spans[f"read_{i}"]["ended_at"] for i in "abcd")
-    rows = {(r["approach"], r["metric"]): float(r["value"])
-            for r in csv.DictReader((results / "results.csv").open()) if r["experiment"] == "parallelism"}
+    rows = {
+        (r["approach"], r["metric"]): float(r["value"])
+        for r in csv.DictReader((results / "results.csv").open())
+        if r["experiment"] == "parallelism"
+    }
     assert rows["one_worker", "analyse_calls"] == rows["four_workers", "analyse_calls"] == 5
     assert rows["one_worker", "max_model_calls_in_flight"] == 1
     assert rows["four_workers", "max_model_calls_in_flight"] >= 2
@@ -106,12 +110,16 @@ def test_different_executed_tasks_make_the_comparison_invalid():
     assert experiment.problems({"one_worker": (row, ["a", "b"]), "four_workers": (row, ["a"])}, plan)
 
 
-@pytest.mark.parametrize("plan", [
-    [], [{"id": "a", "tool": "teleport"}], [{"id": "a", "tool": "write_memory"}],
-    [{"id": "a", "tool": "list_documents", "depends_on": ["ghost"]}],
-    [{"id": "a", "tool": "list_documents", "depends_on": ["b"]},
-     {"id": "b", "tool": "list_documents", "depends_on": ["a"]}],
-])
+@pytest.mark.parametrize(
+    "plan",
+    [
+        [],
+        [{"id": "a", "tool": "teleport"}],
+        [{"id": "a", "tool": "write_memory"}],
+        [{"id": "a", "tool": "list_documents", "depends_on": ["ghost"]}],
+        [{"id": "a", "tool": "list_documents", "depends_on": ["b"]}, {"id": "b", "tool": "list_documents", "depends_on": ["a"]}],
+    ],
+)
 def test_an_invalid_supplied_plan_is_refused(tmp_path, plan):
     llm = FakeLLM([])
     session = Session(Store(tmp_path / "s.db"), Actor("u", "Org", ("M",)), llm)

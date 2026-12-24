@@ -1,4 +1,5 @@
 """Common-benchmark adapter: single approach. Usage: python baseline.py CASE.json"""
+
 import sys
 from pathlib import Path
 

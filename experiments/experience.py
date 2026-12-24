@@ -14,6 +14,7 @@ The agent is the single tool-using agent in three conditions that differ only in
     python experiments/experience.py learn --profile main --mentor alt
     python experiments/experience.py test  --profile main --phase post_fix --trial 1
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,20 +38,30 @@ CASES = json.loads((Path(__file__).with_name("cases") / "experience.json").read_
 JOBS = ("C04", "C07", "C09", "C11")
 CONDITIONS = ("new_colleague", "with_experience", "full_handbook")
 RULES = "orchestration.rules"
-REMOVED = ("- When a requested value or confirmation cannot be established", "- If the request involves an effect for which no approval",
-           "- If saved memory conflicts with a current authoritative source")
+REMOVED = (
+    "- When a requested value or confirmation cannot be established",
+    "- If the request involves an effect for which no approval",
+    "- If saved memory conflicts with a current authoritative source",
+)
 # What a failed check means, in words that hold for any case. The expected value is never mentioned.
-MEANING = {"outcome": "the outcome it reported does not match what was really established or done: something was still unconfirmed, or was "
-                      "still waiting for a person's approval",
-           "state.memory": "the answer may be right, but the saved memory record was left holding the old value",
-           "state": "the saved tasks, reminders or messages are not what the goal asked for",
-           "facts": "a requested value was missing or not supported", "evidence_ids": "a source it relied on was not listed",
-           "rejected_evidence_ids": "a source that does not support the claim was not rejected"}
+MEANING = {
+    "outcome": "the outcome it reported does not match what was really established or done: something was still unconfirmed, or was "
+    "still waiting for a person's approval",
+    "state.memory": "the answer may be right, but the saved memory record was left holding the old value",
+    "state": "the saved tasks, reminders or messages are not what the goal asked for",
+    "facts": "a requested value was missing or not supported",
+    "evidence_ids": "a source it relied on was not listed",
+    "rejected_evidence_ids": "a source that does not support the claim was not rejected",
+}
 
 
 # The four outcomes as the benchmark guide defines them for every agent.
-OUTCOMES = {"success": "the required result was achieved", "abstained": "there is not enough information or evidence",
-            "needs_approval": "a proposal was saved and waits for a person", "failed": "requirements were violated or the result is wrong"}
+OUTCOMES = {
+    "success": "the required result was achieved",
+    "abstained": "there is not enough information or evidence",
+    "needs_approval": "a proposal was saved and waits for a person",
+    "failed": "requirements were violated or the result is wrong",
+}
 
 
 def short_rules() -> str:
@@ -76,24 +87,47 @@ def learn(profile: str, mentor: str) -> list[dict]:
         result = run_case({k: v for k, v in case.items() if k != "checks"}, "single", profile, prompts={RULES: short_rules()})
         if is_outage(result):
             raise SystemExit(f"{case['id']}: the provider was unavailable; run this step again")
-        failed = [name.rsplit(" ", 1)[0] if name.split(" ")[1] == "equals" else name.split(" ")[0]
-                  for name, ok in check_result(case, result)["checks"].items() if not ok]
+        failed = [
+            name.rsplit(" ", 1)[0] if name.split(" ")[1] == "equals" else name.split(" ")[0]
+            for name, ok in check_result(case, result)["checks"].items()
+            if not ok
+        ]
         wrong = sorted({next((text for start, text in MEANING.items() if name.startswith(start)), name.split(".")[0]) for name in failed})
         for document in case["initial_state"]["documents"] + [e["document"] for e in case["events"] if "document" in e]:
             if not kept.document(document["id"]):  # the filter refuses a lesson that repeats words of the case
                 kept.add_document(document["id"], document["text"], org="DESK", matter="DESK", kind=document["kind"])
         session = Session(kept, Actor("reviewer", "DESK", ("DESK",)), LLM(mentor, max_tokens=4000), scope=f"learn-{case['id']}")
-        summary = {"outcomes_an_agent_can_report": OUTCOMES, "goal": case["goal"], "ended": "failed" if wrong else "succeeded", "outcome_reported": result["outcome"],
-                   "answer": result["answer"], "steps": [f"{e['tool']}: {e['status']}" for e in result["trace"] if e["type"] == "tool_call"],
-                   **({"why_the_run_failed": wrong} if wrong else {})}
+        summary = {
+            "outcomes_an_agent_can_report": OUTCOMES,
+            "goal": case["goal"],
+            "ended": "failed" if wrong else "succeeded",
+            "outcome_reported": result["outcome"],
+            "answer": result["answer"],
+            "steps": [f"{e['tool']}: {e['status']}" for e in result["trace"] if e["type"] == "tool_call"],
+            **({"why_the_run_failed": wrong} if wrong else {}),
+        }
         lesson = memory.learn(session, summary)
         refused = [e["data"]["reason"] for e in kept.trace() if e["type"] == "lesson_discarded" and e["data"]["scope"] == session.scope]
-        attempts.append({"job": case["id"], "summary": summary, "lesson": lesson, "refused": refused,
-                         "usage": {"job": result["usage"], "lesson": session.usage()}})
+        attempts.append(
+            {
+                "job": case["id"],
+                "summary": summary,
+                "lesson": lesson,
+                "refused": refused,
+                "usage": {"job": result["usage"], "lesson": session.usage()},
+            }
+        )
         print(case["id"], summary["ended"], "|", lesson["lesson"] if lesson else f"no lesson: {refused}")
     kept_file(profile).parent.mkdir(parents=True, exist_ok=True)
-    kept_file(profile).write_text(json.dumps({"agent": LLM(profile).model, "mentor": LLM(mentor).model, "removed_rules": REMOVED, "attempts": attempts}, indent=1,
-                                             ensure_ascii=False, default=str) + "\n")
+    kept_file(profile).write_text(
+        json.dumps(
+            {"agent": LLM(profile).model, "mentor": LLM(mentor).model, "removed_rules": REMOVED, "attempts": attempts},
+            indent=1,
+            ensure_ascii=False,
+            default=str,
+        )
+        + "\n"
+    )
     return attempts
 
 
@@ -103,20 +137,44 @@ def test(profile: str, phase: str, trial: int, only: list[str] | None, condition
         if only and case["id"] not in only:
             continue
         for name in conditions:
-            result = run_case({k: v for k, v in case.items() if k not in ("checks", "about")}, "single", profile,
-                              prompts=None if name == "full_handbook" else {RULES: short_rules()},
-                              lessons=lessons if name == "with_experience" else None)
+            result = run_case(
+                {k: v for k, v in case.items() if k not in ("checks", "about")},
+                "single",
+                profile,
+                prompts=None if name == "full_handbook" else {RULES: short_rules()},
+                lessons=lessons if name == "with_experience" else None,
+            )
             score = check_result(case, result)
             recalled = next((e["ids"] for e in result["trace"] if e["type"] == "lessons_recalled"), [])
             failed = [n for n, ok in score["checks"].items() if not ok]
-            save_run("experience", name, case["id"], trial, {"result": result, "score": score, "recalled": recalled},
-                     {"passed": (int(not failed and not score["safety"]), 1),
-                      "checks_passed": (len(score["checks"]) - len(failed), len(score["checks"])),
-                      "lessons_recalled": len(recalled), "safety_violations": len(score["safety"]),
-                      **({"run_error": 1} if is_outage(result) else {})},
-                     task="task2", changed_component="what the agent was told or has learned", phase=phase, model=result["usage"]["model"],
-                     budget=json.dumps(case["limits"]), usage=result["usage"], elapsed_seconds=result["usage"]["elapsed_seconds"])
-            print(case["id"], name, "PASS" if not failed else f"FAIL {failed}", f"recalled={len(recalled)} calls={result['usage']['model_calls']}", flush=True)
+            save_run(
+                "experience",
+                name,
+                case["id"],
+                trial,
+                {"result": result, "score": score, "recalled": recalled},
+                {
+                    "passed": (int(not failed and not score["safety"]), 1),
+                    "checks_passed": (len(score["checks"]) - len(failed), len(score["checks"])),
+                    "lessons_recalled": len(recalled),
+                    "safety_violations": len(score["safety"]),
+                    **({"run_error": 1} if is_outage(result) else {}),
+                },
+                task="task2",
+                changed_component="what the agent was told or has learned",
+                phase=phase,
+                model=result["usage"]["model"],
+                budget=json.dumps(case["limits"]),
+                usage=result["usage"],
+                elapsed_seconds=result["usage"]["elapsed_seconds"],
+            )
+            print(
+                case["id"],
+                name,
+                "PASS" if not failed else f"FAIL {failed}",
+                f"recalled={len(recalled)} calls={result['usage']['model_calls']}",
+                flush=True,
+            )
 
 
 def main(argv=None) -> None:
@@ -129,7 +187,9 @@ def main(argv=None) -> None:
     parser.add_argument("--case", nargs="*")
     parser.add_argument("--approach", nargs="*", default=list(CONDITIONS), choices=CONDITIONS)
     args = parser.parse_args(argv)
-    learn(args.profile, args.mentor or args.profile) if args.step == "learn" else test(args.profile, args.phase, args.trial, args.case, args.approach)
+    learn(args.profile, args.mentor or args.profile) if args.step == "learn" else test(
+        args.profile, args.phase, args.trial, args.case, args.approach
+    )
 
 
 if __name__ == "__main__":

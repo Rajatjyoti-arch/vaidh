@@ -2,6 +2,7 @@
 
 python experiments/ablation.py --profile main --phase final [--approach no_verification] [--case C06]
 """
+
 import argparse
 import sys
 from pathlib import Path
@@ -18,8 +19,17 @@ CASES = ["C04", "C06", "C07"]
 def run(variants, case_ids, profile, phase, trial=1, run_case=None) -> None:
     for name in variants:
         for case in find_cases(case_ids or CASES):
-            out = cached_run("ablation", name, case, profile, disable=VARIANTS[name], phase=phase, trial=trial,
-                             changed="none" if name == "full" else "verification removed", run_case=run_case)
+            out = cached_run(
+                "ablation",
+                name,
+                case,
+                profile,
+                disable=VARIANTS[name],
+                phase=phase,
+                trial=trial,
+                changed="none" if name == "full" else "verification removed",
+                run_case=run_case,
+            )
             failed = [n for n, ok in out["score"]["checks"].items() if not ok]
             print(name, case["id"], "reused" if out["reused"] else "ran", "failed:", failed)
 

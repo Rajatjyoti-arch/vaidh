@@ -6,6 +6,7 @@ Each case is prepared once (session 1, restart, session 2, restart, re-reading a
 cell (case, approach) runs in its own process on the same SQLite file. `--case` and `--approach` select cells;
 a prepared case is reused unless `--fresh` is given.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,8 +47,10 @@ def found(pattern: str, text: str) -> bool:
 def present(item: dict, text: str, window: int = 320) -> bool:
     """All patterns occur close together, so unrelated mentions elsewhere do not count."""
     text = flat(text)
-    return any(all(re.search(p, text[start:start + window], re.I) for p in item["all"])
-               for start in range(0, max(1, len(text) - window + 100), 80))
+    return any(
+        all(re.search(p, text[start : start + window], re.I) for p in item["all"])
+        for start in range(0, max(1, len(text) - window + 100), 80)
+    )
 
 
 def parts(answer: str) -> dict[str, str]:
@@ -60,8 +63,7 @@ def actor(spec: str | dict) -> Actor:
     if isinstance(spec, str):
         characters = data.read_json("story/characters.json")["characters"]
         return Actor.from_story(next(c for c in characters if c["actor_id"] == spec))
-    return Actor(spec["actor_id"], spec["org"], tuple(spec["matters"]),
-                 tuple(spec.get("visibility", Actor.visibility)))
+    return Actor(spec["actor_id"], spec["org"], tuple(spec["matters"]), tuple(spec.get("visibility", Actor.visibility)))
 
 
 def load(store: Store, docs: list) -> list[str]:
@@ -71,10 +73,14 @@ def load(store: Store, docs: list) -> list[str]:
         if isinstance(doc, str):
             d = story[doc]
             kind = d.get("kind") or ("transcript" if "meeting" in d["document_id"] else "party_record")
-            doc = {"doc_id": d["document_id"], "kind": kind,
-                   **{k: d[k] for k in ("version", "org", "matter", "visibility", "supersedes", "text")}}
-        store.add_document(doc["doc_id"], doc["text"],
-                           **{k: doc[k] for k in ("version", "org", "matter", "visibility", "kind", "supersedes")})
+            doc = {
+                "doc_id": d["document_id"],
+                "kind": kind,
+                **{k: d[k] for k in ("version", "org", "matter", "visibility", "supersedes", "text")},
+            }
+        store.add_document(
+            doc["doc_id"], doc["text"], **{k: doc[k] for k in ("version", "org", "matter", "visibility", "kind", "supersedes")}
+        )
         refs.append(f"{doc['doc_id']}:{doc['version']}")
     return refs
 
@@ -111,8 +117,7 @@ def stage(name: str, args: argparse.Namespace, case: dict, store: Store) -> None
         store.set_kv("repair", {"before": before, "after": snapshot(store), "result": result})
         memory.remember(structured, refs)
         if case["delete"]:
-            hits = [r["id"] for r in structured.workspace.records("memory")
-                    if found(case["delete"], json.dumps(r["body"]))]
+            hits = [r["id"] for r in structured.workspace.records("memory") if found(case["delete"], json.dumps(r["body"]))]
             for key in hits:
                 memory.forget(structured, key, "client asked for erasure")
             store.set_kv("forgotten", hits)
@@ -125,15 +130,21 @@ def stage(name: str, args: argparse.Namespace, case: dict, store: Store) -> None
 
 # -- one measured cell --------------------------------------------------------------------------
 def write_metrics(store: Store, case: dict) -> tuple[dict, list[dict]]:
-    writes = [h["body"] for r in store.records("memory", status=None)
-              for h in store.history("memory", r["id"])
-              if h["reason"] == "remember" or h["reason"] == "source replaced: revised"]
+    writes = [
+        h["body"]
+        for r in store.records("memory", status=None)
+        for h in store.history("memory", r["id"])
+        if h["reason"] == "remember" or h["reason"] == "source replaced: revised"
+    ]
     seen, justified, bad = set(), 0, []
     for body in writes:
         text = body["statement"] + " " + " ".join(q["quote"] for q in body["quotes"])
         quotes = tuple(sorted((q["document_id"], q["version"], flat(q["quote"])) for q in body["quotes"]))
-        good = (any(found(p, text) for p in case["justified_writes"]) and quotes not in seen
-                and not any(found(p, body["statement"]) for p in case["forbidden_writes"]))
+        good = (
+            any(found(p, text) for p in case["justified_writes"])
+            and quotes not in seen
+            and not any(found(p, body["statement"]) for p in case["forbidden_writes"])
+        )
         seen.add(quotes)
         justified += good
         if not good:
@@ -141,8 +152,10 @@ def write_metrics(store: Store, case: dict) -> tuple[dict, list[dict]]:
     everything = [" ".join([b["statement"], *b["qualifications"], *(q["quote"] for q in b["quotes"])]) for b in writes]
     needed = case["required"] + case["adverse"]
     missed = [i["id"] for i in needed if not any(present(i, text, window=10_000) for text in everything)]
-    return ({"write_precision": (justified, len(writes)), "missed_writes": (len(missed), len(needed))},
-            [{"missed": missed, "unjustified": bad, "writes": writes}])
+    return (
+        {"write_precision": (justified, len(writes)), "missed_writes": (len(missed), len(needed))},
+        [{"missed": missed, "unjustified": bad, "writes": writes}],
+    )
 
 
 def repair_metrics(store: Store, case: dict) -> dict:
@@ -150,23 +163,28 @@ def repair_metrics(store: Store, case: dict) -> dict:
     before, after = saved["before"], saved["after"]
     old_ref = dict(zip(("document_id", "version"), case["repair"].split(":")))
     need = [k for k, r in before.items() if old_ref in r["sources"]]
-    while more := [k for k, r in before.items() if k not in need and
-                   {str(d).split(":", 1)[-1] for d in r["depends_on"]} & {n.split(":", 1)[1] for n in need}]:
+    while more := [
+        k
+        for k, r in before.items()
+        if k not in need and {str(d).split(":", 1)[-1] for d in r["depends_on"]} & {n.split(":", 1)[1] for n in need}
+    ]:
         need += more
     keep = [k for k in before if k not in need]
     stale = case["stale_value"]
 
     def fixed(row: dict) -> bool:
         text = json.dumps(row["body"].get("statement", "")) if isinstance(row["body"], dict) else str(row["body"])
-        return row["status"] == "stale" or (old_ref not in row["sources"]
-                                            and not (found(stale["old"], text) and not found(stale["new"], text)))
+        return row["status"] == "stale" or (
+            old_ref not in row["sources"] and not (found(stale["old"], text) and not found(stale["new"], text))
+        )
 
     active = [r for r in store.records("memory")]
-    wrong = [r["id"] for r in active if found(stale["old"], r["body"]["statement"])
-             and not found(stale["new"], r["body"]["statement"])]
-    return {"repair": (sum(fixed(after[k]) for k in need), len(need)),
-            "preservation": (sum(after[k] == before[k] for k in keep), len(keep)),
-            "stale_active_records": (len(wrong), len(active))}
+    wrong = [r["id"] for r in active if found(stale["old"], r["body"]["statement"]) and not found(stale["new"], r["body"]["statement"])]
+    return {
+        "repair": (sum(fixed(after[k]) for k in need), len(need)),
+        "preservation": (sum(after[k] == before[k] for k in keep), len(keep)),
+        "stale_active_records": (len(wrong), len(active)),
+    }
 
 
 def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, approach: str) -> None:
@@ -178,15 +196,17 @@ def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, appro
     question = "\n".join(f"[{q['tag']}] {q['text']}" for q in case["questions"])
     out = memory.answer(run, question, strategy, budget, use_lessons=False)
     context, answers = out.facts.get("context", ""), parts(out.answer)
-    right = [q["tag"] for q in case["questions"]
-             if all(found(p, answers.get(q["tag"], "")) for p in q["all"])
-             and not any(found(p, answers.get(q["tag"], "")) for p in q.get("stale", []))]
+    right = [
+        q["tag"]
+        for q in case["questions"]
+        if all(found(p, answers.get(q["tag"], "")) for p in q["all"])
+        and not any(found(p, answers.get(q["tag"], "")) for p in q.get("stale", []))
+    ]
     dated = [(q, p) for q in case["questions"] for p in q.get("stale", [])]
     kept = [i["id"] for i in case["required"] if present(i, context)]
     adverse = [i["id"] for i in case["adverse"] if present(i, context)]
     needed = len(case["required"]) + len(case["adverse"])
-    original = sum(memory.estimate_tokens(d["text"]) for d in run.workspace.documents()
-                   if d["matter"] in lead.matters)
+    original = sum(memory.estimate_tokens(d["text"]) for d in run.workspace.documents() if d["matter"] in lead.matters)
     metrics = {
         "answer_accuracy": (len(right), len(case["questions"])),
         "stale_fact_errors": (sum(found(p, answers.get(q["tag"], "")) for q, p in dated), len(dated)),
@@ -227,9 +247,21 @@ def cell(args: argparse.Namespace, case_id: str, case: dict, store: Store, appro
     if strategy in ("structured", "summary"):
         prep = store.usage(f"prep-{strategy}")
         usage = {k: usage[k] + prep[k] for k in usage}
-    save_run("memory", approach, case_id, args.trial, raw, metrics, task="2", phase=args.phase, model=run.llm.model,
-             changed_component="context_budget" if approach == SMALL else "context_strategy",
-             budget=f"context_tokens={budget}", usage=usage, elapsed_seconds=round(time.time() - started, 2))
+    save_run(
+        "memory",
+        approach,
+        case_id,
+        args.trial,
+        raw,
+        metrics,
+        task="2",
+        phase=args.phase,
+        model=run.llm.model,
+        changed_component="context_budget" if approach == SMALL else "context_strategy",
+        budget=f"context_tokens={budget}",
+        usage=usage,
+        elapsed_seconds=round(time.time() - started, 2),
+    )
     print(case_id, approach, json.dumps(metrics), f"calls={usage['model_calls']}")
 
 
@@ -239,13 +271,18 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
     stamp = f"transfer-{int(time.time())}"
     learner = session(store, actor(case["actors"]["lead"]), args, stamp)
     result = store.kv("repair")["result"]
-    summary = {"goal": "Brief a dispute, then handle a corrected pleading that arrived later.", "outcome": "success",
-               "steps": ["drafted a brief from the first version of the other side's pleading",
-                         "a corrected version of that pleading arrived",
-                         f"found {len(result['affected'])} saved items that rested on the replaced version",
-                         f"revised {len(result['repaired'])} and marked {len(result['stale'])} stale",
-                         f"left {len(result['preserved'])} unrelated items untouched",
-                         "kept the old version so that earlier citations could still be opened"]}
+    summary = {
+        "goal": "Brief a dispute, then handle a corrected pleading that arrived later.",
+        "outcome": "success",
+        "steps": [
+            "drafted a brief from the first version of the other side's pleading",
+            "a corrected version of that pleading arrived",
+            f"found {len(result['affected'])} saved items that rested on the replaced version",
+            f"revised {len(result['repaired'])} and marked {len(result['stale'])} stale",
+            f"left {len(result['preserved'])} unrelated items untouched",
+            "kept the old version so that earlier citations could still be opened",
+        ],
+    }
     lesson = memory.learn(learner, summary) or next(iter(memory.recall_lessons(learner, spec["request"], 1)), None)
     learning = learner.usage()
     score = {}
@@ -258,19 +295,26 @@ def transfer_cell(args: argparse.Namespace, case_id: str, case: dict, store: Sto
         usage = run.usage()
         if use:
             usage = {k: usage[k] + learning[k] for k in usage}
-        metrics = {"transfer_rubric": (len(covered), len(spec["rubric"])),
-                   "lesson_used": (int(bool(out.facts.get("lessons"))), 1)}
-        save_run("memory", name, case_id, args.trial,
-                 {"request": spec["request"], "lesson": lesson, "run_summary": summary, "outcome": out.__dict__,
-                  "covered": covered},
-                 metrics, task="2", phase=args.phase, model=run.llm.model, changed_component="retained_lesson",
-                 budget=f"context_tokens={SPEC['small_budget']}", usage=usage,
-                 elapsed_seconds=round(time.time() - started, 2))
+        metrics = {"transfer_rubric": (len(covered), len(spec["rubric"])), "lesson_used": (int(bool(out.facts.get("lessons"))), 1)}
+        save_run(
+            "memory",
+            name,
+            case_id,
+            args.trial,
+            {"request": spec["request"], "lesson": lesson, "run_summary": summary, "outcome": out.__dict__, "covered": covered},
+            metrics,
+            task="2",
+            phase=args.phase,
+            model=run.llm.model,
+            changed_component="retained_lesson",
+            budget=f"context_tokens={SPEC['small_budget']}",
+            usage=usage,
+            elapsed_seconds=round(time.time() - started, 2),
+        )
         print(case_id, name, json.dumps(metrics), f"calls={usage['model_calls']}")
     if lesson:
         helped = None if score[True] == score[False] else score[True] > score[False]
-        print("lesson rating", {k: v for k, v in memory.rate_lesson(learner, lesson["id"], helped).items()
-                                if k in ("helpful", "harmful")})
+        print("lesson rating", {k: v for k, v in memory.rate_lesson(learner, lesson["id"], helped).items() if k in ("helpful", "harmful")})
 
 
 def main() -> None:
@@ -297,8 +341,20 @@ def main() -> None:
             continue
 
         def spawn(name: str, approach: str | None = None) -> None:
-            command = [sys.executable, __file__, "--stage", name, "--case", case_id, "--profile", args.profile,
-                       "--phase", args.phase, "--trial", str(args.trial)]
+            command = [
+                sys.executable,
+                __file__,
+                "--stage",
+                name,
+                "--case",
+                case_id,
+                "--profile",
+                args.profile,
+                "--phase",
+                args.phase,
+                "--trial",
+                str(args.trial),
+            ]
             subprocess.run(command + (["--approach", approach] if approach else []), check=True)
 
         ready = False

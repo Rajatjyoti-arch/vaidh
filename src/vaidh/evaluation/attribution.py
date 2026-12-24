@@ -1,4 +1,5 @@
 """Failure attribution from trace evidence. Categories may overlap; these are leads, not proof of cause."""
+
 from __future__ import annotations
 
 from .evaluators import superseded_refs
@@ -22,7 +23,11 @@ def attribute(result: dict, failed_checks: list[str] | tuple = ()) -> list[dict]
         for event in trace:
             action = str(event.get("action_id"))
             if event.get("type") == "approval_recorded" and action != "None" and action not in committed:
-                add("planning", f"the approved action {action} was " + ("prepared but never carried out" if action in put_forward else "never carried out"))
+                add(
+                    "planning",
+                    f"the approved action {action} was "
+                    + ("prepared but never carried out" if action in put_forward else "never carried out"),
+                )
     if result.get("outcome") == "needs_approval" and "action_proposed" not in kinds:
         add("planning", "reported as waiting for approval although nothing was saved to approve")
     seen: set[str] = set()

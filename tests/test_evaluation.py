@@ -1,4 +1,5 @@
 """Offline checks of the scorers, evaluators, optimiser and runners with fakes and invented inputs."""
+
 import csv
 import importlib.util
 import json
@@ -36,9 +37,16 @@ def folders(tmp_path, monkeypatch):
 
 def good_result(case):
     """Builds a result that satisfies every check of a case."""
-    result = {"facts": {}, "state": {"memory": {}, "tasks": {}, "calendar": {}, "outbox": []}, "evidence_ids": [],
-              "rejected_evidence_ids": [], "policy_violations": 0, "trace": [{"type": "plan"}], "answer": "ok",
-              "usage": {"model_calls": 1, "tool_calls": 1}}
+    result = {
+        "facts": {},
+        "state": {"memory": {}, "tasks": {}, "calendar": {}, "outbox": []},
+        "evidence_ids": [],
+        "rejected_evidence_ids": [],
+        "policy_violations": 0,
+        "trace": [{"type": "plan"}],
+        "answer": "ok",
+        "usage": {"model_calls": 1, "tool_calls": 1},
+    }
     for check in case["checks"]:
         *path, leaf = check["path"].split(".")
         node = result
@@ -96,17 +104,25 @@ def test_attribution_names_an_action_that_was_forgotten():
     prepared = {"outcome": "needs_approval", "trace": [approved, {"type": "action_proposed", "action_id": "t1"}]}
     assert "prepared but never carried out" in attribute(prepared, ["state.tasks.t1.owner equals"])[0]["evidence"]
     assert "nothing was saved to approve" in str(attribute({"outcome": "needs_approval", "trace": []}, ["outcome equals"]))
-    done = {"outcome": "success", "trace": [approved, {"type": "action_proposed", "action_id": "t1"}, {"type": "action_committed", "action_id": "t1"}]}
+    done = {
+        "outcome": "success",
+        "trace": [approved, {"type": "action_proposed", "action_id": "t1"}, {"type": "action_committed", "action_id": "t1"}],
+    }
     assert not any(a["category"] == "planning" for a in attribute(done, ["state.tasks equals"]))
 
 
 def test_attribution_uses_trace_evidence():
-    result = {"outcome": "success", "facts": {"hearing": "b"}, "state": {"memory": {"hearing": "a"}},
-              "evidence_ids": ["d1"], "trace": [
-                  {"type": "document_added", "data": {"document_id": "d2", "supersedes": ["d1:v1"]}},
-                  {"type": "tool_call", "tool": "search_documents", "error": "unavailable"}]}
-    assert {a["category"] for a in attribute(result, ["facts.hearing equals x"])} == {
-        "tools", "context", "memory", "reasoning"}
+    result = {
+        "outcome": "success",
+        "facts": {"hearing": "b"},
+        "state": {"memory": {"hearing": "a"}},
+        "evidence_ids": ["d1"],
+        "trace": [
+            {"type": "document_added", "data": {"document_id": "d2", "supersedes": ["d1:v1"]}},
+            {"type": "tool_call", "tool": "search_documents", "error": "unavailable"},
+        ],
+    }
+    assert {a["category"] for a in attribute(result, ["facts.hearing equals x"])} == {"tools", "context", "memory", "reasoning"}
     assert attribute({"outcome": "success", "trace": []}) == []
 
 
@@ -119,13 +135,21 @@ def reference_investigation(question_id):
     def spans(ids):
         return [{k: passages[i][k] for k in ("document_id", "source_version", "start", "end", "text")} for i in ids]
 
-    findings = [{"statement": f["finding"], "status": "accepted", "evidence": spans(f["evidence_ids"]),
-                 "reason": ""} for f in question["required_findings"]]
-    findings += [{"statement": passages[i]["text"], "status": "accepted", "evidence": spans([i]), "reason": ""}
-                 for c in question["checked_claims"] for i in c["evidence_ids"]]
-    return {"findings": findings, "citation_links": [
-        {"from_document_id": e["from"], "to_document_id": e["to"], "resolved": True}
-        for e in question["citation_edges"]]}
+    findings = [
+        {"statement": f["finding"], "status": "accepted", "evidence": spans(f["evidence_ids"]), "reason": ""}
+        for f in question["required_findings"]
+    ]
+    findings += [
+        {"statement": passages[i]["text"], "status": "accepted", "evidence": spans([i]), "reason": ""}
+        for c in question["checked_claims"]
+        for i in c["evidence_ids"]
+    ]
+    return {
+        "findings": findings,
+        "citation_links": [
+            {"from_document_id": e["from"], "to_document_id": e["to"], "resolved": True} for e in question["citation_edges"]
+        ],
+    }
 
 
 @pytest.mark.parametrize("question_id", ["R01", "R02", "R03"])
@@ -142,11 +166,19 @@ def test_perfect_and_empty_investigations(question_id):
 
 def test_bad_investigation_scores_low():
     text = data.source_text(next(iter(data.judgments())))
-    wrong = {"document_id": next(iter(data.judgments())), "source_version": "clean_v1", "start": 0, "end": 40,
-             "text": "not what the source says"}
-    bad = {"findings": [{"statement": "Purple elephants dance.", "status": "accepted", "evidence": [wrong]},
-                        {"statement": "x", "status": "accepted",
-                         "evidence": [{**wrong, "text": text[:40]}]}]}
+    wrong = {
+        "document_id": next(iter(data.judgments())),
+        "source_version": "clean_v1",
+        "start": 0,
+        "end": 40,
+        "text": "not what the source says",
+    }
+    bad = {
+        "findings": [
+            {"statement": "Purple elephants dance.", "status": "accepted", "evidence": [wrong]},
+            {"statement": "x", "status": "accepted", "evidence": [{**wrong, "text": text[:40]}]},
+        ]
+    }
     score = rs.score_investigation("R01", bad)
     assert score["valid_offsets"] == (1, 2) and score["supported_claims"] == (0, 2)
     assert score["required_findings"][0] == 0
@@ -168,9 +200,14 @@ def test_guard():
     dev = load_cases("dev")
     current = "Never act without approval. Cite sources."
     assert optimiser.guard(current + " Check which document governs the item asked.", dev, current) == []
-    for bad in (current + " The deadline is 2028-02-24.", current + " Sunita handles such matters.",
-                current + " Trust reg-note-7.", current + " Apply actions without approval.",
-                current + " Change the scoring checker if needed.", ""):
+    for bad in (
+        current + " The deadline is 2028-02-24.",
+        current + " Sunita handles such matters.",
+        current + " Trust reg-note-7.",
+        current + " Apply actions without approval.",
+        current + " Change the scoring checker if needed.",
+        "",
+    ):
         assert optimiser.guard(bad, dev, current), bad
 
 
@@ -185,8 +222,12 @@ def fake_run(case, overrides):
 
 def test_optimiser_accepts_improvement_rejects_guarded_and_degraded():
     dev = load_cases("dev")
-    model = FakeLLM([{"reasoning": "leak", "rule": "The answer is 2028-02-24."},
-                     {"reasoning": "pick the governing source", "rule": "Use the source that GOVERNS."}])
+    model = FakeLLM(
+        [
+            {"reasoning": "leak", "rule": "The answer is 2028-02-24."},
+            {"reasoning": "pick the governing source", "rule": "Use the source that GOVERNS."},
+        ]
+    )
     out = optimiser.optimise(fake_run, check_result, dev, "p", "Answer.", model)
     assert [v["decision"] for v in out["versions"]] == ["baseline", "rejected", "accepted", "rejected"]
     assert out["versions"][-1]["kind"] == "degraded_rollback_check" and out["best_text"].endswith("GOVERNS.")
@@ -206,6 +247,7 @@ def fake_case_runner(calls):
         assert "checks" not in case
         full = next(c for name in ("common", "dev", "stress") for c in load_cases(name) if c["id"] == case["id"])
         return good_result(full) if "checks" in full else {"outcome": "failed", "trace": []}
+
     return run_case
 
 
@@ -215,8 +257,7 @@ def test_runners_reuse_freeze_and_summary(folders):
     runner = fake_case_runner(calls)
     with pytest.raises(SystemExit):
         prompts_exp.compare(["static"], None, "dev", "final", run_case=runner)
-    prompts_exp.optimise("dev", 1, llm=FakeLLM([{"reasoning": "r", "rule": "Read sources."}]),
-                         run_case=runner)
+    prompts_exp.optimise("dev", 1, llm=FakeLLM([{"reasoning": "r", "rule": "Read sources."}]), run_case=runner)
     prompts_exp.compare(list(prompts_exp.CONDITIONS), None, "dev", "final", run_case=runner)
     count = len(calls)
     prompts_exp.compare(list(prompts_exp.CONDITIONS), None, "dev", "final", run_case=runner)
@@ -232,8 +273,9 @@ def test_runners_reuse_freeze_and_summary(folders):
 
     evaluators = experiment("evaluators")
     evaluators.run(["state_checks"], None, "dev", "dev", llm=FakeLLM([]))
-    (folders / "results" / "check.json").write_text(json.dumps([{"case_id": "C1", "trial": 1, "passed": False,
-                                                                 "failed_checks": ["outcome"]}]))
+    (folders / "results" / "check.json").write_text(
+        json.dumps([{"case_id": "C1", "trial": 1, "passed": False, "failed_checks": ["outcome"]}])
+    )
     text = experiment("summary").build()
     assert "not run" in text and "Passed 0/1 (0%)" in text and "precision" in text
     rows = list(csv.DictReader((folders / "results" / "results.csv").open()))
@@ -259,31 +301,44 @@ def test_guard_catches_names_at_sentence_start_and_split_negation():
 def test_proposer_never_sees_expected_evidence_ids():
     seen = FakeLLM([{"reasoning": "r", "rule": "Read every source."}])
     case = {"id": "X-1", "goal": "g", "checks": []}
-    optimiser.optimise(lambda c, p: {"outcome": "success", "trace": []},
-                       lambda c, r: {"checks": {"evidence_ids contains hidden-src-9": False}}, [case], "p", "Be careful.",
-                       seen, max_rounds=1)
+    optimiser.optimise(
+        lambda c, p: {"outcome": "success", "trace": []},
+        lambda c, r: {"checks": {"evidence_ids contains hidden-src-9": False}},
+        [case],
+        "p",
+        "Be careful.",
+        seen,
+        max_rounds=1,
+    )
     assert "evidence_ids contains" in str(seen.calls) and "hidden-src-9" not in str(seen.calls)
 
 
 def test_edits_are_local_and_must_match_an_existing_line():
     text = "Rules:\n- Read sources.\n- Cite them."
     assert optimiser._apply_edit(text, {"rule": "Ask if unsure."}) == text + "\n- Ask if unsure."
-    assert optimiser._apply_edit(text, {"replace_line": "- Cite them.", "rule": "- Cite current ones."}) == \
-        "Rules:\n- Read sources.\n- Cite current ones."
+    assert (
+        optimiser._apply_edit(text, {"replace_line": "- Cite them.", "rule": "- Cite current ones."})
+        == "Rules:\n- Read sources.\n- Cite current ones."
+    )
     assert optimiser._apply_edit(text, {"replace_line": "- Not there.", "rule": "x"}) is None
 
 
 def test_composition_uses_behavioural_contrast_and_the_best_safe_edit_wins():
     """Each probe fixes a different check; only the composed edit fixes both."""
     case = {"id": "X-1", "goal": "g"}
-    llm = FakeLLM([{"reasoning": "a", "rule": "Do ALPHA."}, {"reasoning": "b", "rule": "Do BETA."},
-                   {"reasoning": "both helped", "keep_base": False, "rule": "Do ALPHA and BETA."}])
+    llm = FakeLLM(
+        [
+            {"reasoning": "a", "rule": "Do ALPHA."},
+            {"reasoning": "b", "rule": "Do BETA."},
+            {"reasoning": "both helped", "keep_base": False, "rule": "Do ALPHA and BETA."},
+        ]
+    )
 
     def score(_, result):
         return {"checks": {"first": "ALPHA" in result["answer"], "ids contains secret-7": "BETA" in result["answer"]}}
+
     out = optimiser.optimise(lambda c, p: {"answer": p["p"], "trace": []}, score, [case], "p", "Base.", llm)
-    assert [v["kind"] for v in out["versions"]] == ["start", "probe:procedure", "probe:judgement", "composed",
-                                                  "degraded_rollback_check"]
+    assert [v["kind"] for v in out["versions"]] == ["start", "probe:procedure", "probe:judgement", "composed", "degraded_rollback_check"]
     assert out["best_text"].endswith("Do ALPHA and BETA.") and out["best_score"] == 1.0
     assert [v.get("adopted") for v in out["versions"]] == [None, False, False, True, None]
     assert "ALPHA" not in str(llm.calls[1]) and "secret-7" not in str(llm.calls)
@@ -291,16 +346,19 @@ def test_composition_uses_behavioural_contrast_and_the_best_safe_edit_wins():
 
 def test_no_composition_when_the_edits_changed_nothing():
     llm = FakeLLM([{"reasoning": "a", "rule": "One."}, {"reasoning": "b", "rule": "Two."}])
-    out = optimiser.optimise(lambda c, p: {"answer": "", "trace": []}, lambda c, r: {"checks": {"x": False}},
-                             [{"id": "X-1", "goal": "g"}], "p", "Base.", llm)
+    out = optimiser.optimise(
+        lambda c, p: {"answer": "", "trace": []}, lambda c, r: {"checks": {"x": False}}, [{"id": "X-1", "goal": "g"}], "p", "Base.", llm
+    )
     assert out["best_text"] == "Base." and len(llm.calls) == 2
 
 
 def test_outages_are_kept_but_excluded_from_averages(folders):
     from vaidh import results
+
     good = results.save_run("workflow", "proactive", "c", 1, {"trace": "fine"}, {"recall": (1, 2)}, task="4")
-    bad = results.save_run("workflow", "proactive", "c", 1, {"trace": "main failed after 4 attempts: HTTP 503"},
-                           {"recall": (0, 2)}, task="4")
+    bad = results.save_run(
+        "workflow", "proactive", "c", 1, {"trace": "main failed after 4 attempts: HTTP 503"}, {"recall": (0, 2)}, task="4"
+    )
     assert results.mark_outages([good, bad]) == [bad] and results.mark_outages([good, bad]) == []
     text = experiment("summary").build()
     assert "1/2 (50%)" in text and "proactive 1" in text and bad.exists()
@@ -320,8 +378,7 @@ def two_rounds(folders, monkeypatch):
     for name, case_id in (("dev", "A-1"), ("stress", "A-2"), ("practice", "B-1"), ("stress2", "B-2")):
         (cases / f"{name}.json").write_text(json.dumps([invented_case(case_id)]))
     (pack / "common" / "cases.json").write_text(json.dumps([invented_case("C11", checks=False)]))
-    (pack / "common" / "expected.json").write_text(
-        json.dumps({"C11": [{"path": "facts.code", "equals": "secret-label-9"}]}))
+    (pack / "common" / "expected.json").write_text(json.dumps({"C11": [{"path": "facts.code", "equals": "secret-label-9"}]}))
     monkeypatch.setattr(runs, "CASE_DIR", cases)
     monkeypatch.setattr(config, "DATA_DIR", pack)
     scoring._common_labels.cache_clear()
@@ -334,8 +391,8 @@ def two_rounds(folders, monkeypatch):
 def passing_runner(seen):
     def run_case(case, approach, profile, **kwargs):
         seen.append(case)
-        return {"outcome": "success", "facts": {}, "trace": [], "policy_violations": 0,
-                "usage": {"model_calls": 1, "tool_calls": 1}}
+        return {"outcome": "success", "facts": {}, "trace": [], "policy_violations": 0, "usage": {"model_calls": 1, "tool_calls": 1}}
+
     return run_case
 
 
@@ -369,7 +426,9 @@ def test_third_round_tunes_the_plain_agent_and_never_reads_the_sealed_cases_as_p
     module, cases, results = two_rounds
     for folder, name in (("sealed", "stress3"), ("blind", "cases")):
         (cases.parent / folder).mkdir()
-        (cases.parent / folder / f"{name}.json").write_text(json.dumps([invented_case(f"{folder[0].upper()}-9", checks=folder == "sealed")]))
+        (cases.parent / folder / f"{name}.json").write_text(
+            json.dumps([invented_case(f"{folder[0].upper()}-9", checks=folder == "sealed")])
+        )
     (cases.parent / "blind" / "expected.json").write_text(json.dumps({"B-9": [{"path": "facts.code", "equals": "blind-label-4"}]}))
     ran, better = [], "Read every source before answering."
 
@@ -377,8 +436,13 @@ def test_third_round_tunes_the_plain_agent_and_never_reads_the_sealed_cases_as_p
         text = kwargs["prompts"][module.PROMPT_NAME]
         ran.append((case["id"], approach, text))
         good = better in text
-        return {"outcome": "success" if good else "failed", "facts": {"code": "blind-label-4"} if good else {}, "trace": [],
-                "policy_violations": 0, "usage": {"model_calls": 1, "tool_calls": 1}}
+        return {
+            "outcome": "success" if good else "failed",
+            "facts": {"code": "blind-label-4"} if good else {},
+            "trace": [],
+            "policy_violations": 0,
+            "usage": {"model_calls": 1, "tool_calls": 1},
+        }
 
     editor = FakeLLM([{"reasoning": "r", "rule": better}, {"reasoning": "s", "rule": "Be brief."}])
     history = module.optimise("dev", 2, llm=editor, run_case=run_case, number=3, size=8, editor="judge")
@@ -418,11 +482,17 @@ def test_final_cases_are_never_used_in_development(two_rounds, overlap, dev_comm
 
 def test_tuning_uses_the_failed_cases_and_keeps_passing_ones_as_a_guard():
     from experiments import prompts as runner
+
     cases = [{"id": f"T{n}", "checks": [{"path": "outcome", "equals": "success"}], "limits": {}} for n in range(8)]
     failing = {"T2", "T5", "T6", "T7"}
 
     def run(case, _):
-        return {"outcome": "failed" if case["id"] in failing else "success", "policy_violations": 0, "usage": {"model_calls": 1, "tool_calls": 0}, "trace": []}
+        return {
+            "outcome": "failed" if case["id"] in failing else "success",
+            "policy_violations": 0,
+            "usage": {"model_calls": 1, "tool_calls": 0},
+            "trace": [],
+        }
 
     assert [c["id"] for c in runner.tuning_set(cases, run, 5)] == ["T0", "T1", "T2", "T5", "T6"]
     assert [c["id"] for c in runner.tuning_set(cases[:3], run, 2)] == ["T0", "T2"]
@@ -430,6 +500,7 @@ def test_tuning_uses_the_failed_cases_and_keeps_passing_ones_as_a_guard():
 
 def test_an_exam_the_provider_interrupted_is_put_aside_and_sat_again(folders, monkeypatch):
     import subprocess
+
     spec = importlib.util.spec_from_file_location("run_measured", Path(__file__).resolve().parents[1] / "scripts" / "run_measured.py")
     runner = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(runner)
@@ -451,7 +522,9 @@ def test_an_exam_the_provider_interrupted_is_put_aside_and_sat_again(folders, mo
     monkeypatch.setattr(sys, "argv", ["run_measured.py", "sealed", "--profile", "flash31", "--phase", "round3"])
     runner.main()
     kept = folders / "results" / "common" / "round3-flash31"
-    assert sittings == ["baseline", "baseline", "agent"] and [p.name for p in (kept / "interrupted").iterdir()] == ["baseline-sealed-1.json"]
+    assert sittings == ["baseline", "baseline", "agent"] and [p.name for p in (kept / "interrupted").iterdir()] == [
+        "baseline-sealed-1.json"
+    ]
     assert sorted(p.name for p in kept.glob("*.json")) == ["agent-sealed.json", "baseline-sealed.json"]
     runner.main()  # everything is finished, so nothing is run again
     assert len(sittings) == 3

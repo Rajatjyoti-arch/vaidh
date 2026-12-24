@@ -3,6 +3,7 @@
 Every HTTP request is counted, including failures and retries, because the benchmark
 counts actual requests. Pacing is shared across processes through a lock file.
 """
+
 from __future__ import annotations
 
 import fcntl
@@ -78,8 +79,9 @@ def _pace(profile: config.ModelProfile) -> float:
 
 
 class LLM:
-    def __init__(self, profile: str | None = None, *, temperature: float = 0.0, max_tokens: int = 1500,
-                 timeout: int = 60, max_attempts: int = 4):
+    def __init__(
+        self, profile: str | None = None, *, temperature: float = 0.0, max_tokens: int = 1500, timeout: int = 60, max_attempts: int = 4
+    ):
         self.profile = config.PROFILES[profile or config.DEFAULT_PROFILE]
         if "tokenharbor" in self.profile.base_url and not self.profile.model.endswith(":free"):
             raise ValueError("Only ':free' Token Harbor models may be used")
@@ -91,15 +93,31 @@ class LLM:
         return self.profile.model
 
     def settings(self) -> dict:
-        return {"profile": self.profile.name, "model": self.model, "temperature": self.temperature,
-                "max_tokens": self.max_tokens, "thinking": self.profile.thinking or "provider default"}
+        return {
+            "profile": self.profile.name,
+            "model": self.model,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "thinking": self.profile.thinking or "provider default",
+        }
 
-    def complete(self, messages: list[dict], *, json_mode: bool = True, max_tokens: int | None = None,
-                 may_retry: Callable[[], bool] = lambda: True, deadline: float | None = None) -> Reply:
+    def complete(
+        self,
+        messages: list[dict],
+        *,
+        json_mode: bool = True,
+        max_tokens: int | None = None,
+        may_retry: Callable[[], bool] = lambda: True,
+        deadline: float | None = None,
+    ) -> Reply:
         """`may_retry` is asked before each retry, so a caller's call budget also covers retries. No request outlives the `deadline`."""
         left = lambda: float("inf") if deadline is None else deadline - time.time()
-        body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature,
-                                "max_tokens": max_tokens or self.max_tokens}
+        body: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": self.temperature,
+            "max_tokens": max_tokens or self.max_tokens,
+        }
         if json_mode:
             body["response_format"] = {"type": "json_object"}
         if self.profile.thinking:
@@ -112,11 +130,17 @@ class LLM:
                 choice = payload["choices"][0]
                 usage = payload.get("usage") or {}
                 reused = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
-                reply = Reply(choice["message"].get("content") or "", usage.get("prompt_tokens") or 0,
-                              max(usage.get("completion_tokens") or 0,
-                                  (usage.get("total_tokens") or 0) - (usage.get("prompt_tokens") or 0)),
-                              self.model, attempt, time.time() - started, waited,
-                              finish_reason=choice.get("finish_reason") or "stop", reused_tokens=reused)
+                reply = Reply(
+                    choice["message"].get("content") or "",
+                    usage.get("prompt_tokens") or 0,
+                    max(usage.get("completion_tokens") or 0, (usage.get("total_tokens") or 0) - (usage.get("prompt_tokens") or 0)),
+                    self.model,
+                    attempt,
+                    time.time() - started,
+                    waited,
+                    finish_reason=choice.get("finish_reason") or "stop",
+                    reused_tokens=reused,
+                )
                 self._log(reply)
                 return reply
             except urllib.error.HTTPError as error:
@@ -143,8 +167,7 @@ class LLM:
             if not (key := os.environ.get(self.profile.key_env)):
                 raise LLMError(f"{self.profile.key_env} is not set", 0)
             headers["Authorization"] = f"Bearer {key}"
-        request = urllib.request.Request(f"{self.profile.base_url}/chat/completions",
-                                         data=json.dumps(body).encode(), headers=headers)
+        request = urllib.request.Request(f"{self.profile.base_url}/chat/completions", data=json.dumps(body).encode(), headers=headers)
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read())
 
@@ -155,8 +178,14 @@ class LLM:
     def _log(self, reply: Reply | None, error: str | None = None) -> None:
         """Quota ledger: one line per HTTP request."""
         config.STATE_DIR.mkdir(parents=True, exist_ok=True)
-        row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "profile": self.profile.name, "model": self.model,
-               "in": reply.input_tokens if reply else 0, "out": reply.output_tokens if reply else 0, "error": error}
+        row = {
+            "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "profile": self.profile.name,
+            "model": self.model,
+            "in": reply.input_tokens if reply else 0,
+            "out": reply.output_tokens if reply else 0,
+            "error": error,
+        }
         with open(config.STATE_DIR / "api_usage.jsonl", "a") as handle:
             handle.write(json.dumps(row) + "\n")
 
@@ -175,6 +204,7 @@ class FakeLLM:
 
     Replies may be str, dict/list (sent as JSON) or an Exception to raise.
     """
+
     script: list | Callable[[list[dict]], Any]
     calls: list[list[dict]] = field(default_factory=list)
     model: str = "fake"

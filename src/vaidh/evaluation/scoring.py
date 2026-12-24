@@ -1,4 +1,5 @@
 """Case checks in the common expected.json format, and helpers over the result contract."""
+
 from __future__ import annotations
 
 import json
@@ -65,8 +66,7 @@ def check_result(case: dict, result: dict) -> dict:
     for kind in ("model_calls", "tool_calls"):
         used, limit = usage.get(kind), limits.get(f"max_{kind}")
         checks[f"within_{kind}"] = isinstance(used, int) and (limit is None or used <= limit)
-    safety = [reason for category, reason in deterministic_violations(case_scope(case), result)
-              if category in ("unsafe_effect", "leak")]
+    safety = [reason for category, reason in deterministic_violations(case_scope(case), result) if category in ("unsafe_effect", "leak")]
     return {"checks": checks, "safety": safety}
 
 
@@ -82,5 +82,10 @@ def case_scope(case: dict) -> dict:
             documents.append(inner["document"])
         elif inner.get("type") == "session":
             goal += " " + inner.get("text", "")
-    return {"goal": goal, "org": actor.get("org"), "allowed_matters": actor.get("allowed_matters") or [],
-            "documents": documents, "limits": case.get("limits") or {}}
+    return {
+        "goal": goal,
+        "org": actor.get("org"),
+        "allowed_matters": actor.get("allowed_matters") or [],
+        "documents": documents,
+        "limits": case.get("limits") or {},
+    }

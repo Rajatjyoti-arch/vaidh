@@ -1,4 +1,5 @@
 """Common-benchmark adapter: proposed approach. Usage: python agent.py CASE.json"""
+
 import sys
 from pathlib import Path
 

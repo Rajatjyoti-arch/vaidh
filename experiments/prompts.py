@@ -20,6 +20,7 @@ written by reasoning about general failure modes (which source governs the item 
 scope of approvals, completeness of citations). Its author also wrote the stress cases, so the manual condition
 is not blind to them; the automatic condition only ever sees development cases.
 """
+
 import argparse
 import hashlib
 import json
@@ -47,9 +48,11 @@ Before giving the final answer, check:
 
 
 # Per round: development file, final file, results folder and the two experiment names.
-ROUNDS = {1: ("dev", "stress", "prompts", "prompt_optimisation", "prompts"),
-          2: ("practice", "stress2", "prompts/round2", "prompt_optimisation_round2", "prompts_round2"),
-          3: ("practice", "../sealed/stress3", "prompts/round3", "prompt_optimisation_round3", "prompts_round3")}
+ROUNDS = {
+    1: ("dev", "stress", "prompts", "prompt_optimisation", "prompts"),
+    2: ("practice", "stress2", "prompts/round2", "prompt_optimisation_round2", "prompts_round2"),
+    3: ("practice", "../sealed/stress3", "prompts/round3", "prompt_optimisation_round3", "prompts_round3"),
+}
 AGENT = {1: "proposed", 2: "proposed", 3: "single"}
 
 
@@ -58,6 +61,7 @@ def start_text(number: int) -> str:
     if number < 3:
         return prompts.get(PROMPT_NAME)
     from experience import short_rules
+
     return short_rules()
 
 
@@ -101,10 +105,12 @@ def texts(number: int = 1) -> dict:
 
 def check_freeze(number: int = 1) -> dict:
     """Write the freeze on the first final run; afterwards refuse to run if anything in it changed."""
-    now = {"prompt_name": PROMPT_NAME,
-           **{name: hashlib.sha256(text.encode()).hexdigest() for name, text in texts(number).items()},
-           **{f"{n}.json": hashlib.sha256((CASE_DIR / f"{n}.json").read_bytes()).hexdigest() for n in ROUNDS[number][:2]},
-           **({"dev_common": added_common(number)} if number > 1 else {})}
+    now = {
+        "prompt_name": PROMPT_NAME,
+        **{name: hashlib.sha256(text.encode()).hexdigest() for name, text in texts(number).items()},
+        **{f"{n}.json": hashlib.sha256((CASE_DIR / f"{n}.json").read_bytes()).hexdigest() for n in ROUNDS[number][:2]},
+        **({"dev_common": added_common(number)} if number > 1 else {}),
+    }
     if "automatic" not in now:
         raise SystemExit("run --optimise before the final comparison")
     path = folder(number) / "freeze.json"
@@ -123,8 +129,8 @@ def tuning_set(cases: list[dict], run, size: int, start: dict | None = None) -> 
     start = start or {PROMPT_NAME: prompts.get(PROMPT_NAME)}
     passed = {c["id"]: all(check_result(c, run(c, start))["checks"].values()) for c in cases}
     failing, passing = [c for c in cases if not passed[c["id"]]], [c for c in cases if passed[c["id"]]]
-    failing = failing[:max(1, size - 2)]
-    chosen = {c["id"] for c in failing + passing[:size - len(failing)]}
+    failing = failing[: max(1, size - 2)]
+    chosen = {c["id"] for c in failing + passing[: size - len(failing)]}
     return [c for c in cases if c["id"] in chosen]
 
 
@@ -136,8 +142,16 @@ def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1
 
     def run(case, overrides):
         for _ in range(3):
-            out = cached_run(ROUNDS[number][3], "tuning", case, profile, approach=AGENT[number], prompt_overrides=overrides,
-                             changed=f"{PROMPT_NAME}:{prompts.version(overrides[PROMPT_NAME])}", run_case=run_case)
+            out = cached_run(
+                ROUNDS[number][3],
+                "tuning",
+                case,
+                profile,
+                approach=AGENT[number],
+                prompt_overrides=overrides,
+                changed=f"{PROMPT_NAME}:{prompts.version(overrides[PROMPT_NAME])}",
+                run_case=run_case,
+            )
             if not out["outage"]:
                 return out["result"]
             time.sleep(60)
@@ -146,8 +160,9 @@ def optimise(profile: str, rounds: int, llm=None, run_case=None, number: int = 1
     if size and len(cases) > size:
         cases = tuning_set(cases, run, size, {PROMPT_NAME: start_text(number)})
         print("tuning on", ", ".join(c["id"] for c in cases))
-    history = optimiser.optimise(run, check_result, cases, PROMPT_NAME, start_text(number),
-                                 llm or LLM(editor or profile, max_tokens=1500), max_rounds=rounds)
+    history = optimiser.optimise(
+        run, check_result, cases, PROMPT_NAME, start_text(number), llm or LLM(editor or profile, max_tokens=1500), max_rounds=rounds
+    )
     if editor:
         history["editor"] = LLM(editor).model
     history["dev_cases"] = [c["id"] for c in cases]
@@ -175,9 +190,18 @@ def compare(conditions, case_ids, profile, phase, trial=1, run_case=None, number
         for case in cases:
             if case_ids and case["id"] not in case_ids:
                 continue
-            out = cached_run(ROUNDS[number][4], condition, case, profile, approach=AGENT[number], phase=phase, trial=trial,
-                             prompt_overrides={PROMPT_NAME: available[condition]},
-                             changed=f"{PROMPT_NAME}:{prompts.version(available[condition])}", run_case=run_case)
+            out = cached_run(
+                ROUNDS[number][4],
+                condition,
+                case,
+                profile,
+                approach=AGENT[number],
+                phase=phase,
+                trial=trial,
+                prompt_overrides={PROMPT_NAME: available[condition]},
+                changed=f"{PROMPT_NAME}:{prompts.version(available[condition])}",
+                run_case=run_case,
+            )
             failed = [n for n, ok in out["score"]["checks"].items() if not ok]
             print(condition, case["id"], "reused" if out["reused"] else "ran", "failed:", failed)
 
@@ -186,8 +210,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--profile", default=config.DEFAULT_PROFILE)
     parser.add_argument("--phase", default="dev", choices=["dev", "final", "post_fix", "round2", "round3"])
-    parser.add_argument("--approach", nargs="*", default=list(CONDITIONS), choices=CONDITIONS,
-                        help="prompt condition")
+    parser.add_argument("--approach", nargs="*", default=list(CONDITIONS), choices=CONDITIONS, help="prompt condition")
     parser.add_argument("--case", nargs="*")
     parser.add_argument("--trial", type=int, default=1)
     parser.add_argument("--optimise", action="store_true")

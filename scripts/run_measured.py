@@ -8,6 +8,7 @@ A cell with an overloaded provider is marked "outage", kept, excluded from avera
 The same holds for an exam (common, blind, sealed), for both systems: if the provider refused a call through every retry in one of its
 cases, the whole file is put aside in the folder "interrupted" and the exam is sat again.
 """
+
 import argparse
 import json
 import os
@@ -32,13 +33,22 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
     common = ["--profile", profile, "--phase", phase, *(["--trial", str(trials[0])] if tuple(trials) != (1,) else [])]
     if stage in ("investigate", "score"):
         command = "run" if stage == "investigate" else "score"
-        return [[PY, "experiments/investigation.py", command, *common, "--case", q, "--approach", s, "--retrieval", p]
-                for q in ("R01", "R02") for s, p in MATRIX]
+        return [
+            [PY, "experiments/investigation.py", command, *common, "--case", q, "--approach", s, "--retrieval", p]
+            for q in ("R01", "R02")
+            for s, p in MATRIX
+        ]
     if stage in ("memory", "memory_long"):
-        return [[PY, "experiments/memory.py", *common, "--case", c, "--fresh"] for c in (("long",) if stage == "memory_long" else ("supplied-a", "quill"))]
+        return [
+            [PY, "experiments/memory.py", *common, "--case", c, "--fresh"]
+            for c in (("long",) if stage == "memory_long" else ("supplied-a", "quill"))
+        ]
     if stage in ("workflow", "workflow_sealed"):
-        return [[PY, "experiments/workflow.py", *common, "--case", c, "--approach", a]
-                for c in (("sealed",) if stage == "workflow_sealed" else ("story", "invented")) for a in ("reactive", "proactive", "adaptive")]
+        return [
+            [PY, "experiments/workflow.py", *common, "--case", c, "--approach", a]
+            for c in (("sealed",) if stage == "workflow_sealed" else ("story", "invented"))
+            for a in ("reactive", "proactive", "adaptive")
+        ]
     if stage == "optimise":
         return [[PY, "experiments/prompts.py", "--optimise", "--profile", profile]]
     if stage == "prompts":
@@ -46,10 +56,25 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
     if stage == "optimise2":
         return [[PY, "experiments/prompts.py", "--optimise", "--round", "2", "--dev-size", "6", "--profile", profile]]
     if stage == "prompts2":
-        return [[PY, "experiments/prompts.py", "--round", "2", *common, "--approach", a]
-                for a in ("static", "manual", "automatic")]
+        return [[PY, "experiments/prompts.py", "--round", "2", *common, "--approach", a] for a in ("static", "manual", "automatic")]
     if stage == "optimise3":  # the agent is the plain one, the editor a stronger model
-        return [[PY, "experiments/prompts.py", "--optimise", "--round", "3", "--rounds", "2", "--dev-size", "8", "--profile", profile, "--editor", "judge"]]
+        return [
+            [
+                PY,
+                "experiments/prompts.py",
+                "--optimise",
+                "--round",
+                "3",
+                "--rounds",
+                "2",
+                "--dev-size",
+                "8",
+                "--profile",
+                profile,
+                "--editor",
+                "judge",
+            ]
+        ]
     if stage == "prompts3":
         return [[PY, "experiments/prompts.py", "--round", "3", *common, "--approach", a] for a in ("static", "manual", "automatic")]
     if stage == "sealed":
@@ -59,9 +84,11 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
     if stage == "blind":
         return [["scripts/run_common.sh", phase, "blind", who] for who in ("baseline", "agent")]
     if stage == "orchestration":
-        return [[PY, "experiments/orchestration.py", *common, "--case", c, "--approach", a]
-                for c in ("orch-simple", "orch-brief", "orch-independent", "orch-matter", "orch-unfamiliar")
-                for a in ("single", "sequential", "parallel", "proposed")]
+        return [
+            [PY, "experiments/orchestration.py", *common, "--case", c, "--approach", a]
+            for c in ("orch-simple", "orch-brief", "orch-independent", "orch-matter", "orch-unfamiliar")
+            for a in ("single", "sequential", "parallel", "proposed")
+        ]
     if stage == "learn":
         return [[PY, "experiments/experience.py", "learn", "--profile", profile, "--mentor", "alt"]]
     if stage == "experience":
@@ -96,13 +123,22 @@ def exam_file(cell: list[str], profile: str) -> Path | None:
     if cell[0] == PY:
         return None
     _, phase, part, who = cell
-    return config.RESULTS_DIR / "common" / (phase if profile == "main" else f"{phase}-{profile}") / f"{who}{'' if part == 'full' else f'-{part}'}.json"
+    return (
+        config.RESULTS_DIR
+        / "common"
+        / (phase if profile == "main" else f"{phase}-{profile}")
+        / f"{who}{'' if part == 'full' else f'-{part}'}.json"
+    )
 
 
 def interrupted(path: Path) -> list[str]:
     """The cases of an exam that ended because the provider gave no answer. That says nothing about the agent."""
+
     def refused(event: dict) -> bool:
-        return event.get("type") in ("stop", "run_error") and bool(results.OUTAGE.search(str(event.get("reason") or event.get("error") or "")))
+        return event.get("type") in ("stop", "run_error") and bool(
+            results.OUTAGE.search(str(event.get("reason") or event.get("error") or ""))
+        )
+
     return [r["case_id"] for r in json.loads(path.read_text()) if any(map(refused, (r.get("result") or {}).get("trace") or []))]
 
 
@@ -122,8 +158,7 @@ def main() -> None:
     parser.add_argument("--trials", type=int, nargs="*", default=[1])
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    done = {tuple(r["cell"]) for line in (PROGRESS.open() if PROGRESS.exists() else [])
-            if (r := json.loads(line))["status"] == "done"}
+    done = {tuple(r["cell"]) for line in (PROGRESS.open() if PROGRESS.exists() else []) if (r := json.loads(line))["status"] == "done"}
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     for stage in args.stage:
         for cell in cells(stage, args.phase, args.profile, args.trials):
@@ -150,8 +185,19 @@ def main() -> None:
                 time.sleep(60)
             PROGRESS.parent.mkdir(exist_ok=True)
             with PROGRESS.open("a") as handle:
-                handle.write(json.dumps({"cell": name, "status": status, "exit": run.returncode, "commit": commit,
-                                         "seconds": round(time.time() - started), "quota_errors": refused}) + "\n")
+                handle.write(
+                    json.dumps(
+                        {
+                            "cell": name,
+                            "status": status,
+                            "exit": run.returncode,
+                            "commit": commit,
+                            "seconds": round(time.time() - started),
+                            "quota_errors": refused,
+                        }
+                    )
+                    + "\n"
+                )
             print(f"-- {status} in {time.time() - started:.0f}s", flush=True)
             if refused:
                 raise SystemExit("Quota reached. Rerun the same command after the daily reset.")

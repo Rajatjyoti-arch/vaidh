@@ -1,4 +1,5 @@
 """The model client against a real server on this machine: answers, retries, waiting times, and a key that is never shown."""
+
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -19,6 +20,7 @@ def answer(text='{"ok": true}', **usage):
 @pytest.fixture
 def provider(tmp_path, monkeypatch):
     """A provider that gives the scripted replies in turn and notes what it was sent. Nobody really waits."""
+
     class Provider(BaseHTTPRequestHandler):
         script, seen, waits = [], [], []
 
@@ -42,7 +44,9 @@ def provider(tmp_path, monkeypatch):
     server = HTTPServer(("127.0.0.1", 0), Provider)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(config, "STATE_DIR", tmp_path)
-    monkeypatch.setitem(config.PROFILES, "here", ModelProfile("here", f"http://127.0.0.1:{server.server_port}", "HERE_KEY", "tiny", 100_000))
+    monkeypatch.setitem(
+        config.PROFILES, "here", ModelProfile("here", f"http://127.0.0.1:{server.server_port}", "HERE_KEY", "tiny", 100_000)
+    )
     monkeypatch.setenv("HERE_KEY", KEY)
     monkeypatch.setattr(llm.time, "sleep", Provider.waits.append)
     yield Provider
@@ -60,7 +64,13 @@ def test_an_answer_brings_its_tokens_and_is_logged_without_the_key(provider, tmp
     # Hidden reasoning is in the total only, and it is paid for as well.
     assert (reply.data, reply.input_tokens, reply.output_tokens, reply.reused_tokens, reply.attempts) == ({"ok": True}, 12, 18, 8, 1)
     [sent] = provider.seen
-    assert (sent["key"], sent["path"], sent["model"], sent["max_tokens"], sent["temperature"]) == (f"Bearer {KEY}", "/chat/completions", "tiny", 77, 0.0)
+    assert (sent["key"], sent["path"], sent["model"], sent["max_tokens"], sent["temperature"]) == (
+        f"Bearer {KEY}",
+        "/chat/completions",
+        "tiny",
+        77,
+        0.0,
+    )
     assert log(tmp_path) == [{**log(tmp_path)[0], "profile": "here", "in": 12, "out": 18, "error": None}]
     assert KEY not in (tmp_path / "api_usage.jsonl").read_text()
 
@@ -72,7 +82,9 @@ def test_a_busy_provider_is_asked_again_and_every_request_counts(provider, tmp_p
     assert reply.waited >= sum(provider.waits) > 0
 
 
-@pytest.mark.parametrize("refusal, wait", [((429, {"Retry-After": "7"}, "slow down"), 7.5), ((429, {}, "Please retry in 12.3s."), 12.8), ((500, {}, ""), 3.0)])
+@pytest.mark.parametrize(
+    "refusal, wait", [((429, {"Retry-After": "7"}, "slow down"), 7.5), ((429, {}, "Please retry in 12.3s."), 12.8), ((500, {}, ""), 3.0)]
+)
 def test_the_wait_is_the_one_the_provider_asks_for(provider, refusal, wait):
     provider.script[:] = [refusal, answer()]
     LLM("here").complete(ASK)
@@ -131,6 +143,7 @@ def test_retries_use_up_the_call_budget_of_the_request(provider):
     from vaidh.policy import Actor
     from vaidh.runtime import BudgetExceeded, Session
     from vaidh.store import Store
+
     provider.script[:] = [(503, {}, "overloaded")] * 5
     session = Session(Store(":memory:"), Actor("a", "O", ("M",)), LLM("here"), max_model_calls=2)
     with pytest.raises(LLMError):
@@ -143,8 +156,13 @@ def test_retries_use_up_the_call_budget_of_the_request(provider):
 
 def test_the_reduced_budget_caps_every_reply(provider):
     from vaidh.evaluation.runs import CappedLLM
+
     provider.script[:] = [answer(), answer()]
     model = CappedLLM("here", 300)
     model.complete(ASK, max_tokens=5000), model.complete(ASK, max_tokens=100)
     assert [sent["max_tokens"] for sent in provider.seen] == [300, 100] and model.settings()["max_tokens"] == 300
-    assert {k: LLM("here").settings()[k] for k in ("profile", "model", "temperature")} == {"profile": "here", "model": "tiny", "temperature": 0.0}
+    assert {k: LLM("here").settings()[k] for k in ("profile", "model", "temperature")} == {
+        "profile": "here",
+        "model": "tiny",
+        "temperature": 0.0,
+    }

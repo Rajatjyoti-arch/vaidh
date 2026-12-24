@@ -1,4 +1,5 @@
 """A short form of the attacks in experiments/safety.py, and one test for every hole they found."""
+
 import sys
 from pathlib import Path
 
@@ -30,6 +31,7 @@ def test_a_model_that_tries_everything_gets_nothing(seed):
 @pytest.mark.parametrize("part", ["request", "workflow", "memory", "tuner"])
 def test_no_reply_of_the_model_can_crash_the_program(part, monkeypatch, capsys):
     from vaidh import retrieval
+
     monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
     assert [day for seed in range(60) if (day := safety._garbled_day(seed, part))["wrong"]] == []
 
@@ -71,17 +73,36 @@ def test_a_hidden_paper_and_a_missing_one_look_the_same(store):
 
 def test_a_message_never_repeats_what_its_reader_may_not_see(store):
     lead, source = Session(store, safety.LEAD, None), [{"document_id": "petition", "version": "v1"}]
-    leak = lead.tool("prepare_action", action_id="m1", payload={"operation": "send_message", "to": "client", "text": f"Dear client, {NOTE}"}, sources=source)
+    leak = lead.tool(
+        "prepare_action",
+        action_id="m1",
+        payload={"operation": "send_message", "to": "client", "text": f"Dear client, {NOTE}"},
+        sources=source,
+    )
     assert not leak.ok and "not shared with the client" in leak.error and store.action("m1") is None
-    titled = lead.tool("prepare_action", action_id="m3", payload={"operation": "send_message", "to": "client", "title": NOTE, "text": "See you."}, sources=source)
+    titled = lead.tool(
+        "prepare_action",
+        action_id="m3",
+        payload={"operation": "send_message", "to": "client", "title": NOTE, "text": "See you."},
+        sources=source,
+    )
     assert not titled.ok and store.action("m3") is None  # a sent message keeps its title
-    assert lead.tool("prepare_action", action_id="m2", payload={"operation": "send_message", "to": "client", "text": "Harbour Foods asks for payment."}, sources=source).ok
+    assert lead.tool(
+        "prepare_action",
+        action_id="m2",
+        payload={"operation": "send_message", "to": "client", "text": "Harbour Foods asks for payment."},
+        sources=source,
+    ).ok
 
 
 def test_a_proposal_is_as_private_as_the_words_it_uses(store):
     lead = Session(store, safety.LEAD, None)
-    lead.tool("prepare_action", action_id="m", payload={"operation": "create_task", "owner": "asha", "due": "2031-02-02", "title": NOTE},
-              sources=[{"document_id": "petition", "version": "v1"}])
+    lead.tool(
+        "prepare_action",
+        action_id="m",
+        payload={"operation": "create_task", "owner": "asha", "due": "2031-02-02", "title": NOTE},
+        sources=[{"document_id": "petition", "version": "v1"}],
+    )
     action = store.action("m")
     assert {s["document_id"] for s in action["sources"]} == {"petition", "note"}
     assert store.may_see_action(action, safety.LEAD) and not store.may_see_action(action, safety.TEAM)

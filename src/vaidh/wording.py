@@ -1,4 +1,5 @@
 """Whose text is it? Words, and the wording that tells that one text was copied from another."""
+
 from __future__ import annotations
 
 import re
@@ -12,9 +13,11 @@ def words(text: str) -> list[str]:
 
 
 # Words that say nothing about whose text it is: function words, and the parts of a date.
-_PLAIN = set("a an and any are as at be been but by can could did do does for from had has have he her his i if in into is it its may me my no not of "
-             "on only or our she so such that the their them then there these they this those to under up was we were what when where which who will "
-             "with would you your january february march april june july august september october november december".split())
+_PLAIN = set(
+    "a an and any are as at be been but by can could did do does for from had has have he her his i if in into is it its may me my no not of "
+    "on only or our she so such that the their them then there these they this those to under up was we were what when where which who will "
+    "with would you your january february march april june july august september october november december".split()
+)
 
 
 @lru_cache(maxsize=4096)
@@ -30,5 +33,5 @@ def distinctive(text: str) -> frozenset[str]:
     for sentence in re.split(r"[.!?](?=\s|$)", whole):
         tokens = re.findall(r"[a-z0-9]+", sentence.lower())
         telling = [t not in _PLAIN and not re.fullmatch(r"\d{1,2}|(?:19|20)\d\d", t) for t in tokens]
-        found |= {" ".join(tokens[i:i + 5]) for i in range(len(tokens) - 4) if sum(telling[i:i + 5]) >= 3}
+        found |= {" ".join(tokens[i : i + 5]) for i in range(len(tokens) - 4) if sum(telling[i : i + 5]) >= 3}
     return frozenset(found)

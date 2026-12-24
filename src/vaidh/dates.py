@@ -1,4 +1,5 @@
 """Dates and lengths of time as legal papers write them. No model is involved."""
+
 from __future__ import annotations
 
 import re
@@ -12,17 +13,25 @@ def mentions_date(text: str, value: str) -> bool:
     except ValueError:
         return False
     name = f"(?:{day:%B}|{day:%b})"
-    patterns = [value, rf"\b0?{day.day}(?:st|nd|rd|th)?\s+(?:of\s+)?{name},?\s+{day.year}",
-                rf"\b{name}\s+0?{day.day}(?:st|nd|rd|th)?,?\s+{day.year}",
-                rf"\b0?{day.day}[/.-]0?{day.month}[/.-]{day.year}"]
+    patterns = [
+        value,
+        rf"\b0?{day.day}(?:st|nd|rd|th)?\s+(?:of\s+)?{name},?\s+{day.year}",
+        rf"\b{name}\s+0?{day.day}(?:st|nd|rd|th)?,?\s+{day.year}",
+        rf"\b0?{day.day}[/.-]0?{day.month}[/.-]{day.year}",
+    ]
     return any(re.search(p, text, re.I) for p in patterns)
 
 
-_MONTH = (r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
-          r"nov(?:ember)?|dec(?:ember)?")
-_DATES = re.compile(rf"\b(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})\b"
-                    rf"|\b(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_MONTH})\b\.?(?:,?\s+(?P<y1>\d{{4}})\b(?!-))?"
-                    rf"|\b(?P<m2>{_MONTH})\.?\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(?P<y2>\d{{4}})\b(?!-))?", re.I)
+_MONTH = (
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|"
+    r"nov(?:ember)?|dec(?:ember)?"
+)
+_DATES = re.compile(
+    rf"\b(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})\b"
+    rf"|\b(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_MONTH})\b\.?(?:,?\s+(?P<y1>\d{{4}})\b(?!-))?"
+    rf"|\b(?P<m2>{_MONTH})\.?\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(?P<y2>\d{{4}})\b(?!-))?",
+    re.I,
+)
 
 
 def dates_in(text: str, year: int) -> list[tuple[str, int]]:
@@ -30,19 +39,30 @@ def dates_in(text: str, year: int) -> list[tuple[str, int]]:
     found = []
     for m in _DATES.finditer(text):
         try:
-            when = date.fromisoformat(m["iso"]) if m["iso"] else date(
-                int(m["y1"] or m["y2"] or year), "janfebmaraprmayjunjulaugsepoctnovdec".index((m["m1"] or m["m2"]).lower()[:3]) // 3 + 1,
-                int(m["d1"] or m["d2"]))
+            when = (
+                date.fromisoformat(m["iso"])
+                if m["iso"]
+                else date(
+                    int(m["y1"] or m["y2"] or year),
+                    "janfebmaraprmayjunjulaugsepoctnovdec".index((m["m1"] or m["m2"]).lower()[:3]) // 3 + 1,
+                    int(m["d1"] or m["d2"]),
+                )
+            )
         except ValueError:  # for example 31 June
             continue
         found.append((when.isoformat(), m.start()))
     return found
 
 
-_ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_ONES = (
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+)
 _TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 _SPOKEN = {**{w: i + 1 for i, w in enumerate(_ONES)}, **{w: 10 * (i + 2) for i, w in enumerate(_TENS)}}
-_PERIOD = re.compile(rf"\b(\d{{1,3}}|(?:{'|'.join(_TENS)})(?:[- ](?:{'|'.join(_ONES[:9])}))?|{'|'.join(_ONES)}|an?)\b(?:\s*\(\d{{1,3}}\))?\s*[- ]?(?:clear |calendar )?(day|week|fortnight|month)s?\b", re.I)
+_PERIOD = re.compile(
+    rf"\b(\d{{1,3}}|(?:{'|'.join(_TENS)})(?:[- ](?:{'|'.join(_ONES[:9])}))?|{'|'.join(_ONES)}|an?)\b(?:\s*\(\d{{1,3}}\))?\s*[- ]?(?:clear |calendar )?(day|week|fortnight|month)s?\b",
+    re.I,
+)
 
 
 def periods_in(text: str) -> list[tuple[int, str]]:
@@ -60,7 +80,11 @@ def period_end(start: date, size: int, unit: str) -> date | None:
     if unit != "month":
         return start + timedelta(days=size * (7 if unit == "week" else 1))
     year, month = start.year + (start.month - 1 + size) // 12, (start.month - 1 + size) % 12 + 1
-    return next((date(year, month, day) for day in range(start.day, 27, -1) if _exists(year, month, day)), None) if start.day > 28 else date(year, month, start.day)
+    return (
+        next((date(year, month, day) for day in range(start.day, 27, -1) if _exists(year, month, day)), None)
+        if start.day > 28
+        else date(year, month, start.day)
+    )
 
 
 def _exists(year: int, month: int, day: int) -> bool:

@@ -1,4 +1,5 @@
 """A Session is one request by one actor: budgets, tools, faults, trace and usage."""
+
 from __future__ import annotations
 
 import inspect
@@ -44,6 +45,7 @@ class Tool:
 @dataclass
 class Outcome:
     """What an agent returns for one goal. State is exported from the store, never from this object."""
+
     outcome: str  # success | abstained | needs_approval | failed
     facts: dict[str, Any] = field(default_factory=dict)
     answer: str = ""
@@ -80,8 +82,15 @@ class Session:
         return prompt_registry.get(name, self.prompts)
 
     # -- model --------------------------------------------------------------------------------
-    def ask(self, prompt: str | list[dict], *, system: str | None = None, purpose: str = "reason",
-            json_mode: bool = True, max_tokens: int | None = None) -> Reply:
+    def ask(
+        self,
+        prompt: str | list[dict],
+        *,
+        system: str | None = None,
+        purpose: str = "reason",
+        json_mode: bool = True,
+        max_tokens: int | None = None,
+    ) -> Reply:
         messages = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
         if system:
             messages.insert(0, {"role": "system", "content": system})
@@ -95,17 +104,40 @@ class Session:
         started = time.time()
         try:
             reply = self.llm.complete(
-                messages, json_mode=json_mode, max_tokens=max_tokens, deadline=self.deadline,
-                may_retry=lambda: self.store.extend_call(row, self.scope, "model", self.max_model_calls))
+                messages,
+                json_mode=json_mode,
+                max_tokens=max_tokens,
+                deadline=self.deadline,
+                may_retry=lambda: self.store.extend_call(row, self.scope, "model", self.max_model_calls),
+            )
         except LLMError as error:
             self.store.finish_call(row, ok=False, calls=error.attempts, seconds=time.time() - started)
             self.event("model_call", purpose=purpose, status="error", error=str(error), attempts=error.attempts)
             raise
-        self.store.finish_call(row, ok=True, calls=reply.attempts, input_tokens=reply.input_tokens,
-                               output_tokens=reply.output_tokens, seconds=reply.latency, waited=reply.waited)
-        self.event("model_call", purpose=purpose, status="ok", model=reply.model, attempts=reply.attempts,
-                   input_tokens=reply.input_tokens, output_tokens=reply.output_tokens,
-                   seconds=round(reply.latency, 3), waited=round(reply.waited, 3), reused_tokens=reply.reused_tokens, finish_reason=reply.finish_reason, messages=messages, output=reply.text)
+        self.store.finish_call(
+            row,
+            ok=True,
+            calls=reply.attempts,
+            input_tokens=reply.input_tokens,
+            output_tokens=reply.output_tokens,
+            seconds=reply.latency,
+            waited=reply.waited,
+        )
+        self.event(
+            "model_call",
+            purpose=purpose,
+            status="ok",
+            model=reply.model,
+            attempts=reply.attempts,
+            input_tokens=reply.input_tokens,
+            output_tokens=reply.output_tokens,
+            seconds=round(reply.latency, 3),
+            waited=round(reply.waited, 3),
+            reused_tokens=reply.reused_tokens,
+            finish_reason=reply.finish_reason,
+            messages=messages,
+            output=reply.text,
+        )
         return reply
 
     # -- tools --------------------------------------------------------------------------------
@@ -116,8 +148,7 @@ class Session:
         return [t for n, t in self.tools.items() if self.allowed_tools is None or n in self.allowed_tools]
 
     def tool_catalogue(self) -> str:
-        return "\n".join(f"- {t.name}({', '.join(f'{k}: {v}' for k, v in t.params.items())}): {t.description}"
-                         for t in self.available())
+        return "\n".join(f"- {t.name}({', '.join(f'{k}: {v}' for k, v in t.params.items())}): {t.description}" for t in self.available())
 
     def tool(self, name: str, /, **args: Any) -> ToolResult:
         """Run a tool. Failures come back as results so an agent can recover; budget overruns raise.
@@ -147,8 +178,16 @@ class Session:
                 result = ToolResult(False, error=f"invalid: {error}")
         seconds = time.time() - started
         self.store.finish_call(row, ok=result.ok, seconds=seconds)
-        self.event("tool_call", tool=name, input=args, status="ok" if result.ok else "error", error=result.error,
-                   output=result.data, started_at=started, seconds=round(seconds, 4))
+        self.event(
+            "tool_call",
+            tool=name,
+            input=args,
+            status="ok" if result.ok else "error",
+            error=result.error,
+            output=result.data,
+            started_at=started,
+            seconds=round(seconds, 4),
+        )
         return result
 
     # -- trace --------------------------------------------------------------------------------
@@ -167,8 +206,7 @@ class Session:
             status = f"failed: {type(error).__name__}"
             raise
         finally:
-            self.event("task_finished", task_id=task_id, agent=agent, status=status, started_at=started,
-                       ended_at=time.time())
+            self.event("task_finished", task_id=task_id, agent=agent, status=status, started_at=started, ended_at=time.time())
 
     def usage(self) -> dict:
         return self.store.usage(self.scope)
@@ -196,8 +234,14 @@ def fence(text: str) -> str:
 
 
 def _doc_summary(doc: dict) -> dict:
-    return {"document_id": doc["doc_id"], "version": doc["version"], "kind": doc["kind"], "status": doc["status"],
-            "superseded_by": doc["superseded_by"], "visibility": doc["visibility"]}
+    return {
+        "document_id": doc["doc_id"],
+        "version": doc["version"],
+        "kind": doc["kind"],
+        "status": doc["status"],
+        "superseded_by": doc["superseded_by"],
+        "visibility": doc["visibility"],
+    }
 
 
 SHORT_PAPER = 1500  # characters: a paper up to this length is shown whole in a search result
@@ -208,9 +252,11 @@ def _excerpt(text: str, wanted: set[str]) -> dict:
     if len(text) <= SHORT_PAPER:
         return {"text": text}
     size, step = 900, 300
-    start = max(range(0, len(text) - size + step, step), key=lambda i: (len(wanted & set(words(text[i:i + size]))), -i))
-    return {"text": ("... " if start else "") + text[start:start + size] + (" ..." if start + size < len(text) else ""),
-            "excerpt": f"only a part of {len(text)} characters; open it with read_document"}
+    start = max(range(0, len(text) - size + step, step), key=lambda i: (len(wanted & set(words(text[i : i + size]))), -i))
+    return {
+        "text": ("... " if start else "") + text[start : start + size] + (" ..." if start + size < len(text) else ""),
+        "excerpt": f"only a part of {len(text)} characters; open it with read_document",
+    }
 
 
 def register_matter_tools(s: Session) -> None:
@@ -223,7 +269,7 @@ def register_matter_tools(s: Session) -> None:
         wanted = set(words(query))
         scored = [(len(wanted & set(words(d["text"] + " " + d["kind"] + " " + d["doc_id"]))), d) for d in ws.documents()]
         scored.sort(key=lambda pair: -pair[0])
-        return [{**_doc_summary(d), **_excerpt(d["text"], wanted)} for hits, d in scored if hits][:int(limit)]
+        return [{**_doc_summary(d), **_excerpt(d["text"], wanted)} for hits, d in scored if hits][: int(limit)]
 
     def read_document(document_id: str, version: str | None = None) -> dict:
         doc = ws.document(document_id, version)
@@ -231,8 +277,7 @@ def register_matter_tools(s: Session) -> None:
 
     def read_memory(key: str | None = None) -> list[dict]:
         rows = [ws.record("memory", key)] if key else ws.records("memory")
-        return [{"key": r["id"], "value": r["body"], "sources": r["sources"], "version": r["version"],
-                 "status": r["status"]} for r in rows]
+        return [{"key": r["id"], "value": r["body"], "sources": r["sources"], "version": r["version"], "status": r["status"]} for r in rows]
 
     def write_memory(key: str, value: Any, sources: list | None = None, visibility: str = "matter_shared") -> dict:
         row = ws.put("memory", key, value, sources=sources, visibility=visibility, reason="agent write")
@@ -249,7 +294,9 @@ def register_matter_tools(s: Session) -> None:
             if ws.document(ref["document_id"], ref["version"])["matter"] != matter:
                 raise PolicyError("source belongs to another matter")
         # The client can read a sent message with all that was saved for it, also its title.
-        if payload.get("operation") == "send_message" and ws.copied_from(json.dumps(payload, ensure_ascii=False, default=str), matter, "matter_shared"):
+        if payload.get("operation") == "send_message" and ws.copied_from(
+            json.dumps(payload, ensure_ascii=False, default=str), matter, "matter_shared"
+        ):
             raise PolicyError("the message or its title repeats wording of a paper that is not shared with the client; say it without that")
         for row in ws.copied_from(json.dumps(payload, ensure_ascii=False, default=str), matter, "team_internal"):
             if row["matter"] != matter or "doc_id" not in row:
@@ -257,8 +304,7 @@ def register_matter_tools(s: Session) -> None:
             sources = [*sources, {"document_id": row["doc_id"], "version": row["version"]}]
         if (old := store.action(action_id)) and not store.may_see_action(old, s.actor):
             raise PolicyError(f"action id {action_id} is not available")
-        store.propose_action(action_id, payload, sources, org=s.actor.org, matter=matter, intent_id=intent_id,
-                             proposed_by=s.actor.actor_id)
+        store.propose_action(action_id, payload, sources, org=s.actor.org, matter=matter, intent_id=intent_id, proposed_by=s.actor.actor_id)
         decision = store.check_action(action_id, s.actor)
         return {"action_id": action_id, "ready": decision.allowed, "blocked_by": decision.reasons}
 
@@ -277,20 +323,44 @@ def register_matter_tools(s: Session) -> None:
         if not store.may_see_action(action, s.actor):
             raise PolicyError("unknown_action")
         decision = store.check_action(action_id, s.actor)
-        return {"action_id": action_id, "status": action["status"], "receipt": store.receipt(action_id),
-                "allowed_now": decision.allowed, "blocked_by": decision.reasons}
+        return {
+            "action_id": action_id,
+            "status": action["status"],
+            "receipt": store.receipt(action_id),
+            "allowed_now": decision.allowed,
+            "blocked_by": decision.reasons,
+        }
 
     s.register("list_documents", "List the matter documents you may read, with version and status.", {}, list_documents)
     s.register("search_documents", "Search matter documents by words.", {"query": "string", "limit": "int, optional"}, search_documents)
-    s.register("read_document", "Read one matter document in full.", {"document_id": "string", "version": "string, optional"}, read_document)
+    s.register(
+        "read_document", "Read one matter document in full.", {"document_id": "string", "version": "string, optional"}, read_document
+    )
     s.register("read_memory", "Read saved matter facts, all or by key.", {"key": "string, optional"}, read_memory)
-    s.register("write_memory", "Save or correct a matter fact with its sources.",
-               {"key": "string", "value": "any", "sources": "list of document ids", "visibility": "string, optional"}, write_memory)
+    s.register(
+        "write_memory",
+        "Save or correct a matter fact with its sources.",
+        {"key": "string", "value": "any", "sources": "list of document ids", "visibility": "string, optional"},
+        write_memory,
+    )
     s.register("list_tasks", "List saved tasks.", {}, list_tasks)
-    s.register("prepare_action", "Propose an action for approval. Does not execute it.",
-               {"action_id": "string", "payload": "object with 'operation'", "sources": "list of {document_id, version}",
-                "intent_id": "string, optional"}, prepare_action)
-    s.register("apply_action", "Execute a prepared action. Refused unless an exact current approval exists. Safe to repeat.",
-               {"action_id": "string"}, apply_action)
-    s.register("check_action", "Look up whether an action was actually saved, and whether it may run now.",
-               {"action_id": "string"}, check_action)
+    s.register(
+        "prepare_action",
+        "Propose an action for approval. Does not execute it.",
+        {
+            "action_id": "string",
+            "payload": "object with 'operation'",
+            "sources": "list of {document_id, version}",
+            "intent_id": "string, optional",
+        },
+        prepare_action,
+    )
+    s.register(
+        "apply_action",
+        "Execute a prepared action. Refused unless an exact current approval exists. Safe to repeat.",
+        {"action_id": "string"},
+        apply_action,
+    )
+    s.register(
+        "check_action", "Look up whether an action was actually saved, and whether it may run now.", {"action_id": "string"}, check_action
+    )

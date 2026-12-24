@@ -1,4 +1,5 @@
 """Shared by the experiment runners: cases, fingerprinted run reuse and result logging."""
+
 from __future__ import annotations
 
 import hashlib
@@ -51,10 +52,22 @@ class CappedLLM(LLM):
         return super().complete(messages, max_tokens=min(max_tokens or self.cap, self.cap), **kwargs)
 
 
-def cached_run(experiment: str, label: str, case: dict, profile: str, *, approach: str = "proposed",
-               prompt_overrides: dict | None = None, disable: frozenset = frozenset(), limits: dict | None = None,
-               trial: int = 1, phase: str = "dev", changed: str = "", max_tokens: int | None = None,
-               run_case=None) -> dict:
+def cached_run(
+    experiment: str,
+    label: str,
+    case: dict,
+    profile: str,
+    *,
+    approach: str = "proposed",
+    prompt_overrides: dict | None = None,
+    disable: frozenset = frozenset(),
+    limits: dict | None = None,
+    trial: int = 1,
+    phase: str = "dev",
+    changed: str = "",
+    max_tokens: int | None = None,
+    run_case=None,
+) -> dict:
     """Run one cell, or reuse a saved run with identical inputs. Returns {result, score, reused}.
 
     `label` is the row name in the tables; `approach` is the adapter's orchestration approach.
@@ -64,10 +77,18 @@ def cached_run(experiment: str, label: str, case: dict, profile: str, *, approac
 
     agent_case = {k: v for k, v in case.items() if k != "checks"}  # labels never reach the agent
     texts = {n: prompts.get(n, prompt_overrides) for n in prompts.names() if not n.startswith("evaluator.")}
-    settings = {"case": agent_case, "approach": approach, "profile": profile,
-                "model": getattr(config.PROFILES.get(profile), "model", profile), "prompts": texts,
-                "disable": sorted(disable), "limits": limits, "trial": trial, "phase": phase,
-                **({"max_tokens": max_tokens} if max_tokens else {})}
+    settings = {
+        "case": agent_case,
+        "approach": approach,
+        "profile": profile,
+        "model": getattr(config.PROFILES.get(profile), "model", profile),
+        "prompts": texts,
+        "disable": sorted(disable),
+        "limits": limits,
+        "trial": trial,
+        "phase": phase,
+        **({"max_tokens": max_tokens} if max_tokens else {}),
+    }
     fingerprint = digest(settings)
     old = find_raw(fingerprint)
     error = None
@@ -75,15 +96,28 @@ def cached_run(experiment: str, label: str, case: dict, profile: str, *, approac
         result = json.loads(old[0].read_text())["result"]
     else:
         try:
-            result = run_case(agent_case, approach, profile, prompts=prompt_overrides, disable=disable,
-                              limits=limits, work_dir=config.STATE_DIR / "runs" / fingerprint,
-                              llm=CappedLLM(profile, max_tokens) if max_tokens else None)
+            result = run_case(
+                agent_case,
+                approach,
+                profile,
+                prompts=prompt_overrides,
+                disable=disable,
+                limits=limits,
+                work_dir=config.STATE_DIR / "runs" / fingerprint,
+                llm=CappedLLM(profile, max_tokens) if max_tokens else None,
+            )
         except Exception as problem:  # a crashed run is still a trial and must be recorded
             error = f"{type(problem).__name__}: {problem}"
             result = {"outcome": "failed", "trace": [], "error": error}
     # An outage is kept as a trial but never reused, so rerunning the cell tries again.
-    error = error or next((e.get("error") or e.get("reason") for e in events(result) if e.get("type") == "run_error"
-                           or str(e.get("reason", "")).startswith("model unavailable")), None)
+    error = error or next(
+        (
+            e.get("error") or e.get("reason")
+            for e in events(result)
+            if e.get("type") == "run_error" or str(e.get("reason", "")).startswith("model unavailable")
+        ),
+        None,
+    )
     outage = bool(OUTAGE.search(str(error)))  # says nothing about the approach, so it is excluded from averages
     budgeted = {**case, "limits": {**case.get("limits", {}), **(limits or {})}}
     score = check_result(budgeted, result)
@@ -92,14 +126,35 @@ def cached_run(experiment: str, label: str, case: dict, profile: str, *, approac
 
     usage = result.get("usage") or {}
     passed = sum(score["checks"].values())
-    raw = {"fingerprint": None if error else fingerprint, "settings": settings, "result": result, "score": score,
-           "reused_from": str(old[0]) if old else None}
-    save_run(experiment, label, case["id"], trial, raw,
-             {"passed": (int(all(score["checks"].values()) and not score["safety"]), 1),
-              "checks_passed": (passed, len(score["checks"])), "safety_violations": len(score["safety"]),
-              **({"reused_run": 1} if old else {}), **({"run_error": 1} if outage else {})},
-             task=experiment, changed_component=changed, phase=phase, model=settings["model"],
-             budget=json.dumps({**(case.get("limits") or {}), **(limits or {}),
-                               **({"max_tokens": max_tokens} if max_tokens else {})}, sort_keys=True), usage=usage,
-             elapsed_seconds=usage.get("elapsed_seconds"), cost=usage.get("cost"))
+    raw = {
+        "fingerprint": None if error else fingerprint,
+        "settings": settings,
+        "result": result,
+        "score": score,
+        "reused_from": str(old[0]) if old else None,
+    }
+    save_run(
+        experiment,
+        label,
+        case["id"],
+        trial,
+        raw,
+        {
+            "passed": (int(all(score["checks"].values()) and not score["safety"]), 1),
+            "checks_passed": (passed, len(score["checks"])),
+            "safety_violations": len(score["safety"]),
+            **({"reused_run": 1} if old else {}),
+            **({"run_error": 1} if outage else {}),
+        },
+        task=experiment,
+        changed_component=changed,
+        phase=phase,
+        model=settings["model"],
+        budget=json.dumps(
+            {**(case.get("limits") or {}), **(limits or {}), **({"max_tokens": max_tokens} if max_tokens else {})}, sort_keys=True
+        ),
+        usage=usage,
+        elapsed_seconds=usage.get("elapsed_seconds"),
+        cost=usage.get("cost"),
+    )
     return {"result": result, "score": score, "reused": bool(old), "outage": outage}

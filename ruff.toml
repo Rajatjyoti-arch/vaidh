@@ -1,7 +1,8 @@
-line-length = 200
+target-version = "py310"
+line-length = 140
 extend-exclude = ["results", "state"]
 
 [lint]
-select = ["F", "E9", "B", "PLE", "W6"]
+select = ["F", "E9", "B", "PLE", "W6", "I"]
 # Loops here pass their variable on at once; zips are of equal length by construction.
 ignore = ["B007", "B008", "B023", "B904", "B905"]

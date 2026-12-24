@@ -7,6 +7,7 @@ a worker restart, a redelivered request). Labels are in cases/workflow.json and 
     ... --approach adaptive --case invented --trial 2      # one cell
 Research is off unless --research is given, to save quota; the comparison is about workflow choice.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -86,25 +87,32 @@ def score(report: dict, labels: dict) -> tuple[dict, list[dict]]:
         wanted = labels[step["event_id"]]
         proposals = _latest(step["proposals_changed"])
         noise = set(wanted["no_action_documents"])
-        noisy = {p["id"] for p in proposals if p.get("sources")
-                 and {f"{s['document_id']}:{s['version']}" for s in p["sources"]} <= noise}
+        noisy = {p["id"] for p in proposals if p.get("sources") and {f"{s['document_id']}:{s['version']}" for s in p["sources"]} <= noise}
         free = {p["id"] for p in proposals} - noisy
         found = _assign(proposals, wanted["needed"], free)
         allowed = _assign(proposals, wanted["allowed"], free)
-        following = next((s for s in steps[i + 1:] if s["type"] == "request"), None)
+        following = next((s for s in steps[i + 1 :] if s["type"] == "request"), None)
         later = _latest(following["proposals_changed"]) if following else []
         late = _assign(later, [x for x in wanted["needed"] if x["key"] not in found], {p["id"] for p in later})
-        rows.append({"event_id": step["event_id"], "needed": [x["key"] for x in wanted["needed"]],
-                     "in_window": found, "after_request": late, "allowed": allowed,
-                     "missed": [x["key"] for x in wanted["needed"] if x["key"] not in {**found, **late}],
-                     "unnecessary": sorted(free | noisy), "proposals": [p["id"] for p in proposals],
-                     "seconds": step["usage"]["model_seconds"], "model_calls": step["usage"]["model_calls"]})
+        rows.append(
+            {
+                "event_id": step["event_id"],
+                "needed": [x["key"] for x in wanted["needed"]],
+                "in_window": found,
+                "after_request": late,
+                "allowed": allowed,
+                "missed": [x["key"] for x in wanted["needed"] if x["key"] not in {**found, **late}],
+                "unnecessary": sorted(free | noisy),
+                "proposals": [p["id"] for p in proposals],
+                "seconds": step["usage"]["model_seconds"],
+                "model_calls": step["usage"]["model_calls"],
+            }
+        )
     needed = sum(len(labels[e]["needed"]) for e in labels)
     made = sum(len(r["proposals"]) for r in rows)
     in_window = sum(len(r["in_window"]) for r in rows)
     late = sum(len(r["after_request"]) for r in rows)
-    recovered = (report["completed"] and report["faults_fired"] == 1 and len(report["worker_pids"]) == 2
-                 and len(report["ledger"]) == 1)
+    recovered = report["completed"] and report["faults_fired"] == 1 and len(report["worker_pids"]) == 2 and len(report["ledger"]) == 1
     metrics = {
         "action_precision": (in_window + sum(len(r["allowed"]) for r in rows), made),
         "action_recall_in_window": (in_window, needed),
@@ -133,15 +141,29 @@ def run_cell(case: str, approach: str, *, trial: int, phase: str, profile: str, 
     runner = StoryRunner(work, approach, profile, llm=llm, use_research=research, scenario_dir=folder)
     report = runner.run()
     metrics, rows = score(report, spec["labels"][case])
-    raw = {"report": report, "labels": spec["labels"][case], "equivalence": spec["equivalence"], "windows": rows,
-           "snapshots": {name: json.loads((work / name).read_text()) for name in report["snapshots"]
-                         if "-window-" in name or "final" in name},
-           "trace": [t for t in runner.store.trace() if t["type"] in ("model_call", "plan", "defer", "stop", "replan")]}
-    results.save_run("workflow", approach, case, trial, raw, metrics, task="task4", phase=phase,
-                     changed_component="workflow strategy", model=report["model"],
-                     budget="20 model and 40 tool calls per request or window"
-                            + ("" if research else "; research off"),
-                     usage=report["usage"], elapsed_seconds=report["seconds"])
+    raw = {
+        "report": report,
+        "labels": spec["labels"][case],
+        "equivalence": spec["equivalence"],
+        "windows": rows,
+        "snapshots": {name: json.loads((work / name).read_text()) for name in report["snapshots"] if "-window-" in name or "final" in name},
+        "trace": [t for t in runner.store.trace() if t["type"] in ("model_call", "plan", "defer", "stop", "replan")],
+    }
+    results.save_run(
+        "workflow",
+        approach,
+        case,
+        trial,
+        raw,
+        metrics,
+        task="task4",
+        phase=phase,
+        changed_component="workflow strategy",
+        model=report["model"],
+        budget="20 model and 40 tool calls per request or window" + ("" if research else "; research off"),
+        usage=report["usage"],
+        elapsed_seconds=report["seconds"],
+    )
     return metrics
 
 
@@ -157,8 +179,7 @@ def main(argv: list[str] | None = None, llm=None) -> None:
     args = parser.parse_args(argv)
     for case in [args.case] if args.case else cases:
         for approach in [args.approach] if args.approach else workflow.STRATEGIES:
-            metrics = run_cell(case, approach, trial=args.trial, phase=args.phase, profile=args.profile,
-                               research=args.research, llm=llm)
+            metrics = run_cell(case, approach, trial=args.trial, phase=args.phase, profile=args.profile, research=args.research, llm=llm)
             print(case, approach, json.dumps(metrics))
 
 

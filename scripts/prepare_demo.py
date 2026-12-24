@@ -5,6 +5,7 @@
 Delivers the first two story updates and puts the supplied hearing reminder forward for approval, exactly as an agent
 would propose it. In the app: Approvals, as Nisha, switch on the simulated timeout, approve, execute, execute again.
 """
+
 import sys
 from pathlib import Path
 
@@ -25,8 +26,13 @@ def main() -> None:
     record = request["approval_record"]
     coordinator = next(i for i, p in runner.people.items() if "coordinator" in p["role"].lower())
     session = Session(store, ui.actor_of(runner, coordinator), None, scope="demo-setup")
-    result = session.tool("prepare_action", action_id=record["action_id"], payload=record["payload"],
-                          sources=record["source_versions"], intent_id=record["intent_id"])
+    result = session.tool(
+        "prepare_action",
+        action_id=record["action_id"],
+        payload=record["payload"],
+        sources=record["source_versions"],
+        intent_id=record["intent_id"],
+    )
     print("Ready. Waiting for:", result.data["blocked_by"] if result.ok else result.error)
     store.close()
 

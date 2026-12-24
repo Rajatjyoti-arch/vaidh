@@ -1,4 +1,5 @@
 """Named instructions, so a prompt experiment can change the text and nothing else."""
+
 from __future__ import annotations
 
 import hashlib

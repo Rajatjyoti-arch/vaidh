@@ -3,6 +3,7 @@
 Hit offsets belong to the RAG version of a judgment. Only `locate` produces clean_v1 offsets, by finding
 the words again, never by moving an offset across versions.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -48,8 +49,9 @@ def _load_encoder():
     from sentence_transformers import SentenceTransformer
 
     settings = data.read_json("rag/encoder.json")
-    return SentenceTransformer(settings["model_id"], revision=settings["compatible_query_encoder_revision"],
-                               device="cpu", local_files_only=True)
+    return SentenceTransformer(
+        settings["model_id"], revision=settings["compatible_query_encoder_revision"], device="cpu", local_files_only=True
+    )
 
 
 @lru_cache(maxsize=1)
@@ -104,8 +106,7 @@ def _lexical(query: str, profile: str) -> np.ndarray:
     return scores
 
 
-def search(query: str, profile: str = "plain", k: int = 5, document_ids: list[str] | None = None,
-           mode: str = "hybrid") -> list[Hit]:
+def search(query: str, profile: str = "plain", k: int = 5, document_ids: list[str] | None = None, mode: str = "hybrid") -> list[Hit]:
     """Best passages, one per judgment family unless the search is restricted to named documents."""
     if profile not in ("plain", "metadata"):
         raise ValueError("profile must be plain or metadata")
@@ -144,9 +145,20 @@ def search(query: str, profile: str = "plain", k: int = 5, document_ids: list[st
         if taken[group] >= per_group:
             continue
         taken[group] += 1
-        hits.append(Hit(chunk["document_id"], record["title"], record["decision_date"], profile, used,
-                        round(float(scores[row]), 6), chunk["source_version"],
-                        int(chunk["source_start"]), int(chunk["source_end"]), chunk["text"]))
+        hits.append(
+            Hit(
+                chunk["document_id"],
+                record["title"],
+                record["decision_date"],
+                profile,
+                used,
+                round(float(scores[row]), 6),
+                chunk["source_version"],
+                int(chunk["source_start"]),
+                int(chunk["source_end"]),
+                chunk["text"],
+            )
+        )
         if len(hits) >= k:
             break
     return hits
@@ -181,5 +193,10 @@ def locate(document_id: str, quote: str) -> dict | None:
     if found < 0:
         return None
     start, end = origin[found], origin[found + len(needle) - 1] + 1
-    return {"document_id": document_id, "source_version": "clean_v1", "start": start, "end": end,
-            "text": data.source_text(document_id)[start:end]}
+    return {
+        "document_id": document_id,
+        "source_version": "clean_v1",
+        "start": start,
+        "end": end,
+        "text": data.source_text(document_id)[start:end],
+    }

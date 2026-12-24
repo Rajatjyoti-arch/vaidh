@@ -1,4 +1,5 @@
 """Non-visual helpers for the app. No web code, and no second copy of any agent or policy logic."""
+
 from __future__ import annotations
 
 import copy
@@ -31,7 +32,7 @@ def source_title(doc_id: str, matter: str | None = None, version: str | None = N
     if matter:
         prefix = f"matter-{str(matter).strip()}-"
         if stem.lower().startswith(prefix.lower()) and len(stem) > len(prefix):
-            stem = stem[len(prefix):]
+            stem = stem[len(prefix) :]
     words = re.sub(r"\s+", " ", re.sub(r"[-_]+", " ", stem)).strip()
     title = words[0].upper() + words[1:].lower() if words else raw_id
     if raw_ver:
@@ -80,19 +81,27 @@ Never use a dash to join clauses, never a semicolon, and no ids, version codes o
 would, such as "the court notice" or "the tenant's corrected reply". Say nothing about yourself, your rules or your method."""
 
 # A question about the law needs the court library, which only the planning approach can search and read.
-_NEEDS_LAW = re.compile(r"\b(judge?ments?|case[ -]law|precedents?|authorit(?:y|ies)|rulings?|supreme court|legal position"
-                        r"|(?:courts?|law) (?:has |have )?(?:held|says?|said)|argue|arguments?)\b", re.I)
+_NEEDS_LAW = re.compile(
+    r"\b(judge?ments?|case[ -]law|precedents?|authorit(?:y|ies)|rulings?|supreme court|legal position"
+    r"|(?:courts?|law) (?:has |have )?(?:held|says?|said)|argue|arguments?)\b",
+    re.I,
+)
 
 # Greetings and questions about the assistant need no papers and no model.
-_SMALL_TALK = re.compile(r"(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening)|thanks?|thank (?:you|u)|ok(?:ay)?|who (?:are|r) (?:you|u)"
-                         r"|what (?:are|r) (?:you|u)|what can (?:you|u) do|how can (?:you|u) help(?: me)?|help)[\s!.?]*", re.I)
-_HELLO = ("I am the assistant for this case. I can find a date or a fact, compare what the two sides say, prepare a brief, and suggest "
-          "the next task. I show the exact words behind each claim. I never save anything without approval.")
+_SMALL_TALK = re.compile(
+    r"(?:hi|hello|hey|namaste|good (?:morning|afternoon|evening)|thanks?|thank (?:you|u)|ok(?:ay)?|who (?:are|r) (?:you|u)"
+    r"|what (?:are|r) (?:you|u)|what can (?:you|u) do|how can (?:you|u) help(?: me)?|help)[\s!.?]*",
+    re.I,
+)
+_HELLO = (
+    "I am the assistant for this case. I can find a date or a fact, compare what the two sides say, prepare a brief, and suggest "
+    "the next task. I show the exact words behind each claim. I never save anything without approval."
+)
 
 
 def make_llm(profile: str) -> Any:
     # A little freedom in wording. Quotes are still looked up letter for letter, and the measured runs stay at zero.
-    return LLM(profile, max_tokens=4000, timeout=180, temperature=.4)
+    return LLM(profile, max_tokens=4000, timeout=180, temperature=0.4)
 
 
 # -- workspace ---------------------------------------------------------------------------------------
@@ -147,7 +156,9 @@ def _add_samples(runner: StoryRunner) -> None:
         case = new_case(runner, lead, sample["title"], sample=True)
         for d in sample["documents"]:
             runner.store.set_kv(f"ui:title:{d['id']}", d["title"])
-            runner.store.add_document(d["id"], d["text"], org=runner.people[lead]["org"], matter=case["id"], kind=d["kind"], read_wording=False)
+            runner.store.add_document(
+                d["id"], d["text"], org=runner.people[lead]["org"], matter=case["id"], kind=d["kind"], read_wording=False
+            )
 
 
 def internal(actor: Actor, matter: str) -> bool:
@@ -155,8 +166,15 @@ def internal(actor: Actor, matter: str) -> bool:
 
 
 def _session(runner: StoryRunner, actor: Actor, llm: Any, scope: str) -> Session:
-    return Session(runner.store, actor, llm, scope=scope, steady_order=True, **runner.limits,
-                   prompts={"workflow.answer": prompts.get("workflow.answer") + STYLE})
+    return Session(
+        runner.store,
+        actor,
+        llm,
+        scope=scope,
+        steady_order=True,
+        **runner.limits,
+        prompts={"workflow.answer": prompts.get("workflow.answer") + STYLE},
+    )
 
 
 # -- trace bookkeeping -------------------------------------------------------------------------------
@@ -189,8 +207,10 @@ def timeline(store: Store, actor_id: str, scope: str) -> list[dict]:
     for row in store.trace():
         event = row["data"]
         if event.get("scope") == scope or (
-                mine["start"] < row["seq"] <= mine["end"] and event.get("actor") == actor_id
-                and row["type"] in ("access_blocked", "action_blocked")):
+            mine["start"] < row["seq"] <= mine["end"]
+            and event.get("actor") == actor_id
+            and row["type"] in ("access_blocked", "action_blocked")
+        ):
             out.append(row)
     return out
 
@@ -199,22 +219,30 @@ def describe(row: dict) -> str:
     """One readable line per trace event."""
     kind, event = row["type"], row["data"]
     if kind == "model_call":
-        tail = (f"{event.get('input_tokens')} in / {event.get('output_tokens')} out tokens, {event.get('seconds')} s"
-                if event.get("status") == "ok" else f"error: {event.get('error')}")
+        tail = (
+            f"{event.get('input_tokens')} in / {event.get('output_tokens')} out tokens, {event.get('seconds')} s"
+            if event.get("status") == "ok"
+            else f"error: {event.get('error')}"
+        )
         return f"model call ({event.get('purpose')}): {tail}"
     if kind == "tool_call":
         return f"tool {event.get('tool')}: {event.get('error') or 'ok'}"
-    detail = ", ".join(f"{k}={v}" for k, v in event.items()
-                       if k not in ("scope", "actor", "started_at", "ended_at", "messages", "output"))
+    detail = ", ".join(f"{k}={v}" for k, v in event.items() if k not in ("scope", "actor", "started_at", "ended_at", "messages", "output"))
     return f"{kind.replace('_', ' ')}: {detail}"[:300]
 
 
 def model_errors(store: Store, scope: str) -> list[str]:
     """The agent code degrades quietly on a model failure; surface the reason to the person."""
-    found = [str(r["data"].get("error")) for r in store.trace() if r["type"] == "model_call"
-             and r["data"].get("scope") == scope and r["data"].get("status") == "error"]
-    found += ["budget exhausted: " + str(r["data"].get("kind")) + " calls" for r in store.trace()
-              if r["type"] == "budget_exhausted" and r["data"].get("scope") == scope]
+    found = [
+        str(r["data"].get("error"))
+        for r in store.trace()
+        if r["type"] == "model_call" and r["data"].get("scope") == scope and r["data"].get("status") == "error"
+    ]
+    found += [
+        "budget exhausted: " + str(r["data"].get("kind")) + " calls"
+        for r in store.trace()
+        if r["type"] == "budget_exhausted" and r["data"].get("scope") == scope
+    ]
     return list(dict.fromkeys(found))
 
 
@@ -243,11 +271,15 @@ def history(runner: StoryRunner, actor: Actor) -> list[dict]:
 def _name_judgments(statements: list[dict]) -> None:
     """A research finding inside an answer ends in "(verdict; places)": show the verdict and link the places."""
     for s in statements:
-        if s["section"] in ("Findings", "The record") and (
-                tail := re.search(r" \((accepted|rejected|uncertain); ([^()]*)\)$", s["text"])):
-            s.update(text=s["text"][:tail.start()], verdict=tail.group(1), cites=[
-                {"ref": f"{i}:{v}", "start": int(a), "end": int(b)}
-                for i, v, a, b in re.findall(r"([\w-]+):(\w+)@(\d+)-(\d+)", tail.group(2))])
+        if s["section"] in ("Findings", "The record") and (tail := re.search(r" \((accepted|rejected|uncertain); ([^()]*)\)$", s["text"])):
+            s.update(
+                text=s["text"][: tail.start()],
+                verdict=tail.group(1),
+                cites=[
+                    {"ref": f"{i}:{v}", "start": int(a), "end": int(b)}
+                    for i, v, a, b in re.findall(r"([\w-]+):(\w+)@(\d+)-(\d+)", tail.group(2))
+                ],
+            )
         for c in s["cites"]:
             if judgment := data.judgments().get(c["ref"].rpartition(":")[0]):
                 c["title"] = judgment["title"]
@@ -280,8 +312,11 @@ def _orchestrated(session: Session, goal: str, approach: str) -> workflow.Outcom
     out = orchestration.run_goal(session, goal, approach)
     current = {d["doc_id"]: f"{d['doc_id']}:{d['version']}" for d in session.workspace.documents(current_only=True)}
     body = out.answer + "".join(f"\n{line}" for line in (["", "Questions"] + [f"- {q}" for q in out.questions] if out.questions else []))
-    return replace(out, answer=body, evidence_ids=[current.get(i) or f"{i}:clean_v1" for i in out.evidence_ids
-                                                   if i in current or i in data.judgments()])
+    return replace(
+        out,
+        answer=body,
+        evidence_ids=[current.get(i) or f"{i}:clean_v1" for i in out.evidence_ids if i in current or i in data.judgments()],
+    )
 
 
 def _timeline_of(store: Store, scope: str) -> list[dict]:
@@ -290,17 +325,23 @@ def _timeline_of(store: Store, scope: str) -> list[dict]:
     planned = {t["id"]: t for r in events if r["type"] == "plan" for t in r["data"].get("tasks", [])}
     ran = [r["data"] for r in events if r["type"] == "task_finished" and r["data"]["task_id"] in {*planned, "synthesis"}] if planned else []
     zero = min((e["started_at"] for e in ran), default=0)
+
     def named(e: dict) -> dict:
         if not str(e.get("agent")).startswith("worker"):
             return {"name": "Write the answer"}
         task = planned.get(e["task_id"], {})
         read = task.get("args", {}).get("document_id") if task.get("tool") == "read_document" else None
         return {"name": e["task_id"].replace("_", " ").replace("-", " ").capitalize(), "reads": read, "why": task.get("reason") or ""}
-    return [{**named(e), "start": round(e["started_at"] - zero, 2), "end": round(e["ended_at"] - zero, 2)}
-            for e in sorted(ran, key=lambda e: e["started_at"])]
+
+    return [
+        {**named(e), "start": round(e["started_at"] - zero, 2), "end": round(e["ended_at"] - zero, 2)}
+        for e in sorted(ran, key=lambda e: e["started_at"])
+    ]
 
 
-def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approach: str = "", tell: Callable[[dict], None] = lambda _: None) -> dict:
+def ask(
+    runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approach: str = "", tell: Callable[[dict], None] = lambda _: None
+) -> dict:
     """Run one request. A string is free text; a dict is a sample request from the fixture.
 
     With an approach the orchestration of Task 1 plans and reads, and saves nothing. Without one the assistant answers and
@@ -316,7 +357,14 @@ def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approa
     if _SMALL_TALK.fullmatch(request["text"].strip()):
         return _keep(runner, actor, _entry(request["text"], _HELLO))
     state = _case_state(store, actor, llm)
-    if same := next((e for e in reversed(history(runner, actor)) if e.get("state") == state and e["question"] == request["text"] and e.get("approach", "") == approach), None):
+    if same := next(
+        (
+            e
+            for e in reversed(history(runner, actor))
+            if e.get("state") == state and e["question"] == request["text"] and e.get("approach", "") == approach
+        ),
+        None,
+    ):
         return _keep(runner, actor, {**same, "again": True, "usage": None})  # nothing has changed, so neither has the answer
     session = _session(runner, actor, llm, scope)
     start, began, decided = _last_seq(store), time.time(), _decisions(store)
@@ -334,10 +382,23 @@ def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approa
         _name_judgments(statements)
     finally:
         _remember_scope(store, actor_id, scope, start)
-    entry = {"question": request["text"], "answer": outcome.answer, "outcome": outcome.outcome, "scope": scope, "approach": approach, "chosen": chosen, "plan": _timeline_of(store, scope),
-             "statements": statements, "sources": outcome.evidence_ids, "usage": session.usage(), "seconds": round(time.time() - began, 1),
-             "errors": model_errors(store, scope), "reused_tokens": sum(
-                 r["data"].get("reused_tokens", 0) for r in store.trace() if r["type"] == "model_call" and r["data"].get("scope") == scope)}
+    entry = {
+        "question": request["text"],
+        "answer": outcome.answer,
+        "outcome": outcome.outcome,
+        "scope": scope,
+        "approach": approach,
+        "chosen": chosen,
+        "plan": _timeline_of(store, scope),
+        "statements": statements,
+        "sources": outcome.evidence_ids,
+        "usage": session.usage(),
+        "seconds": round(time.time() - began, 1),
+        "errors": model_errors(store, scope),
+        "reused_tokens": sum(
+            r["data"].get("reused_tokens", 0) for r in store.trace() if r["type"] == "model_call" and r["data"].get("scope") == scope
+        ),
+    }
     # Someone may approve or save while the answer is written. Such an answer is not kept for reuse.
     if outcome.outcome != "failed" and not entry["errors"] and decided == _decisions(store):
         entry["state"] = _case_state(store, actor, llm)
@@ -345,8 +406,16 @@ def ask(runner: StoryRunner, actor: Actor, request: str | dict, llm: Any, approa
 
 
 def _entry(question: str, answer: str) -> dict:
-    return {"question": question, "answer": answer, "outcome": "success", "statements": citations.split(answer, set()), "sources": [],
-            "usage": None, "errors": [], "seconds": 0}
+    return {
+        "question": question,
+        "answer": answer,
+        "outcome": "success",
+        "statements": citations.split(answer, set()),
+        "sources": [],
+        "usage": None,
+        "errors": [],
+        "seconds": 0,
+    }
 
 
 def _keep(runner: StoryRunner, actor: Actor, entry: dict) -> dict:
@@ -362,9 +431,16 @@ def _case_state(store: Store, actor: Actor, llm: Any) -> str:
     """Changes whenever a paper, record or action this person may see changes, or the model does."""
     ws = Workspace(store, actor)
     seen = [[d["doc_id"], d["version"], d["status"]] for d in ws.documents()]
-    seen += [[k, r["id"], r["version"], r["status"]] for k in ("memory", "proposal", "artifact", "task", "calendar") for r in ws.records(k, status=None)]
-    seen += [[a["action_id"], a["status"], digest(a), store.check_action(a["action_id"], actor).reasons]
-             for a in store.actions() if store.may_see_action(a, actor)]
+    seen += [
+        [k, r["id"], r["version"], r["status"]]
+        for k in ("memory", "proposal", "artifact", "task", "calendar")
+        for r in ws.records(k, status=None)
+    ]
+    seen += [
+        [a["action_id"], a["status"], digest(a), store.check_action(a["action_id"], actor).reasons]
+        for a in store.actions()
+        if store.may_see_action(a, actor)
+    ]
     return payload_hash({"seen": seen, "clock": store.kv("clock"), "model": getattr(llm, "model", "")})
 
 
@@ -411,18 +487,41 @@ def agenda(store: Store, actor: Actor) -> dict:
     def refs(row: dict) -> list[str]:
         return list(dict.fromkeys(f"{s['document_id']}:{s['version']}" for s in row["sources"] or []))
 
-    proposals = [{"id": r["id"], "title": str(body.get("title") or r["id"]), "kind": str(body.get("kind") or "task"), "status": body["status"],
-                  "priority": str(body.get("priority") or "normal").lower(), "owner": str(body.get("owner") or ""), "due": str(body.get("due") or ""),
-                  "reason": str(body.get("reason") or ""), "sources": [ref for ref in refs(r) if ref in status]}
-                 for r in records(store, actor, "proposal")
-                 if r["status"] == "active" and isinstance(body := r["body"], dict) and body.get("status") in ("open", "awaiting_approval", "needs_clarification")]
+    proposals = [
+        {
+            "id": r["id"],
+            "title": str(body.get("title") or r["id"]),
+            "kind": str(body.get("kind") or "task"),
+            "status": body["status"],
+            "priority": str(body.get("priority") or "normal").lower(),
+            "owner": str(body.get("owner") or ""),
+            "due": str(body.get("due") or ""),
+            "reason": str(body.get("reason") or ""),
+            "sources": [ref for ref in refs(r) if ref in status],
+        }
+        for r in records(store, actor, "proposal")
+        if r["status"] == "active"
+        and isinstance(body := r["body"], dict)
+        and body.get("status") in ("open", "awaiting_approval", "needs_clarification")
+    ]
     rank = {"high": 0, "normal": 1, "low": 2}
     proposals.sort(key=lambda p: (rank.get(p["priority"], 3), not p["due"], p["due"], p["id"]))
-    hearings = [{"id": r["id"], "statement": str(body.get("statement") or ""), "datetime": str(body.get("datetime") or ""),
-                 "location": str(body.get("location") or ""), "sources": refs(r)}
-                for r in records(store, actor, "memory")
-                if r["status"] == "active" and isinstance(body := r["body"], dict) and body.get("kind") == "court_confirmed"
-                and ("hearing" in str(body.get("key")).lower() or body.get("datetime")) and refs(r) and all(status.get(ref) == "current" for ref in refs(r))]
+    hearings = [
+        {
+            "id": r["id"],
+            "statement": str(body.get("statement") or ""),
+            "datetime": str(body.get("datetime") or ""),
+            "location": str(body.get("location") or ""),
+            "sources": refs(r),
+        }
+        for r in records(store, actor, "memory")
+        if r["status"] == "active"
+        and isinstance(body := r["body"], dict)
+        and body.get("kind") == "court_confirmed"
+        and ("hearing" in str(body.get("key")).lower() or body.get("datetime"))
+        and refs(r)
+        and all(status.get(ref) == "current" for ref in refs(r))
+    ]
     return {"proposals": proposals, "hearings": hearings}
 
 
@@ -450,8 +549,15 @@ def approve(store: Store, actor: Actor, action_id: str, shown: str) -> None:
     action = store.action(action_id)
     if not action or action["status"] != "pending" or digest(action) != shown:
         raise ValueError("The action changed since it was shown. Review it again.")
-    store.record_approval(f"app-{len(store.approvals()) + 1}-{action_id}", actor, action["payload"], action["sources"],
-                          matter=action["matter"], action_id=action_id, intent_id=action["intent_id"])
+    store.record_approval(
+        f"app-{len(store.approvals()) + 1}-{action_id}",
+        actor,
+        action["payload"],
+        action["sources"],
+        matter=action["matter"],
+        action_id=action_id,
+        intent_id=action["intent_id"],
+    )
 
 
 def execute(runner: StoryRunner, actor: Actor, action_id: str, simulate_timeout: bool = False) -> str:
@@ -479,21 +585,26 @@ def execute(runner: StoryRunner, actor: Actor, action_id: str, simulate_timeout:
 
 # -- research ----------------------------------------------------------------------------------------
 def research_questions(actor: Actor) -> list[dict]:
-    return [q for q in data.read_jsonl("research/questions.jsonl")
-            if q["question_id"] in ("R01", "R02") and internal(actor, q["matter"])]
+    return [q for q in data.read_jsonl("research/questions.jsonl") if q["question_id"] in ("R01", "R02") and internal(actor, q["matter"])]
 
 
-def run_research(runner: StoryRunner, actor_id: str, question: str, strategy: str, profile: str, llm: Any,
-                 suggestion: dict | None = None) -> dict:
+def run_research(
+    runner: StoryRunner, actor_id: str, question: str, strategy: str, profile: str, llm: Any, suggestion: dict | None = None
+) -> dict:
     store = runner.store
     scope = _new_scope(store, actor_id, "research")
     session = _session(runner, actor_of(runner, actor_id), llm, scope)
     extra = suggestion if suggestion and suggestion["question"] == question else {}
     start = _last_seq(store)
     try:
-        out = research.investigate(session, question, strategy, profile=profile,
-                                   offered_passage=extra.get("offered_passage"),
-                                   seed_document_ids=extra.get("seed_document_ids") or ())
+        out = research.investigate(
+            session,
+            question,
+            strategy,
+            profile=profile,
+            offered_passage=extra.get("offered_passage"),
+            seed_document_ids=extra.get("seed_document_ids") or (),
+        )
     finally:
         _remember_scope(store, actor_id, scope, start)
     result = {"investigation": out, "usage": session.usage(), "errors": model_errors(store, scope)}
@@ -504,8 +615,13 @@ def research_entry(runner: StoryRunner, actor_id: str, question: dict, strategy:
     """An investigation as a conversation entry: checked findings with their exact passages."""
     began = time.time()
     result = run_research(runner, actor_id, question["question"], strategy, "plain", llm, question)
-    entry = {**as_entry(result["investigation"], runner.store, actor_of(runner, actor_id)), "usage": result["usage"], "errors": result["errors"],
-             "seconds": round(time.time() - began, 1), "scope": scopes(runner.store, actor_id)[-1]["scope"]}
+    entry = {
+        **as_entry(result["investigation"], runner.store, actor_of(runner, actor_id)),
+        "usage": result["usage"],
+        "errors": result["errors"],
+        "seconds": round(time.time() - began, 1),
+        "scope": scopes(runner.store, actor_id)[-1]["scope"],
+    }
     return _keep(runner, actor_of(runner, actor_id), entry)
 
 
@@ -520,22 +636,36 @@ def as_entry(out: dict, store: Store, actor: Actor) -> dict:
             text = judgment["text"] if judgment else papers.get((e["document_id"], e["source_version"]))
             if text is None:
                 continue
-            exact = text[e["start"]:e["end"]] == e["text"]  # only the very words that were checked may be highlighted
-            found.append({"ref": f"{e['document_id']}:{e['source_version']}", "title": judgment["title"] if judgment else None,
-                          "start": e["start"] if exact else None, "end": e["end"] if exact else None})
+            exact = text[e["start"] : e["end"]] == e["text"]  # only the very words that were checked may be highlighted
+            found.append(
+                {
+                    "ref": f"{e['document_id']}:{e['source_version']}",
+                    "title": judgment["title"] if judgment else None,
+                    "start": e["start"] if exact else None,
+                    "end": e["end"] if exact else None,
+                }
+            )
         return found
 
     def row(section: str, text: str, spans: list = (), **more: Any) -> dict:
         return {"section": section, "number": None, "text": text, "refs": [], "cites": cites(spans), **more}
 
     rows = [row("", line) for line in str(out.get("answer") or "No answer was reached.").splitlines() if line.strip()]
-    rows += [row("The record" if f["id"].startswith("M") else "Findings", f["statement"], f.get("evidence", ()),
-                 verdict=f["status"], why=f.get("reason", "")) for f in out.get("findings", [])]
-    rows += [row("The other reading", i["interpretation"], i.get("strongest_evidence", ()))
-             for i in out.get("competing_interpretations", [])]
+    rows += [
+        row(
+            "The record" if f["id"].startswith("M") else "Findings",
+            f["statement"],
+            f.get("evidence", ()),
+            verdict=f["status"],
+            why=f.get("reason", ""),
+        )
+        for f in out.get("findings", [])
+    ]
+    rows += [
+        row("The other reading", i["interpretation"], i.get("strongest_evidence", ())) for i in out.get("competing_interpretations", [])
+    ]
     rows += [row("Unknown or missing", str(m)) for m in out.get("missing_evidence", [])]
-    return {"question": out["question"], "answer": out.get("answer", ""), "outcome": "research", "statements": rows,
-            "sources": []}
+    return {"question": out["question"], "answer": out.get("answer", ""), "outcome": "research", "statements": rows, "sources": []}
 
 
 def saved_investigations(runner: StoryRunner, actor: Actor) -> dict[str, dict]:

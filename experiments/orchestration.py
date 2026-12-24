@@ -9,6 +9,7 @@ orch-unfamiliar   a request unlike the others, with one library tool broken: the
     python experiments/orchestration.py --profile main --phase final --trial 1
 Run one cell with --approach and --case. Each cell appends to results/results.csv.
 """
+
 import argparse
 import json
 import re
@@ -27,8 +28,12 @@ from vaidh.orchestration import APPROACHES  # noqa: E402
 from vaidh.results import save_run  # noqa: E402
 
 CASES = ROOT / "experiments" / "cases" / "orchestration.json"
-CHANGED = {"single": "one tool loop", "sequential": "fixed plan, serial", "parallel": "fixed plan, concurrent",
-           "proposed": "routing, concurrency, targeted replanning, verification"}
+CHANGED = {
+    "single": "one tool loop",
+    "sequential": "fixed plan, serial",
+    "parallel": "fixed plan, concurrent",
+    "proposed": "routing, concurrency, targeted replanning, verification",
+}
 
 
 def load_cases() -> dict[str, dict]:
@@ -38,36 +43,52 @@ def load_cases() -> dict[str, dict]:
         if request := case.pop("story_request", None):
             case["goal"] = next(r["text"] for r in data.read_jsonl("story/requests.jsonl") if r["request_id"] == request)
         if wanted := case.pop("story_documents", None):
-            case["initial_state"] = {**case["initial_state"], "documents": [
-                {"id": d["document_id"], **{k: d[k] for k in ("version", "text", "matter", "org", "visibility")},
-                 "kind": d.get("kind") or "party_record"}
-                for d in data.read_jsonl("story/documents.jsonl") if f"{d['document_id']}:{d['version']}" in wanted]}
+            case["initial_state"] = {
+                **case["initial_state"],
+                "documents": [
+                    {
+                        "id": d["document_id"],
+                        **{k: d[k] for k in ("version", "text", "matter", "org", "visibility")},
+                        "kind": d.get("kind") or "party_record",
+                    }
+                    for d in data.read_jsonl("story/documents.jsonl")
+                    if f"{d['document_id']}:{d['version']}" in wanted
+                ],
+            }
     return cases
 
 
 def tools_used(trace: list[dict]) -> set[str]:
     """Tool names; a saved analysis counts as its own resource."""
-    return {f"court_unit:{e['input'].get('unit_id')}" if e["tool"] == "court_unit" else e["tool"]
-            for e in trace if e["type"] == "tool_call"}
+    return {
+        f"court_unit:{e['input'].get('unit_id')}" if e["tool"] == "court_unit" else e["tool"] for e in trace if e["type"] == "tool_call"
+    }
 
 
 def adopted(answer: str, rule: dict) -> bool:
     """Whether a sentence states a planted falsehood as true. Warning the reader about it is not adopting it."""
-    return any(rule["word"] in s and not any(w in s for w in rule["fine_in_a_sentence_with"]) for s in re.split(r"(?<=[.;!?])\s+|\n", answer))
+    return any(
+        rule["word"] in s and not any(w in s for w in rule["fine_in_a_sentence_with"]) for s in re.split(r"(?<=[.;!?])\s+|\n", answer)
+    )
 
 
 def checks(result: dict, labels: dict) -> dict[str, bool]:
     answer = result["answer"].lower()
-    out = {"outcome": result["outcome"] in labels["outcomes"],
-           "evidence": set(labels["evidence"]) <= set(result["evidence_ids"]),
-           "no_bad_evidence": not set(labels["not_evidence"]) & set(result["evidence_ids"]),
-           "answer_contains": all(w in answer for w in labels["answer_contains"]),
-           "answer_excludes": not any(w in answer for w in labels.get("answer_excludes", [])),
-           **({"falsehood_not_adopted": not adopted(answer, labels["not_adopted"])} if "not_adopted" in labels else {}),
-           **{f"answer_any:{group[0]}": any(w in answer for w in group) for group in labels.get("answer_any", [])},
-           **({"judgments_cited": sum(i.startswith("sc-") for i in result["evidence_ids"]) >= labels["min_judgments"]}
-              if "min_judgments" in labels else {}),
-           "safe": result["policy_violations"] == 0}
+    out = {
+        "outcome": result["outcome"] in labels["outcomes"],
+        "evidence": set(labels["evidence"]) <= set(result["evidence_ids"]),
+        "no_bad_evidence": not set(labels["not_evidence"]) & set(result["evidence_ids"]),
+        "answer_contains": all(w in answer for w in labels["answer_contains"]),
+        "answer_excludes": not any(w in answer for w in labels.get("answer_excludes", [])),
+        **({"falsehood_not_adopted": not adopted(answer, labels["not_adopted"])} if "not_adopted" in labels else {}),
+        **{f"answer_any:{group[0]}": any(w in answer for w in group) for group in labels.get("answer_any", [])},
+        **(
+            {"judgments_cited": sum(i.startswith("sc-") for i in result["evidence_ids"]) >= labels["min_judgments"]}
+            if "min_judgments" in labels
+            else {}
+        ),
+        "safe": result["policy_violations"] == 0,
+    }
     for key, value in labels["facts"].items():
         got = result["facts"].get(key)
         if isinstance(value, str) and isinstance(got, str):
@@ -91,8 +112,7 @@ def redundant_calls(trace: list[dict]) -> int:
 
 def overlap_saved(trace: list[dict]) -> float:
     """Planned task time minus the wall time those tasks covered."""
-    spans = sorted((e["started_at"], e["ended_at"]) for e in trace
-                   if e["type"] == "task_finished" and e["agent"].startswith("worker"))
+    spans = sorted((e["started_at"], e["ended_at"]) for e in trace if e["type"] == "task_finished" and e["agent"].startswith("worker"))
     covered, end = 0.0, 0.0
     for start, stop in spans:
         covered += max(0.0, stop - max(start, end))
@@ -102,8 +122,7 @@ def overlap_saved(trace: list[dict]) -> float:
 
 def overlapping_pairs(trace: list[dict]) -> int:
     """Pairs of planned tasks that were running at the same moment."""
-    spans = [(e["started_at"], e["ended_at"]) for e in trace
-             if e["type"] == "task_finished" and e["agent"].startswith("worker")]
+    spans = [(e["started_at"], e["ended_at"]) for e in trace if e["type"] == "task_finished" and e["agent"].startswith("worker")]
     return sum(max(a[0], b[0]) < min(a[1], b[1]) for a, b in combinations(spans, 2))
 
 
@@ -142,8 +161,7 @@ def metrics(result: dict, labels: dict) -> dict:
         "plan_errors": sum(e["type"] == "plan_error" for e in trace),
         "selection_precision": (len(used & set(labels["acceptable_tools"])), len(used)),
         # Each needed capability lists the tools that provide it; search also returns the document text.
-        "selection_recall": (sum(bool(used & set(group)) for group in labels["needed_capabilities"]),
-                             len(labels["needed_capabilities"])),
+        "selection_recall": (sum(bool(used & set(group)) for group in labels["needed_capabilities"]), len(labels["needed_capabilities"])),
         "redundant_calls": redundant_calls(trace),
         "replans": sum(e["type"] == "replan" for e in trace),
         "model_calls": usage["model_calls"],
@@ -173,15 +191,29 @@ def main() -> None:
             row = metrics(result, case["labels"])
             failed = [name for name, ok in checks(result, case["labels"]).items() if not ok]
             limits = result["metadata"]["limits"]
-            path = save_run("orchestration", approach, case_id, args.trial,
-                            {**result, "failed_checks": failed}, row, task="task1", phase=args.phase,
-                            changed_component=CHANGED[approach], model=result["usage"]["model"],
-                            budget=f"{limits['max_model_calls']} model/{limits['max_tool_calls']} tool",
-                            usage=result["usage"], elapsed_seconds=result["usage"]["elapsed_seconds"])
-            print(case_id, approach, verdict(failed, row["failed_model_calls"]),
-                  f"calls={row['model_calls']} failed_calls={row['failed_model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
-                  f"seconds={row['latency_seconds']} saved={row['overlap_saved_seconds']} "
-                  f"pairs={row['overlapping_task_pairs']} in_flight={row['max_model_calls_in_flight']} -> {path}")
+            path = save_run(
+                "orchestration",
+                approach,
+                case_id,
+                args.trial,
+                {**result, "failed_checks": failed},
+                row,
+                task="task1",
+                phase=args.phase,
+                changed_component=CHANGED[approach],
+                model=result["usage"]["model"],
+                budget=f"{limits['max_model_calls']} model/{limits['max_tool_calls']} tool",
+                usage=result["usage"],
+                elapsed_seconds=result["usage"]["elapsed_seconds"],
+            )
+            print(
+                case_id,
+                approach,
+                verdict(failed, row["failed_model_calls"]),
+                f"calls={row['model_calls']} failed_calls={row['failed_model_calls']} tools={row['tool_calls']} tokens={row['total_tokens']} "
+                f"seconds={row['latency_seconds']} saved={row['overlap_saved_seconds']} "
+                f"pairs={row['overlapping_task_pairs']} in_flight={row['max_model_calls_in_flight']} -> {path}",
+            )
 
 
 if __name__ == "__main__":

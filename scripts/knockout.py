@@ -11,6 +11,7 @@ is not needed. No file is changed. The idea is from the test audit of gstack (se
 First the whole suite runs once to learn which test calls which function. Functions that only run in a child process are not seen by
 that and are listed as "never called".
 """
+
 from __future__ import annotations
 
 import argparse
@@ -67,6 +68,7 @@ def _function(module: str, name: str):
 
 def _nothing(function):
     """A body that does nothing, of the same kind as the function it replaces."""
+
     def plain(*args, **kwargs):
         return None
 
@@ -76,6 +78,7 @@ def _nothing(function):
 
     async def coroutine(*args, **kwargs):
         return None
+
     return coroutine if inspect.iscoroutinefunction(function) else generator if inspect.isgeneratorfunction(function) else plain
 
 
@@ -90,6 +93,7 @@ def pytest_configure(config):
 
 class _Watcher:
     """Notes which functions of the program each test calls."""
+
     def __init__(self, target: Path):
         self.target, self.calls, self.test = target, defaultdict(set), ""
         events = sys.monitoring
@@ -119,15 +123,24 @@ def functions(only: list[str]) -> dict[str, bool]:
             continue
         for node in ast.parse(path.read_text()).body:
             inner = [(f"{node.name}.", n) for n in node.body] if isinstance(node, ast.ClassDef) else [("", node)]
-            found |= {f"{_module(path)}:{prefix}{n.name}": any("cache" in ast.unparse(d) for d in n.decorator_list)
-                      for prefix, n in inner if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            found |= {
+                f"{_module(path)}:{prefix}{n.name}": any("cache" in ast.unparse(d) for d in n.decorator_list)
+                for prefix, n in inner
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }
     return found
 
 
 def pytest(tests: list[str], **env: str) -> int:
     paths = os.pathsep.join([str(ROOT / "src"), str(ROOT / "scripts")])
-    return subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-p", "knockout", *tests], cwd=ROOT, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL, env={**os.environ, "PYTHONPATH": paths, **env}, timeout=300).returncode
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-p", "knockout", *tests],
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env={**os.environ, "PYTHONPATH": paths, **env},
+        timeout=300,
+    ).returncode
 
 
 def main() -> None:
@@ -148,15 +161,24 @@ def main() -> None:
     def noticed(name: str) -> bool:
         # A cached function runs only in the first test that needs it, so the notes know that one alone: try them all.
         return pytest([] if names[name] else calls[name], KNOCKOUT=name) != 0
+
     with ThreadPoolExecutor(args.workers) as pool:
         result = dict(zip(called, pool.map(noticed, called)))
-    out = {"functions": len(names), "noticed": sum(result.values()), "not_noticed": [n for n, ok in result.items() if not ok and n not in ACCEPTED],
-           "accepted": [n for n in names if n in ACCEPTED],
-           "never_called": [n for n in names if n not in calls and n not in ACCEPTED]}
+    out = {
+        "functions": len(names),
+        "noticed": sum(result.values()),
+        "not_noticed": [n for n, ok in result.items() if not ok and n not in ACCEPTED],
+        "accepted": [n for n in names if n in ACCEPTED],
+        "never_called": [n for n in names if n not in calls and n not in ACCEPTED],
+    }
     if args.json:
         args.json.write_text(json.dumps(out, indent=1) + "\n")
     print(f"{out['functions']} functions; taking one away was noticed {out['noticed']} times")
-    for title, key in (("not noticed", "not_noticed"), ("never called by a test in its own process", "never_called"), ("accepted, each for a reason given in this file", "accepted")):
+    for title, key in (
+        ("not noticed", "not_noticed"),
+        ("never called by a test in its own process", "never_called"),
+        ("accepted, each for a reason given in this file", "accepted"),
+    ):
         print(f"\n{title}: {len(out[key])}", *out[key], sep="\n  ")
 
 

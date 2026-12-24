@@ -1,7 +1,8 @@
 """Finds f-strings that only Python 3.12 or newer accepts: a backslash or the outer quote inside the braces.
 
-    python scripts/check_old_python.py    (needs Python 3.12 or newer to run)
+python scripts/check_old_python.py    (needs Python 3.12 or newer to run)
 """
+
 import sys
 import tokenize
 from pathlib import Path
