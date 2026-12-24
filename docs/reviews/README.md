@@ -9,6 +9,7 @@
 | `audit-codex-web-security.md`, `audit-agy-web-ponytail.md` | The same two methods on the new web app | 3 security and 18 quality findings, each checked against the code. All fixed, with tests for the server side, except two small points: the results page has no second back button (the breadcrumb does this), and saved answers still store their source list |
 | `coderabbit-web.md` | CodeRabbit, on the finished web app | 18 points: 13 fixed, 4 refuted by test, 1 no longer applies |
 | `audit-fix-verification.md` | Both reviewers check the fixes themselves | 8 gaps confirmed and fixed, one of them caused by a first fix |
+| `fresh-readers.md` | three AI readers without any history of the work ([Elephant-Goldfish](https://github.com/google/elephant-goldfish-model)) | 49 remarks before `freeze-9`, each with what became of it |
 
 Every finding was checked against the code first. The privacy, approval, date, scoring and outage defects have tests in
 `tests/test_audit.py` that failed before the fix. A few small hardening changes have no test of their own: escaping of quoted

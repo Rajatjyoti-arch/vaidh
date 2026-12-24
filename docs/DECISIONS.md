@@ -79,7 +79,7 @@ does (`bf7302a`).
 ## Letting strangers read it
 
 Three AI reviewers who knew nothing of the work got one task each: compare the documents with the code, read the project as a stranger, and ask whether the last measurement
-measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRATION.md). They made 49 remarks; nearly all were right.
+measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRATION.md). They made 49 remarks; [each one, and what became of it](reviews/fresh-readers.md). The most important:
 
 | What they found | What it would have done | Now | Since |
 |---|---|---|---|
