@@ -9,6 +9,23 @@ notice what a change affects, and act only on exact, current approvals. Every ta
 **Two questions studied more deeply:** [docs/DEEPER_QUESTIONS.md](docs/DEEPER_QUESTIONS.md) · **Ideas credited:**
 [docs/INSPIRATION.md](docs/INSPIRATION.md) · **Independent reviews:** [docs/reviews](docs/reviews)
 
+## Main results
+
+G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Flash. Models are never pooled.
+
+| Question | Result |
+|---|---|
+| 12 common cases, simple agent and ours | G35: 9 and **11** of 12. DS: 10 and **11** of 12 |
+| Blind exam, 12 unseen cases | G35: **11** and 9 of 12. G31: 10 and **11** of 12 ([every miss](experiments/blind/RESULTS.md)) |
+| Orchestration, five cases | Ours and one agent solve the same number (G35 4, DS 5); fixed plans solve 2 and 3. Ours uses more tokens than one agent |
+| Research on R01 and R02, key passages quoted | G35: 1 of 13 before the repair, 3 to 6 after. DS: 6 to 8. No false claim accepted |
+| Workflow, needed steps found in time | Reactive 0 of 11, proactive and adaptive 10 of 11 (G31, DS); adaptive needs 13 or 14 AI calls against 21 |
+| Failure and restart in the story | No duplicate effect in any strategy or model |
+| Memory, 13 questions | A plain summary answers 13, our structured memory 12, with every needed source kept (G35) |
+| Lessons from its own failed jobs | Two of four request types repaired, one broken by too much caution (G31) |
+
+**In short:** the approval and restart rules held in every measured run. Against one simple agent the blind exam is mixed: ours lost on G35 and won on G31.
+
 ## How it is built
 
 ```mermaid
@@ -113,8 +130,8 @@ Example: `.venv/bin/python scripts/run_measured.py investigate score --phase fin
 
 **Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest. `results/progress.jsonl` records the commit of each cell.
 `post_fix` runs repeat a comparison after its first results led to a change, and `round2` a second time; all are kept and never pooled.
-The submitted version is `freeze-8`. The night runs on DeepSeek used `freeze-7`, which has the same research and workflow code. The
-blind exam was sealed before both and opened after them.
+The submitted agent code is `freeze-8`; later commits change only the results page, one suggested question and documents. Most DeepSeek runs used
+`freeze-7`, which has the same research and workflow code. The blind exam was sealed before both and opened after all runs on it.
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 
 ## State and reset
@@ -135,7 +152,8 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
   remain in the original document.
 - The research scorer matches passages and keywords. It cannot see negation, and it misses good passages that the
   reference does not list.
-- Prompts were developed while looking at the public cases, so those scores do not show how it does on unseen ones.
+- Prompts were developed while looking at the public cases. On unseen ones the result is mixed: 9 against 11 of 12 on one model, 11 against 10 on the other.
+- The agent sometimes answers a request and leaves out the action that was also asked for (blind cases B11 and B12).
 - Free models are sometimes overloaded. Retries count against each case's call limit.
 - There is no login. The person is chosen in a selector, as the assignment allows.
 

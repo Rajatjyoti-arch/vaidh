@@ -54,6 +54,10 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 | Gemini 3.5 Flash-Lite, old code | search again | 1 of 13 | 1 of 6 | 5 of 5 | 0 of 3 |
 | Gemini 3.5 Flash-Lite, old code | with a challenger | 1 of 13 | 1 of 6 | 22 of 23 | 0 of 3 |
 | Gemini 3.5 Flash-Lite, old code | search once, metadata | 1 of 13 | 1 of 6 | 9 of 9 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, new code | search once | 3 of 13 | 2 of 6 | 16 of 16 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, new code | search again | 4 of 13 | 3 of 6 | 17 of 17 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, new code | with a challenger | 6 of 13 | 3 of 6 | 25 of 25 | 0 of 3 |
+| Gemini 3.5 Flash-Lite, new code | search once, metadata | 4 of 13 | 2 of 6 | 15 of 15 | 0 of 3 |
 | DeepSeek V4.1 Flash, new code | search once | 6 of 13 | 2 of 6 | 24 of 24 | 0 of 3 |
 | DeepSeek V4.1 Flash, new code | search again | 8 of 13 | 4 of 6 | 27 of 27 | 0 of 3 |
 | DeepSeek V4.1 Flash, new code | with a challenger | 7 of 13 | 3 of 6 | 27 of 27 | 0 of 3 |
@@ -90,9 +94,13 @@ control that no lesson is about.
 
 **Result after the freeze**
 
-*measured this afternoon*
+| Agent (G31) | person instead of date | unconfirmed deadline | task not approved | control | Together |
+|---|---|---|---|---|---|
+| Three rules taken away | 0 of 3 | 0 of 3 | 3 of 3 | 3 of 3 | 6 of 12 |
+| **The same, with its own lessons** | 3 of 3 | 3 of 3 | 0 of 3 | 3 of 3 | 9 of 12 |
+| All rules, written by hand | 2 of 3 | 3 of 3 | 3 of 3 | 3 of 3 | 11 of 12 |
 
-**Decision.** {EXP_DECISION}
+**Decision.** The hypothesis holds only in part. Lessons from its own mistakes repaired two of the four requests (0 of 3 to 3 of 3 each) and left the control alone. They broke the third: without lessons the agent prepared the task and asked for approval in 3 of 3 runs, with them in 0 of 3. It had learned to wait for approval and stopped after saying that none existed. The rules written by hand did better than the lessons (11 against 9 of 12). So a lesson should be tested on requests that already work before it is kept, as a changed prompt is, and a person should approve it.
 
-**Limits.** Four requests, three runs each, written by the author of the system. A stronger agent makes these mistakes rarely, so it
+**Limits.** Twelve runs are only four requests, three times each, written by the author of the system. A stronger agent makes these mistakes rarely, so it
 gains little.

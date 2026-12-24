@@ -58,7 +58,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Failure attribution | `evaluation/attribution.py` | same | in every optimiser step |
 | 3 to 4 evaluators on frozen traces, one of them outcome only | `evaluation/evaluators.py` | `run evaluators` | SUMMARY, evaluators |
 | One component ablation, one reduced budget | `experiments/ablation.py`, `budget.py` | `run ablation budget` | SUMMARY |
-| Unseen cases | twelve cases by a separate author, hashed before the code was frozen and opened only afterwards | `run blind` | `experiments/blind`, `results/common/*/…-blind.json` |
+| Unseen cases | twelve cases by a separate author, hashed before the code was frozen and opened only afterwards | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
 
 ## Reporting
 
