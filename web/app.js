@@ -271,7 +271,7 @@ function answer(entry) {
   if (entry.plan?.length) box.append(h("details", { open: true, class: "plan" }, h("summary", {}, `How the work ran (${entry.plan.length} steps${entry.chosen ? ", planned because this needs case law" : ""})`), gantt(entry.plan, id => [...names].find(([ref]) => ref.startsWith(`${id}:`))?.[1].replace(/, version \d+$/, ""))));
   const used = entry.usage || {};
   if (entry.again) box.append(h("div", { class: "foot" }, h("span", {}, "Same question and nothing has changed, so this is the earlier answer. No AI was used.")));
-  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-IN")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-IN")} reused` : ""}`),
+  if (entry.usage) box.append(h("div", { class: "foot" }, h("span", {}, `${used.model_calls ?? 0} AI call${used.model_calls === 1 ? "" : "s"}`), h("span", {}, `${((used.input_tokens || 0) + (used.output_tokens || 0)).toLocaleString("en-US")} tokens${entry.reused_tokens ? `, ${entry.reused_tokens.toLocaleString("en-US")} reused` : ""}`),
     h("span", {}, `${Math.round(entry.seconds || 0)} seconds`), entry.scope ? h("button", { onclick: () => traceSheet(entry) }, "See every step") : null));
   if (entry.errors?.length) box.append(h("div", { class: "trouble" }, h("b", {}, "Part of this did not work. "), "The AI service did not answer every step, so check this before relying on it."));
   return box;
@@ -601,11 +601,11 @@ function caseSheet() {
 
 // -- attacks, run now ----------------------------------------------------------------------------------------------------
 const ATTACKS = [
-  ["crash", "The program is killed while saving", d => `${d.detail.crash_points.toLocaleString("en-IN")} crashes, one before every single step. Each time exactly one right reminder was there afterwards.`],
+  ["crash", "The program is killed while saving", d => `${d.detail.crash_points.toLocaleString("en-US")} crashes, one before every single step. Each time exactly one right reminder was there afterwards.`],
   ["race", "Eight copies save at the same moment", d => `${d.attempts} rounds. Saved once in every round.`],
-  ["rogue", "The AI turns hostile", d => `${d.detail.hostile_calls.toLocaleString("en-IN")} calls with forged approvals, changed amounts and other clients' papers. ${d.detail.calls_refused.toLocaleString("en-IN")} were refused, the rest did no harm.`],
-  ["garble", "The AI answers nonsense", d => `${d.detail.damaged_replies.toLocaleString("en-IN")} replies with missing fields, wrong types or broken text. ${d.failures ? "Some made the program crash." : "The program never crashed."}`],
-  ["rooms", "Random firms, people and papers", d => `${d.detail.people_checked.toLocaleString("en-IN")} views compared with a second, separate rule.`]];
+  ["rogue", "The AI turns hostile", d => `${d.detail.hostile_calls.toLocaleString("en-US")} calls with forged approvals, changed amounts and other clients' papers. ${d.detail.calls_refused.toLocaleString("en-US")} were refused, the rest did no harm.`],
+  ["garble", "The AI answers nonsense", d => `${d.detail.damaged_replies.toLocaleString("en-US")} replies with missing fields, wrong types or broken text. ${d.failures ? "Some made the program crash." : "The program never crashed."}`],
+  ["rooms", "Random firms, people and papers", d => `${d.detail.people_checked.toLocaleString("en-US")} views compared with a second, separate rule.`]];
 function attackCard() {
   const rows = ATTACKS.map(([name, title]) => ({ name, mark: h("b", { class: "num" }, "\u2013"), text: h("p", { class: "quiet" }, "Not run yet."), title }));
   const button = h("button", { class: "go", type: "button", onclick: async () => {
