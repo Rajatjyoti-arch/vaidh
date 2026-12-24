@@ -616,6 +616,9 @@ def _check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
             remembered = any(_supports(key, item, str(r["body"])) and (
                 need == 1 or any(s["document_id"] in docs and authority(docs[s["document_id"]]["kind"]) >= need
                                  for s in r["sources"])) for r in memory)
+            if not found and need == 1 and _supports(key, item, run.goal):  # the user named the person or the form
+                sources.append([])
+                continue
             if not found and not remembered and key in _DATE_AUTHORITY and (both := _computed(key, item, docs, seen)):
                 run.session.event("computed", fact=key, value=item, sources=both)
                 sources += [[i] for i in both]
@@ -640,13 +643,17 @@ _CHECK = re.compile(r"\b(verify|check|review|confirm|test|assess|correct|right|a
 _CLAIM = re.compile(r"\b(memo|note|draft|claims?|claiming|citations?|cit(?:es|ed|ing)|authorit(?:y|ies)|relies|points? to)\b", re.I)
 
 
+def _is_draft(document: dict) -> bool:
+    """Whether a paper is the draft, memo or note whose claims are being checked, and not a source for them."""
+    return bool(re.search(r"\b(draft|memo(?:randum)?|note)\b", re.sub(r"[_-]", " ", f"{document['doc_id']} {document['kind']} {document['text'][:200]}"), re.I))
+
+
 def _unchecked_citations(run: _Run, final: dict) -> list[str]:
     """When the goal is to check a claim: sources cited for it, in the goal or in a paper that was read, without a verdict."""
     if not (_CHECK.search(run.goal) and _CLAIM.search(run.goal)):
         return []
     documents = _documents(run)
-    is_draft = lambda d: re.search(r"\b(draft|memo(?:randum)?|note)\b", re.sub(r"[_-]", " ", f"{d['doc_id']} {d['kind']} {d['text'][:200]}"), re.I)
-    texts = [run.goal, *(d["text"] for d in documents if is_draft(d))]  # also a draft nobody opened
+    texts = [run.goal, *(d["text"] for d in documents if _is_draft(d))]  # also a draft nobody opened
     cited = {d["doc_id"] for d in documents for text in texts
              if re.search(rf"\bcit(?:e|es|ed|ing|ation)\b[^.\n]{{0,60}}(?<![\w-]){re.escape(d['doc_id'])}(?![\w-])", text, re.I)}
     checked = final.get("citations_checked")
@@ -717,6 +724,20 @@ def _withheld(run: _Run) -> tuple[str, str] | None:
     return operation, sentence.strip()
 
 
+_SAVED = re.compile(r"\b(?:saved?|record(?:ed)?|not(?:ed|e)|stor(?:ed|e)|remember(?:ed)?|kept|keep)\b", re.I)
+
+
+def _never_saved(run: _Run, final: dict) -> list[str]:
+    """What the user stated and the answer or the request calls saved, although no saved fact holds it."""
+    if not any(t.name == "write_memory" for t in run.session.available()) or not _SAVED.search(f"{run.goal} {final.get('answer')}"):
+        return []
+    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
+    held = [str(r["body"]) for r in run.session.workspace.records("memory")]
+    return [f"{key}={value!r} was stated by the user but no saved fact holds it; save it with write_memory before saying that it is saved"
+            for key, value in facts.items() if key in _TEXT_KEYS and isinstance(value, str) and value and _supports(key, value, run.goal)
+            and not any(_supports(key, value, body) for body in held)]
+
+
 _DISPOSAL = {  # what an answer may say a court did, and the words of an order that bear it out
     "sent the case back": (r"\b(?:remit\w*|remand\w*(?! (?:prisoner|custody))|sent? (?:it |the \w+ )?back|fresh (?:consideration|decision|disposal|hearing)|de novo)\b",) * 2,
     "restored an earlier order": (r"\b(?:restor\w+|reinstat\w+|reviv\w+)\b",) * 2,
@@ -739,7 +760,7 @@ def _misread_orders(run: _Run, final: dict) -> list[str]:
     said = " ".join(s for s in re.split(r"(?<=[.;])\s+", str(final.get("answer"))) if re.search(r"\b(?:supreme court|this court|the court|appeal|finally|ultimately)\b", s, re.I)
                     and not re.search(r"\bhigh court (?:had |has )?(?:revers|convict|allow|dismiss|acquit)", s, re.I))
     wrong = [name for name, (claim, proof) in _DISPOSAL.items() if re.search(claim, said, re.I) and not re.search(proof, order, re.I)]
-    left_out = re.search(_DISPOSAL["sent the case back"][1], order, re.I) and not re.search(_DISPOSAL["sent the case back"][0], said, re.I)
+    left_out = re.search(_DISPOSAL["sent the case back"][1], order, re.I) and not re.search(_DISPOSAL["sent the case back"][0], str(final.get("answer")), re.I)
     if not wrong and not left_out:
         return []
     return [f"the answer {'says that the court ' + ' and '.join(wrong) if wrong else 'leaves out that the case was sent back'}, but the final order of {document_id} reads: "
@@ -783,7 +804,7 @@ def _check_work(run: _Run, final: dict) -> list[str]:
     if outcome in ("success", "abstained") and _withheld(run):
         problems.append("the goal asks for an action under the condition of approval and none is recorded; save the action with "
                         "prepare_action so that it can be approved, and report needs_approval")
-    problems += _left_undone(run)
+    problems += _left_undone(run) + _never_saved(run, final)
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
     for row in session.workspace.records("memory"):
         value = facts.get(row["id"])
@@ -921,7 +942,7 @@ def _settle_sources(run: _Run, final: dict, backing: dict, evidence: list[str], 
         disputed = {f"{n} {u.lower()}" for n, u in _PERIOD.findall(run.goal)}
         for d in _documents(run):
             has = {f"{n} {u.lower()}" for n, u in _PERIOD.findall(d["text"])}
-            if d["status"] == "current" and d["doc_id"] in run.read and authority(d["kind"]) >= 3 and has & disputed and d["doc_id"] not in proven:
+            if d["status"] == "current" and authority(d["kind"]) >= 2 and has & disputed and d["doc_id"] not in proven and not _is_draft(d):
                 evidence = [i for i in evidence if i != d["doc_id"]]
                 rejected = list(dict.fromkeys([*rejected, d["doc_id"]]))
     return {**final, "citations_checked": checked}, evidence, rejected
@@ -931,6 +952,19 @@ def _settle_sources(run: _Run, final: dict, backing: dict, evidence: list[str], 
 def _ids(value: Any) -> list[str]:
     items = value if isinstance(value, list) else []
     return list(dict.fromkeys(str(i).split(":")[0] for i in items if isinstance(i, str) and i))
+
+
+def _same_hearing(run: _Run, facts: dict) -> None:
+    """The current hearing and the court-confirmed hearing are one date when a court paper sets it. Fill the one left empty."""
+    if not run.fact_keys or not {"hearing", "confirmed_hearing"} <= set(run.fact_keys) or run.approach != "proposed" or "verification" in run.disable:
+        return
+    day = facts.get("hearing") or facts.get("confirmed_hearing")
+    if not day or (facts.get("hearing") and facts.get("confirmed_hearing")):
+        return
+    asked = "confirmed_hearing" if facts.get("hearing") else "hearing"
+    if (asked == "hearing" or re.search(r"\bconfirm", run.goal, re.I)) and any(
+            d["status"] == "current" and authority(d["kind"]) >= 3 and mentions_date(d["text"], str(day)) for d in _documents(run)):
+        facts[asked] = day
 
 
 def _finish(run: _Run, final: dict) -> Outcome:
@@ -948,6 +982,7 @@ def _finish(run: _Run, final: dict) -> Outcome:
         facts["proposed_date"] = waiting
     if pending and outcome in ("success", "abstained"):
         outcome = "needs_approval"
+    _same_hearing(run, facts)
     questions, refuted = final.get("questions"), _refuted(final)
     return Outcome(outcome, facts, str(final.get("answer") or ""),
                    [i for i in _ids(final.get("evidence_ids")) if i in visible and i not in refuted],
