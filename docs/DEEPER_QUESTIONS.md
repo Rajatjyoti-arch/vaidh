@@ -34,6 +34,9 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 | Searches written as a court would phrase the point, not as key words | 9 of 14 against 7 of 14 | yes |
 | Also reading where a judgment discusses other library cases | no gain | no |
 | A second search phrased around exceptions | no gain | no |
+| Both supplied indexes joined by rank | 8 of 14 shown, the metadata index alone 12 of 14 | no |
+| Asking for 7 to 11 findings, with rule, limit and facts apart | 10 of 20 quoted against 13 (one run per question) | no |
+| Showing the passages that were left aside a second time | 13 of 20 quoted, as before, for one more call | no |
 | Quotations that grow to a full point inside their paragraph | average quotation from 289 to 472 characters (search once) | yes |
 | Findings about the client's own papers | client passages quoted: from 1 to all 6 of 6 (search once) | yes |
 
@@ -80,6 +83,10 @@ for 4 of 14. The model could not quote what it never saw, so no better prompt co
 **Decision.** Spend on reading before spending on reasoning. With the old reading, more calls hardly helped: the challenger used 24 calls and
 still quoted 1 of 13. With the new reading one round quoted 3, and only then did more rounds pay on R01 and R02 (up to 6 on Gemini 3.5 and 8 on
 DeepSeek). On the practice questions a second round added nothing (13 and 13 of 20). So further rounds are kept for questions with open issues.
+
+**Why it does not reach more.** On the practice question that stays at 2 of 6, two of the four missed court passages were in front of the model
+in full. It quoted the paragraph next to them, from the same judgment and on the same point. The scorer wants half of the chosen passage,
+so this counts as a miss. The other two were not found by the search.
 
 **Limits.** Three practice questions are few. The scorer counts overlap with chosen passages and gives no credit for other good
 ones. "Supported" means that the quote exists and shares at least 30% of the claim's words, so it cannot see a wrong "not". With a

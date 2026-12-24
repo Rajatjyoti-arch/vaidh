@@ -45,15 +45,6 @@ Put what the material cannot establish, and the documents needed to establish it
 
 prompts.register("research_answer", "Investigate the question using the material below." + _SCHEMA)
 
-prompts.register("research_left_aside", """
-You already drew the FINDINGS SO FAR from these judgments. The passages below come from the same search, and no finding uses them.
-Go through them one by one. Add a finding for each passage that bears on the question and says something the findings so far do
-not say: a rule or a different statement of it, what limits or defeats it, or the facts on which the case turned and what the
-court made of them. Skip a passage only when it repeats a finding or concerns something else.
-Return {"findings": [{"statement": string, "stance": "supports"|"opposes"|"qualifies"|"context", "evidence": ["S1"], "reason": string}]}
-Each finding is one claim that its cited sentences themselves say; name the case; cite 2 to 5 neighbouring tags. "stance" is
-relative to the proposition under investigation. A sentence saying an appeal was allowed or dismissed is not authority for a rule.""")
-
 prompts.register("research_plan", """
 Break the question into at most 4 issues that must be settled from court judgments: the rule itself, what would limit
 or defeat the proposition, and which facts in a case like the client's decide it. For each, write in "search_query" the
@@ -910,25 +901,6 @@ def _first_round(work: _Work, seeds: list[str]) -> list[tuple[str, int, int]]:
     return list(dict.fromkeys((work.search(opening, 5 * len(lead), lead) if lead else []) + _weave(asked, stated)))
 
 
-LEFT_ASIDE = 9000  # characters of unused passages that are shown a second time
-
-
-def _look_again(work: _Work, draft: _Draft, passages: list[tuple[str, int, int]]) -> None:
-    """Show once more the passages of court reasoning that no finding used.
-
-    A small model stops after a handful of points, whatever number it is asked for. Seeing only what it left aside, it does not
-    have to choose again between all of them.
-    """
-    used = {work.tags[ref][0::2] for f in draft.findings for ref in f["refs"] if ref in work.tags}  # (document, sentence)
-    shown = [p for p in passages if any((p[0], "clean_v1", i) in work.seen for i in range(p[1], p[2] + 1))]
-    aside = [p for p in shown if not any((p[0], i) in used for i in range(p[1], p[2] + 1)) and _reasoning(*p) >= 0.5]
-    if not aside or not draft.findings or work.calls_left() < 3:
-        return
-    work.s.event("replan", reason="passages of court reasoning were left aside", passages=len(aside))
-    draft.absorb(work.ask("left_aside", ["research_left_aside"],
-                          f"{work.header()}\n\nFINDINGS SO FAR:\n{draft.listing()}\n\nPASSAGES LEFT ASIDE:\n{work.render(aside, LEFT_ASIDE)}", "findings"))
-
-
 def _retrieve_verify(work: _Work, draft: _Draft, seeds: list[str]) -> str:
     passages = _first_round(work, seeds)
     if not passages:
@@ -936,7 +908,6 @@ def _retrieve_verify(work: _Work, draft: _Draft, seeds: list[str]) -> str:
     work.s.event("plan", steps=["one retrieval round", "answer", "verify"], passages=len(passages))
     draft.absorb(work.ask("answer", ["research_answer"],
                           f"{work.header()}\n\n{work.render(passages, PROMPT_PASSAGES)}", "findings"))
-    _look_again(work, draft, passages)
     return "single_round_complete: this strategy retrieves once, then verifies"
 
 
