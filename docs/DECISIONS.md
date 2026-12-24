@@ -56,6 +56,7 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | A date the court confirmed also replaces the saved one | the old date stayed in memory when the answer used the other field name | corrected | yes | `92017ef` |
 | Practise with a small open model (gpt-oss-20b) as well | it saved a wish under another name, saved our own instructions as wishes of the client, and claimed an update it had not made | one usual name per fact; only what the person said; a claim is compared with what was written | yes | `6d652e7`, `a7207fa` |
 | Ask for a value by name when it stands in a sentence only | "Owner: Rosa Alvarez" in the answer, nothing in the facts | asked for once; an owner is read from the saved task | yes | `2b879fc` |
+| Go back to the earlier draft when a repair raises more objections | 222 of 227 saved runs good | the same 222 | no | tried in a copy, `experiments/replay.py` |
 | The same for a confirmed date | two good answers were sent back for nothing | left out, code derives it from the current date | no | `2b879fc` |
 | Code corrects a saved fact itself when the new value is proved and the model was told and did not | "Not completed" although everything was known | done, and visible in the trace as a step of the check | yes | `d474f0f` |
 | Demand a correction of a saved date from any new date in the answer | a date from a mere message was demanded as well | only a proved value | yes, a mistake in our own check | `d474f0f` |

@@ -445,3 +445,21 @@ def test_saved_work_that_rests_on_a_deleted_fact_is_marked(store):
     s.workspace.put("artifact", "other", {"title": "Other", "text": "The gate was open."}, matter="M")
     assert memory.forget(s, "deposit", "asked")["stale"] == ["brief"]
     assert (store.record("artifact", "brief")["status"], store.record("artifact", "other")["status"]) == ("stale", "active")
+
+
+def test_a_new_shared_paper_is_compared_with_known_facts_but_never_with_private_ones(store):
+    floor = fact("floor", "The settlement floor is 5,000.", "floor:v1", "Floor for settlement is 5,000 and must stay private.")
+    llm = FakeLLM(
+        lambda messages: {
+            "facts": [floor]
+            if "Floor for settlement" in messages[-1]["content"]
+            else [DEPOSIT]
+            if "9,600" in messages[-1]["content"]
+            else []
+        }
+    )
+    memory.remember(session(store, llm), ["claim:v1", "floor:v1"])
+    llm.calls.clear()
+    memory.remember(session(store, llm), ["reply:v1"])
+    [asked] = [messages[-1]["content"] for messages in llm.calls if "Moor says it paid" in messages[-1]["content"]][:1]
+    assert "Existing facts:\ndeposit: Quill says the deposit of 9,600 is unpaid." in asked and "5,000" not in asked
