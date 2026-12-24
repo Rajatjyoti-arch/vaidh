@@ -30,6 +30,27 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "vaidh"
 
 
+# Functions that a test in this process cannot miss, and why that is accepted.
+ACCEPTED = {
+    "vaidh.store:Store.close": "closes the database; Python would do it later",
+    "vaidh.common_adapter:_Process.stop": "ends a child process that ends by itself",
+    "vaidh.common_adapter:_InProcess.stop": "nothing to end",
+    "vaidh.story:_Worker.stop": "ends a child process that ends by itself",
+    "vaidh.common_adapter:_worker_main": "runs in the child process that the restart tests kill",
+    "vaidh.story:_worker": "runs in the child process of the story tests",
+    "vaidh.story:_ProxyLLM.__init__": "runs in the child process of the story tests",
+    "vaidh.story:_ProxyLLM.complete": "runs in the child process of the story tests",
+    "vaidh.workflow:_apply_approved": "runs in the child process of the story tests, which compare the receipt",
+    "vaidh.retrieval:_load_encoder": "needs the encoder, a large download",
+    "vaidh.config:_load_env": "reads the keys of this computer, which no test may touch",
+    "vaidh.ui:make_llm": "makes the real model client; the tests put a script in its place",
+    "vaidh.llm:FakeLLM.settings": "part of the script that stands in for a model",
+    "vaidh.prompts:register": "runs while the modules are loaded, before any test",
+    "vaidh.common_adapter:main": "command line",
+    "vaidh.story:main": "command line",
+}
+
+
 # -- the part that runs inside pytest (loaded with "-p knockout") ----------------------------------
 def _module(path: Path) -> str:
     return ".".join(path.relative_to(ROOT / "src").with_suffix("").parts)
@@ -90,15 +111,16 @@ class _Watcher:
 
 
 # -- the part that runs the experiment -----------------------------------------------------------
-def functions(only: list[str]) -> list[str]:
-    """Every top-level function and method, as "module:Class.name". Functions inside functions belong to the outer one."""
-    found = []
+def functions(only: list[str]) -> dict[str, bool]:
+    """Every top-level function and method, as "module:Class.name", and whether its result is cached. Functions inside functions belong to the outer one."""
+    found = {}
     for path in sorted(SOURCE.rglob("*.py")):
         if only and path.stem not in only:
             continue
         for node in ast.parse(path.read_text()).body:
             inner = [(f"{node.name}.", n) for n in node.body] if isinstance(node, ast.ClassDef) else [("", node)]
-            found += [f"{_module(path)}:{prefix}{n.name}" for prefix, n in inner if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+            found |= {f"{_module(path)}:{prefix}{n.name}": any("cache" in ast.unparse(d) for d in n.decorator_list)
+                      for prefix, n in inner if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
     return found
 
 
@@ -124,15 +146,17 @@ def main() -> None:
     called = [n for n in names if n in calls]
 
     def noticed(name: str) -> bool:
-        return pytest(calls[name], KNOCKOUT=name) != 0
+        # A cached function runs only in the first test that needs it, so the notes know that one alone: try them all.
+        return pytest([] if names[name] else calls[name], KNOCKOUT=name) != 0
     with ThreadPoolExecutor(args.workers) as pool:
         result = dict(zip(called, pool.map(noticed, called)))
-    out = {"functions": len(names), "noticed": sum(result.values()), "not_noticed": [n for n, ok in result.items() if not ok],
-           "never_called": [n for n in names if n not in calls]}
+    out = {"functions": len(names), "noticed": sum(result.values()), "not_noticed": [n for n, ok in result.items() if not ok and n not in ACCEPTED],
+           "accepted": [n for n in names if n in ACCEPTED],
+           "never_called": [n for n in names if n not in calls and n not in ACCEPTED]}
     if args.json:
         args.json.write_text(json.dumps(out, indent=1) + "\n")
     print(f"{out['functions']} functions; taking one away was noticed {out['noticed']} times")
-    for title, key in (("not noticed", "not_noticed"), ("never called by a test in its own process", "never_called")):
+    for title, key in (("not noticed", "not_noticed"), ("never called by a test in its own process", "never_called"), ("accepted, each for a reason given in this file", "accepted")):
         print(f"\n{title}: {len(out[key])}", *out[key], sep="\n  ")
 
 

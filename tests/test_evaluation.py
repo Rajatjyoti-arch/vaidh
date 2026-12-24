@@ -135,6 +135,8 @@ def test_perfect_and_empty_investigations(question_id):
         assert perfect[metric][0] == perfect[metric][1], metric
     empty = rs.score_investigation(question_id, {})
     assert empty["evidence_coverage"][0] == empty["required_findings"][0] == 0
+    found, needed = perfect["reference_documents_found"]
+    assert found == needed > 1 and empty["reference_documents_found"] == (0, needed)
     assert empty["supported_claims"] == empty["valid_offsets"] == (0, 0)
 
 

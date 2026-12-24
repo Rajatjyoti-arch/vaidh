@@ -308,3 +308,39 @@ def test_deleting_one_contact_detail_removes_the_others_of_that_person_but_nothi
 def test_deleting_an_amount_deletes_nothing_else():
     text = "Quill Dairy claims a loss of INR 118,000 for order PO-2031-55512. Quill Dairy paid a deposit of INR 40,000 on 2031-05-20."
     assert memory._personal_details(text) == [] and memory._details_of_the_same_person(["Quill Dairy claims a loss of INR 118,000"], [text]) == set()
+
+
+def test_two_notes_are_two_sources(store):
+    s = session(store, FakeLLM(lambda messages: {"facts": []}))
+    memory.remember(s, text="The gate was open.")
+    memory.remember(s, text="The lamp was broken.")
+    assert sorted(n["body"]["text"] for n in store.records("note")) == ["The gate was open.", "The lamp was broken."]
+
+
+def test_a_deleted_topic_does_not_come_back_from_other_words_of_the_same_paper(store):
+    phone = fact("witness-phone", "Tam can be reached on 98100-11111.", "claim:v1", "Quill's witness Tam can be reached on 98100-11111.")
+    s = session(store, [{"facts": [phone]}, {"facts": []}])
+    memory.remember(s, ["claim:v1"])
+    memory.forget(s, "witness-phone", "asked")
+    hint = fact("witness-phone", "The witness of Quill can be reached.", "claim:v1", "Quill says the deposit of 9,600 is unpaid.")
+    s = session(store, [{"facts": [hint, DEPOSIT]}, {"facts": []}])
+    assert [f["id"] for f in memory.remember(s, ["claim:v1"])] == ["M/deposit"]
+
+
+def test_a_claim_from_a_replaced_paper_gives_way_even_to_a_weaker_source(store):
+    s = session(store, [{"facts": [fact("payment-date", "Moor paid on 3 June.", "reply:v1", "Moor says it paid the deposit on 3 June.")]}, {"facts": []}])
+    memory.remember(s, ["reply:v1"])
+    store.add_document("reply", "Moor says nothing about a payment.", version="v2", supersedes="v1", org="O9", matter="M", kind="party_record")
+    store.add_document("chat", "Tara says they paid on 9 June.", org="O9", matter="M", kind="client_message")
+    s = session(store, [{"facts": [fact("payment-date", "They paid on 9 June.", "chat:v1", "Tara says they paid on 9 June.")]}, {"facts": []}])
+    memory.remember(s, ["chat:v1"])
+    assert store.record("memory", "M/payment-date")["body"]["statement"] == "They paid on 9 June."  # not kept beside a claim nobody makes any more
+
+
+def test_saved_work_that_rests_on_a_deleted_fact_is_marked(store):
+    s = session(store, [{"facts": [DEPOSIT]}, {"facts": []}])
+    memory.remember(s, ["claim:v1"])
+    s.workspace.put("artifact", "brief", {"title": "Brief", "text": "The deposit is unpaid."}, matter="M", depends_on=["M/deposit"])
+    s.workspace.put("artifact", "other", {"title": "Other", "text": "The gate was open."}, matter="M")
+    assert memory.forget(s, "deposit", "asked")["stale"] == ["brief"]
+    assert (store.record("artifact", "brief")["status"], store.record("artifact", "other")["status"]) == ("stale", "active")

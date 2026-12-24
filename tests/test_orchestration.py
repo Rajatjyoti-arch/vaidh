@@ -735,3 +735,25 @@ def test_a_call_with_odd_arguments_is_answered_and_the_work_goes_on(args):
     out = run_case(case([doc("o1", "Hearing on 2031-02-03.")]), "proposed", "x", llm=FakeLLM(replies))
     first = next(e for e in out["trace"] if e["type"] == "tool_call")
     assert out["outcome"] == "success" and first["status"] == "error" and first["error"].startswith("invalid: ")
+
+
+@pytest.mark.parametrize("kind, goal, both", [("court_notice", "Report the current hearing date and confirm it.", True), ("court_notice", "Report the current hearing date.", False),
+                                              ("transcript", "Report the current hearing date and confirm it.", False)])
+def test_a_date_set_by_the_court_answers_both_questions_about_it(kind, goal, both):
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "n"}}]}
+    out = run_case(case([doc("n", "The hearing is on 2031-02-03.", kind)], goal=goal), "proposed", "x", llm=FakeLLM([read, *[final(evidence=["n"], hearing="2031-02-03")] * 4]))
+    assert out["facts"].get("confirmed_hearing") == ("2031-02-03" if both else None) and out["facts"]["hearing"] == "2031-02-03"
+
+
+def test_one_agent_is_told_about_a_paper_that_arrives_while_it_works():
+    late = {**ARRIVAL, "then": {"type": "document_added", "document": doc("late", "The hearing is moved to 2031-02-10; supersedes n.")}}
+
+    def script(messages):  # it reads the new paper only because it is told about it
+        text = messages[-1]["content"]
+        if "2031-02-10" in text:
+            return final(evidence=["late"], hearing="2031-02-10")
+        if '"new_documents": ["late"]' in text:
+            return {"tool_calls": [{"tool": "read_document", "args": {"document_id": "late"}}]}
+        return final(evidence=["n"], hearing="2031-02-03") if "2031-02-03" in text else {"tool_calls": [{"tool": "read_document", "args": {"document_id": "n"}}]}
+    out = run_case(case([doc("n", "The hearing is on 2031-02-03.")], [late]), "single", "x", llm=FakeLLM(script))
+    assert out["facts"]["hearing"] == "2031-02-10"

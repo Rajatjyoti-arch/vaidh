@@ -384,3 +384,30 @@ def test_a_case_is_looked_up_by_name_or_citation_without_its_text():
     assert not other["in_library"] and not other["matches"] and any("Punjab" in t for t in other["other_cases_with_similar_names"])
     assert not find("Zzyzx Traders v Qwerty Mills")["other_cases_with_similar_names"]
     assert "text" not in str(find("Syed Peda Aowlia v Public Prosecutor"))
+
+
+def test_a_final_order_is_the_courts_own_words_from_the_end_of_every_judgment():
+    plain = lambda text: " ".join(text.split())
+    for document_id in data.judgments():
+        text, order = plain(data.source_text(document_id)), research.final_order(document_id)
+        assert 60 < len(order) <= 950 and all(plain(piece) in text for piece in order.split(" ... ")), document_id
+        assert text.rfind(plain(order.split(" ... ")[-1])) > 0.5 * len(text), document_id
+
+
+def test_the_eight_saved_analyses_are_shown_short():
+    s = make_session()
+    research.register_research_tools(s)
+    judgment = next(i for i, j in data.judgments().items() if "Boghara" in j["title"])
+    shown = {u["unit_id"]: s.tool("court_unit", unit_id=u["unit_id"], document_id=judgment).data["output"] for u in data.unit_catalogue()}
+    assert len(shown) == 8 and all(output and len(json.dumps(output)) < 6000 for output in shown.values())
+    assert set(shown["conclusions"]) == {"text", "outcome", "finality"} and shown["citations"][0]["case_name"]
+    assert "evidence" not in json.dumps(shown["metadata"]) and "RATIO" in shown["rhetorical_roles"]["passages_by_label"]
+
+
+def test_both_sides_are_weighed_with_their_findings_and_the_role_of_each_sentence():
+    seen = []
+    research.investigate(make_session(FakeLLM(lambda messages: seen.append(messages[-1]["content"]) or scripted(messages))), SAVED, "adversarial")
+    weighed = next(text for text in seen if "Two researchers" in text)
+    assert re.search(r"POSITION:\nP1 \(opposes, cites S\d+\): A certificate does not always bar a claim\.", weighed)
+    assert "CHALLENGE:\n(none yet)" in weighed  # the challenger said the same, and a point counts once
+    assert any(re.search(r"^S\d+ \[(RATIO|ANALYSIS|ARG_\w+|FAC|RPC|PRE_\w+)", text, re.M) for text in seen)

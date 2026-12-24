@@ -307,3 +307,34 @@ def test_a_reply_is_put_into_the_shape_that_was_asked_for():
     assert good["summary"] == "1. The hearing is on 20 May 2031.\n2. The ledger is missing."  # a real model answered like this twice
     assert good["proposals"] == [{"title": "Obtain the ledger", "owner": None, "due": None, "sources": ["mail:v1", "notice:v1"]}]
     assert good["hearing"] == {"source": "notice:v1", "location": "Room 3"} and workflow._shaped(good) == good
+
+
+def test_after_a_restart_work_that_was_saved_counts_as_done(tmp_path):
+    desk = Desk(tmp_path)
+    source, lead = [desk.add("order", "Listed for 20 May 2031.", "court_notice")], Actor("lead", "O", ("M",), can_approve=True)
+    for name in ("saved", "open"):
+        payload = {"operation": "create_task", "owner": "tara", "due": "2031-05-04", "title": name}
+        desk.store.propose_action(name, payload, source, org="O", matter="M")
+        desk.store.seed_record("proposal", f"p-{name}", {"title": name, "kind": "task", "status": "open", "action_id": name}, org="O", matter="M", visibility="team_internal")
+        if name == "saved":
+            desk.store.record_approval("ok", lead, payload, source, matter="M", action_id=name)
+            desk.store.execute_action(name, lead)
+    assert workflow.reconcile(desk.store) == ["p-saved"] and workflow.reconcile(desk.store) == []
+    assert {i: b["status"] for i, b in desk.proposals().items()} == {"p-saved": "done", "p-open": "open"}
+
+
+def test_the_time_of_a_reminder_is_taken_from_the_request_and_not_from_the_model(tmp_path):
+    desk = Desk(tmp_path)
+    desk.llm = FakeLLM(lambda messages: {"summary": "Noted.", "timing_rule": {"days_before": 9, "local_time": "23:00", "timezone": "Asia/Kolkata", "owner": "nila"}})
+    rule = lambda: (desk.store.record("memory", "agent:M:reminder_rule") or {}).get("body", {})
+    ask = lambda text, **more: workflow.handle_request(Session(desk.store, desk.actor, desk.llm, scope=text), {"request_id": "r", "text": text, **more}, use_memory=False)
+    ask("Is there anything new?")
+    assert rule() == {}  # nobody spoke of a time
+    ask("Set a reminder for Tara two days before.", reminder_timing_policy={"calendar_days_before_confirmed_hearing": 2, "local_time": "09:30", "timezone": "Asia/Kolkata"})
+    assert (rule()["days_before"], rule()["local_time"], rule()["owner"]) == (2, "09:30", "tara")
+
+
+@pytest.mark.parametrize("name, operation", [("INT-HEARING-REMINDER", "create_calendar_reminder"), ("open-task-3", "create_task"), ("client-letter", "send_message"), ("other", None)])
+def test_an_intent_is_matched_by_what_it_does(name, operation):
+    from vaidh.story import _operation
+    assert _operation(name) == operation
