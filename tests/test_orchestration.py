@@ -683,3 +683,11 @@ def test_a_courts_order_is_compared_with_what_the_answer_says_it_did(monkeypatch
     assert "dismissed" in said("The Supreme Court dismissed the appeal and sent the case back.")[0]
     assert "leaves out" in said("The Supreme Court set aside the order.")[0]
     assert said("The Supreme Court set aside the order; it remitted the matter to the High Court.") == []
+
+
+def test_a_replaced_paper_that_is_cited_to_the_end_is_rejected_by_code():
+    old, new = doc("old", "Hearing on 4 May 2032."), doc("new", "Hearing moved to 11 May 2032. This order supersedes old.")
+    stubborn = final(evidence=["old", "new"], hearing="2032-05-11")
+    replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in ("old", "new")]}, *[stubborn] * 5]
+    out = run_case(case([old, new]), "proposed", "x", llm=FakeLLM(replies))
+    assert out["evidence_ids"] == ["new"] and out["rejected_evidence_ids"] == ["old"] and out["facts"]["hearing"] == "2032-05-11"

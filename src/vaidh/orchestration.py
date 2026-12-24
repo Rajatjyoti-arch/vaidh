@@ -975,6 +975,7 @@ def _verify(run: _Run, final: dict) -> dict:
         else:
             del facts[key]
     unsupported = [k for k in unsupported if k in facts]
+    visible = {d["doc_id"] for d in _documents(run)}
     for doc_id in _bad_evidence(run, final):
         evidence.remove(doc_id)
         if doc_id in visible:

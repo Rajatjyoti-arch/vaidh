@@ -1,0 +1,7 @@
+line-length = 200
+extend-exclude = ["results", "state"]
+
+[lint]
+select = ["F", "E9", "B", "PLE", "W6"]
+# Loops here pass their variable on at once; zips are of equal length by construction.
+ignore = ["B007", "B008", "B023", "B904", "B905"]

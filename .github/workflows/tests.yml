@@ -16,6 +16,8 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
       - run: pip install -r requirements.txt
+      # Undefined names, unused imports, common traps.
+      - run: pip install ruff && ruff check .
       # No keys and no data pack here: tests that need the pack are skipped and say so.
       - run: python -m pytest -q
       # Crashes at every step, races, a hostile model and random permission worlds.

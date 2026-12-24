@@ -84,6 +84,7 @@ def main(argv=None) -> None:
     parser.add_argument("--phase", default="dev", choices=("dev", "final", "post_fix", "round2", "round3"))
     parser.add_argument("--profile-set", nargs="*", default=["plain", "metadata"], choices=("plain", "metadata"))
     parser.add_argument("--practice", action="store_true", help="the practice questions D01 to D03 instead of R01 and R02")
+    parser.add_argument("--dry", action="store_true", help="print only, save nothing")
     args = parser.parse_args(argv)
     if args.practice:
         research_score.use_development_set(json.loads(PRACTICE.read_text()))
@@ -92,7 +93,7 @@ def main(argv=None) -> None:
             total = [0, 0, 0, 0, 0]
             for question_id in ("D01", "D02", "D03") if args.practice else CASES:
                 row = measure(question_id, variant, profile)
-                save_run("retrieval_check", f"{variant}-{profile}", question_id, 1, {"variant": variant, "profile": profile, "metrics": row}, row,
+                args.dry or save_run("retrieval_check", f"{variant}-{profile}", question_id, 1, {"variant": variant, "profile": profile, "metrics": row}, row,
                          task="task3", question=question_id, changed_component="what is read before the model is asked", phase=args.phase)
                 total = [a + b for a, b in zip(total, (*row["passages_shown"], *row["judgments_found"], row["prompt_characters"]))]
             print(f"{profile:9s} {variant:14s} passages shown {total[0]}/{total[1]}  judgments found {total[2]}/{total[3]}  {total[4]} characters", flush=True)

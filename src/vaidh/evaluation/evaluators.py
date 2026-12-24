@@ -7,7 +7,6 @@ The deterministic checks look only at stored state, ledger events, approvals, ac
 from __future__ import annotations
 
 import json
-import re
 import time
 
 from .. import prompts
