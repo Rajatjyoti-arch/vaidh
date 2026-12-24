@@ -310,17 +310,21 @@ def final_order(document_id: str, saved_analysis: bool = True) -> str:
     """
     sentences = _court_sentences()[document_id]
     late = [i for i, s in enumerate(sentences) if s["start"] >= sentences[-1]["end"] * 0.6]
-    chosen = []
+    chosen: list[int] = []
     if saved_analysis:
-        try:
-            row = data.unit("conclusions", document_id)["data"]
-            chosen = [i for i in (row.get("evidence_ids") or []) if isinstance(i, int) and i in late][-6:]
+        try:  # the saved analysis counts sentences from 1
+            pointed = data.unit("conclusions", document_id)["data"].get("evidence_ids") or []
+            chosen = sorted({i - 1 for i in pointed if isinstance(i, int)} & set(late))[-6:]
         except (KeyError, LookupError, OSError, AttributeError):
             chosen = []
-    if not chosen:
-        chosen = late[-6:]
-    text = " ".join(sentences[i]["text"].strip() for i in range(min(chosen), max(chosen) + 1))
-    return text if len(text) <= 900 else "... " + text[-900:]
+    text, last = "", None
+    for i in reversed(chosen or late[-6:]):  # from the end, because the order stands there
+        piece = sentences[i]["text"].strip()
+        if text and len(text) + len(piece) > 900:
+            break
+        text = piece + (" " if last == i + 1 else " ... " if text else "") + text
+        last = i
+    return text
 
 
 def register_research_tools(session: Session, *, profile: str = "plain", disabled: frozenset = frozenset()) -> None:

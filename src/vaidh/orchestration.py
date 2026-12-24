@@ -97,6 +97,7 @@ class _Run:
     observations: list[dict] = field(default_factory=list)
     read: set[str] = field(default_factory=set)
     library: set[str] = field(default_factory=set)  # court judgments whose own text was returned, so that they may be cited
+    orders: dict[str, str] = field(default_factory=dict)  # their final orders, in the court's words
     proposed: set[str] = field(default_factory=set)
     known: set[tuple] = field(default_factory=set)
     lessons: list[str] = field(default_factory=list)  # general advice kept from earlier runs
@@ -223,6 +224,7 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
         rows = result.data if isinstance(result.data, list) else [result.data]
         opened = {r["document_id"] for r in rows if (r.get("passage") or r).get("text")}
         run.library |= opened
+        run.orders.update({r["document_id"]: r["final_order"] for r in rows if r.get("final_order")})
         run.read |= opened
     if result.ok and tool == "prepare_action":
         run.proposed.add(str(args.get("action_id")))
@@ -658,14 +660,46 @@ def _bad_evidence(run: _Run, final: dict) -> list[str]:
 
 
 # "tell me" and "remind us" ask for an answer, not for an action.
-_ACTION = (r"(?:(?:send|write to|tell|notify|inform|remind)\b(?!\s+(?:me|us)\b)|(?:messages?|e-?mail|reminders?|schedule|calendar|diary|tasks?|assign|book)\b)")
+_ACTION = (r"(?:(?:send|write to|tell|notify|inform|remind)\b(?!\s+(?:me|us)\b)|(?:messages?|e-?mail|reminders?|schedule|calendar|diary|diari[sz]e|tasks?|assign|book)\b"
+           r"|(?:client|opponent|counsel)(?:['\u2019]s)? (?:update|letter|reply|note|notice)\b"
+           r"|(?:update|letter|reply|notice) (?:to|for) (?:the |our )?(?:client|opponent|counsel|other side|court)\b)")
 _CONSENT = r"(?:approv\w*|authori[sz]\w*|sign(?:ed|s)?[- ]?off|clear(?:ed|ance|s)|permission|consent\w*|go[- ]ahead|agree\w*)"
 _CONDITION = r"(?:if|once|when|after|unless|until|till|before|without|provided|subject to|pending|as soon as)"
 # "send a message only if approved", "do not book it until I sign off": an action asked for under the condition of consent.
 _CONDITIONAL_ACTION = re.compile(rf"\b{_ACTION}[^.?!;]{{0,120}}\b{_CONDITION}\b[^.?!;]{{0,60}}\b{_CONSENT}"
                                  rf"|\b{_CONDITION}\b[^.?!;]{{0,60}}\b{_CONSENT}[^.?!;]{{0,80}}\b(?<!not ){_ACTION}", re.I)
-_OPERATIONS = {"send_message": r"send|messages?|e-?mail|write to|tell|notify|inform", "create_calendar_reminder": r"remind(?:er)?s?|calendar|diary|schedule|book",
-               "create_task": r"tasks?|assign"}
+_OPERATIONS = {"send_message": r"send|messages?|e-?mail|write to|tell|notify|inform|update|letter|reply|notice|note",
+               "create_calendar_reminder": r"remind(?:er)?s?|calendar|diary|diari[sz]e|schedule|book|hearing",
+               "create_task": r"tasks?|assign|follow[- ]?ups?"}
+# Verbs with which a goal asks for something to be carried out, not only reported.
+_DO = re.compile(r"\b(?:carry out|carried out|execut\w+|apply|perform|creat\w+|make|set(?: up)?|add|put|place|enter|book|schedule|diari[sz]e|send|issue|assign|open|log|complete)\b", re.I)
+
+
+def _left_undone(run: _Run) -> list[str]:
+    """Recorded approvals that the goal wants carried out and nobody did.
+
+    An answer such as "the approved task is owned by X" sounds finished. Only a receipt, or a proposal for fresh approval
+    when the approved source was replaced, shows that something was done.
+    """
+    if not _DO.search(run.goal):
+        return []
+    store, actor, problems = run.session.store, run.session.actor, []
+    current = {(d["doc_id"], d["version"]) for d in _documents(run) if d["status"] == "current"}
+    actions = {a["action_id"]: a for a in store.actions() if store.may_see_action(a, actor)}
+    for note in run.session.workspace.records("approval_note"):
+        body = note["body"]
+        action_id, operation = body.get("action_id"), (body.get("payload") or {}).get("operation")
+        words = _OPERATIONS.get(str(operation), "")
+        if not action_id or store.receipt(action_id) or not (re.search(r"\bapprov\w*", run.goal, re.I) or (words and re.search(rf"\b(?:{words})\b", run.goal, re.I))):
+            continue
+        fresh = all((s["document_id"], s.get("version")) in current for s in body.get("sources") or [])
+        if fresh:
+            problems.append(f"the approval for action {action_id!r} is recorded and its source is current, but nothing was carried out; call prepare_action "
+                            f"with exactly its action_id, payload and sources, then apply_action")
+        elif action_id not in run.proposed and actions.get(action_id, {}).get("status") != "pending":
+            problems.append(f"the approved action {action_id!r} rests on a source that was replaced; read the replacement and call prepare_action with the "
+                            "same action_id, the updated values and the new source, so that it can be approved again")
+    return problems
 
 
 def _withheld(run: _Run) -> tuple[str, str] | None:
@@ -681,6 +715,41 @@ def _withheld(run: _Run) -> tuple[str, str] | None:
         return None
     sentence = next(part for part in re.split(r"(?<=[.?!;])\s+", run.goal) if _CONDITIONAL_ACTION.search(part) or part == run.goal or found.group() in part)
     return operation, sentence.strip()
+
+
+_DISPOSAL = {  # what an answer may say a court did, and the words of an order that bear it out
+    "sent the case back": (r"\b(?:remit\w*|remand\w*(?! (?:prisoner|custody))|sent? (?:it |the \w+ )?back|fresh (?:consideration|decision|disposal|hearing)|de novo)\b",) * 2,
+    "restored an earlier order": (r"\b(?:restor\w+|reinstat\w+|reviv\w+)\b",) * 2,
+    "dismissed the appeal": (r"\b(?:appeals?|petitions?)\b[^.;]{0,40}\bdismiss\w*|\bdismiss\w*[^.;]{0,30}\b(?:appeals?|petitions?)\b", r"\bdismiss\w*|\bno merit|\brejected\b|\bfails?\b"),
+    "upheld the decision": (r"\b(?:upheld|affirmed|confirmed) (?:the |his |her |their )?(?:conviction|sentence|judgment|order|decision|decree)", r"\b(?:uph[eo]ld\w*|affirm\w*|confirm\w*|dismiss\w*|no (?:reason|ground) to interfere|no interference)\b"),
+}
+_ASKS_ORDER = re.compile(r"\b(?:order\w*|decid\w+|decision|held|hold|rul\w+|dispos\w+|outcome|result|conclu\w+|judgment)\b", re.I)
+
+
+def _misread_orders(run: _Run, final: dict) -> list[str]:
+    """An answer about one judgment whose words about the outcome do not fit the court's own final order."""
+    named = [i for i in run.library if i in _ids(final.get("evidence_ids")) or i in str(final.get("answer"))]
+    if not named or not _ASKS_ORDER.search(run.goal):
+        return []
+    # Several judgments: the sentence that names one is compared with that one only.
+    about = {i: run.orders.get(i) or final_order(i) for i in named if _asked_about(run, i)}
+    if len(about) != 1:
+        return []
+    document_id, order = next(iter(about.items()))
+    said = " ".join(s for s in re.split(r"(?<=[.;])\s+", str(final.get("answer"))) if re.search(r"\b(?:supreme court|this court|the court|appeal|finally|ultimately)\b", s, re.I)
+                    and not re.search(r"\bhigh court (?:had |has )?(?:revers|convict|allow|dismiss|acquit)", s, re.I))
+    wrong = [name for name, (claim, proof) in _DISPOSAL.items() if re.search(claim, said, re.I) and not re.search(proof, order, re.I)]
+    left_out = re.search(_DISPOSAL["sent the case back"][1], order, re.I) and not re.search(_DISPOSAL["sent the case back"][0], said, re.I)
+    if not wrong and not left_out:
+        return []
+    return [f"the answer {'says that the court ' + ' and '.join(wrong) if wrong else 'leaves out that the case was sent back'}, but the final order of {document_id} reads: "
+            f"{order[-500:]!r}; state the outcome as this order gives it"]
+
+
+def _asked_about(run: _Run, document_id: str) -> bool:
+    """Whether the goal names this judgment: two words of its title, or its id."""
+    title = {w for w in re.findall(r"[a-z]{4,}", judgments()[document_id]["title"].lower())} - {"state", "union", "india", "limited", "versus", "others"}
+    return document_id in run.goal or len(title & set(re.findall(r"[a-z]{4,}", run.goal.lower()))) >= 2
 
 
 def _names_outside_the_list(run: _Run, final: dict) -> list[str]:
@@ -714,6 +783,7 @@ def _check_work(run: _Run, final: dict) -> list[str]:
     if outcome in ("success", "abstained") and _withheld(run):
         problems.append("the goal asks for an action under the condition of approval and none is recorded; save the action with "
                         "prepare_action so that it can be approved, and report needs_approval")
+    problems += _left_undone(run)
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
     for row in session.workspace.records("memory"):
         value = facts.get(row["id"])
@@ -770,8 +840,8 @@ def _save_withheld(run: _Run, final: dict) -> bool:
                                          "sources": sources}, "verify")["ok"]
 
 
-def _verify(run: _Run, final: dict) -> dict:
-    session = run.session
+def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
+    """Everything the checks object to in a draft, and the papers behind its facts."""
     visible = {d["doc_id"] for d in _documents(run)}
     for doc_id in _ids(final.get("evidence_ids")):
         if doc_id in visible and doc_id not in run.read:
@@ -782,15 +852,25 @@ def _verify(run: _Run, final: dict) -> dict:
                  f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
     problems += [f"{i} is cited for the claim under check; compare its own text with the claim and enter it in citations_checked"
                  for i in _unchecked_citations(run, final)]
-    problems += unopened + _check_work(run, final)
+    problems += unopened + _misread_orders(run, final) + _check_work(run, final)
     if strange := _names_outside_the_list(run, final):  # worth asking, but never a reason to call the work undone
         problems.append(f"the fact names {strange} are not in the given list; use the listed name that means the same")
+    return backing, problems
+
+
+def _verify(run: _Run, final: dict) -> dict:
+    session = run.session
+    backing, problems = _problems(run, final)
     session.event("verification", passed=not problems, problems=problems, checked_facts=list(backing))
     if problems:
-        if session.max_model_calls > session.usage()["model_calls"]:
+        for _ in range(REPAIRS):
+            if session.max_model_calls <= session.usage()["model_calls"]:
+                break
             run.observations.append({"step": "verification", "ok": False, "error": problems})
             final = _act(run, label="repair") or final
-            backing, _ = _check_facts(run, final)
+            before, (backing, problems) = problems, _problems(run, final)
+            if not problems or problems == before:  # mended, or not getting any further
+                break
         # Checked again even without a call left to repair: a claimed success must not stand over missing work.
         undone = _check_work(run, final)
         if undone and _save_withheld(run, final):
@@ -815,6 +895,8 @@ def _verify(run: _Run, final: dict) -> dict:
             if found and not set(found) & set(evidence):
                 docs = {d["doc_id"]: d for d in _documents(run)}
                 evidence.append(max(found, key=lambda i: authority(docs[i]["kind"])))
+    if "citations_checked" in final or _CLAIM.search(run.goal):
+        final, evidence, rejected = _settle_sources(run, final, backing, evidence, rejected)
     outcome = final.get("outcome")
     # Models often list unused keys as null, so nulls only count when nothing at all was established. A date that is
     # only proposed establishes nothing.
@@ -825,6 +907,24 @@ def _verify(run: _Run, final: dict) -> dict:
     if unsupported or backing:
         session.event("verification_result", unsupported=unsupported, evidence=evidence)
     return {**final, "facts": facts, "evidence_ids": evidence, "rejected_evidence_ids": rejected, "outcome": outcome}
+
+
+def _settle_sources(run: _Run, final: dict, backing: dict, evidence: list[str], rejected: list[str]) -> tuple[dict, list[str], list[str]]:
+    """A paper that states a reported fact is evidence for it, whatever it says about the claim under check. A paper that
+    only holds the disputed number, for something else, is the one that was wrongly relied on."""
+    proven = {i for sources in backing.values() for found in sources for i in found}
+    evidence = list(dict.fromkeys([*evidence, *(i for i in proven if i in rejected or i in _refuted(final))]))
+    checked = final.get("citations_checked")
+    checked = [c for c in checked if not (isinstance(c, dict) and str(c.get("source")).split(":")[0] in proven)] if isinstance(checked, list) else []
+    rejected = [i for i in rejected if i not in proven]
+    if _CHECK.search(run.goal) and _CLAIM.search(run.goal):
+        disputed = {f"{n} {u.lower()}" for n, u in _PERIOD.findall(run.goal)}
+        for d in _documents(run):
+            has = {f"{n} {u.lower()}" for n, u in _PERIOD.findall(d["text"])}
+            if d["status"] == "current" and d["doc_id"] in run.read and authority(d["kind"]) >= 3 and has & disputed and d["doc_id"] not in proven:
+                evidence = [i for i in evidence if i != d["doc_id"]]
+                rejected = list(dict.fromkeys([*rejected, d["doc_id"]]))
+    return {**final, "citations_checked": checked}, evidence, rejected
 
 
 # -- final answer --------------------------------------------------------------------------------
