@@ -141,6 +141,15 @@ def test_adaptive_reads_what_arrived_together_and_looks_again_only_at_a_promise_
         assert next(e for e in seen if e["change"] == "mail:v1")["proposals"]
 
 
+def test_telling_somebody_something_becomes_a_message_that_can_be_approved(tmp_path):
+    desk = Desk(tmp_path, (), [{"op": "create", "kind": "message", "title": "Tell Tara the new date", "owner": None, "due": None, "to": "tara",
+                                "text": "The hearing is now on 20 May 2031.", "reason": "she asked", "sources": ["notice:v1"]}])
+    desk.observe("proactive", desk.add("notice", "Listed for 20 May 2031 at 11:00 AM.", "court_notice"))
+    [action] = [a for a in desk.store.actions() if a["payload"]["operation"] == "send_message"]
+    assert action["status"] == "pending" and (action["payload"]["to"], action["payload"]["text"]) == ("tara", "The hearing is now on 20 May 2031.")
+    assert desk.store.records("outbox") == []  # nothing is sent before somebody approves exactly this text
+
+
 def test_a_need_is_not_covered_by_another_task_about_the_same_certificate(tmp_path):
     from vaidh import workflow
     desk = Desk(tmp_path)

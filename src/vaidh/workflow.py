@@ -37,7 +37,9 @@ date must be stated in the data, not chosen by you."""
 _ITEMS = """ "hearing": {"source": "doc:version of a CURRENT court notice", "datetime": ISO 8601 with offset, "location": str} or null,
  "unconfirmed_hearing_dates": [{"date": "YYYY-MM-DD", "source": "doc:version"}]  (only a date someone reports as the HEARING date without a court notice; no other dates),
  "proposals": [{"id": existing proposal id or null, "op": "create|modify|cancel", "kind": "task|reminder|message|research|clarification|review|document",
-   "title": str, "owner": str or null, "due": "YYYY-MM-DD" or null, "priority": "high|normal|low", "depends_on": [str], "reason": str, "sources": ["doc:version"]}]"""
+   "title": str, "owner": str or null, "due": "YYYY-MM-DD" or null, "priority": "high|normal|low", "depends_on": [str], "reason": str, "sources": ["doc:version"],
+   "to": person id, "text": str}]  ("to" and "text" only for kind "message": the complete message, ready to send and worded for its reader. It may state only what
+  papers that are shared with that reader say. When the request or a paper asks for somebody to be told something, that is a message.)"""
 
 prompts.register("workflow.answer", f"""You assist a legal team on one matter and answer the signed-in person's request.
 {_RULES}
@@ -488,6 +490,13 @@ def _apply_proposals(session: Session, items: Any, refs: dict[str, str], said: s
                            "due": body["due"]}
                 if _tool(session, "prepare_action", action_id=action_id, payload=payload, sources=sources,
                          intent_id=id) is not None:
+                    body["action_id"] = action_id
+        to = item.get("to") or owner
+        if kind == "message" and item.get("text") and to and sources and not session.store.stale_sources(sources):
+            action_id = body["action_id"] or f"message-{_slug(id)}"
+            if not session.store.receipt(action_id):
+                payload = {"operation": "send_message", "matter": matter, "title": body["title"], "to": str(to).lower(), "text": str(item["text"]).strip()[:2000]}
+                if _tool(session, "prepare_action", action_id=action_id, payload=payload, sources=sources, intent_id=id) is not None:
                     body["action_id"] = action_id
         if _put(session, "proposal", id, body, visibility="team_internal", sources=sources, reason=str(body["reason"])):
             existing[id] = session.store.record("proposal", id)

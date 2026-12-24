@@ -140,7 +140,7 @@ def _action(store: Store, actor: Actor, action: dict, people: dict, names: dict)
             "does": {"create_calendar_reminder": "Reminder", "create_task": "Task", "send_message": "Message"}.get(
                 payload.get("operation"), "Action"),
             "when": ui.format_datetime(payload.get("remind_at") or payload.get("due") or payload.get("at") or ""),
-            "who": people.get(who, {}).get("name", who), "payload": payload,
+            "who": people.get(who, {}).get("name", who), "payload": payload, "text": str(payload.get("text") or ""),
             "sources": [f"{s['document_id']}:{s['version']}" for s in action["sources"]],
             "approve": actor.can_approve and bool(needs), "changed": "approval_does_not_match_exact_action" in needs, "save": decision.allowed,
             "can_save": actor.can_execute, "outdated": bool(store.stale_sources(action["sources"])),

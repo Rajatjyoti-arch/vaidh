@@ -259,6 +259,8 @@ def register_matter_tools(s: Session) -> None:
         for ref in map(source_ref, sources):
             if ws.document(ref["document_id"], ref["version"])["matter"] != matter:
                 raise PolicyError("source belongs to another matter")
+        if payload.get("operation") == "send_message" and ws.copied_from(str(payload.get("text") or ""), matter, "matter_shared"):
+            raise PolicyError("the message repeats wording of a paper that is not shared with the client; say it without that")
         for row in ws.copied_from(json.dumps(payload, ensure_ascii=False, default=str), matter, "team_internal"):
             if row["matter"] != matter or "doc_id" not in row:
                 raise PolicyError("the text of this action comes from a place its readers may not see")

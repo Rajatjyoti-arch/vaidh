@@ -395,16 +395,16 @@ function drawWork() {
   const { actions, saved, todo, changed, hearing, person: p } = state;
   const about = a => [a.when, a.who && `for ${a.who}`].filter(Boolean).join(", ");
   const cite = refs => refs.length ? h("button", { class: "link", onclick: () => { forget(); go(sourceLink(refs[0])); } }, "Source") : null;
-  const waiting = actions.map(a => h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`),
+  const waiting = actions.map(a => h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, `${a.does}${about(a) ? `, ${about(a)}` : ""}`), a.text ? h("blockquote", {}, tidy(a.text)) : null,
     a.blocked.map(b => h("p", { class: "bad" }, b)),
     a.approve && !a.blocked.length ? h("p", { class: "wait" }, a.changed ? "Changed since it was approved. Approve it again" : "Waiting for your approval") : null,
-    h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? "Approve and save" : "Approve")
+    h("div", { class: "row" }, a.approve && !a.blocked.length ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "approve"); } }, a.can_save ? (a.text ? "Approve and send" : "Approve and save") : "Approve")
       : a.save ? h("button", { class: "go", onclick: e => { e.currentTarget.disabled = true; act(a, "save"); } }, "Save now") : null, cite(a.sources),
       h("button", { class: "link", onclick: () => exactSheet(a) }, "Details"))));
   const done = saved.map(a => lost.has(a.id)
     ? h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", { class: "wait" }, "The reply was lost, so it is not known whether this was saved."),
       h("div", { class: "row" }, h("button", { class: "go", onclick: () => act(a, "save") }, "Check safely")))
-    : h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, about(a)), h("p", { class: `stamp${stamped === a.id ? " new" : ""}` }, icon("check"), "Saved once"), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
+    : h("div", { class: "row-item" }, h("b", {}, tidy(a.title)), h("p", {}, about(a)), h("p", { class: `stamp${stamped === a.id ? " new" : ""}` }, icon("check"), a.text ? "In the outbox, once" : "Saved once"), a.outdated ? h("p", { class: "wait" }, "Out of date: its source was replaced") : null));
   stamped = null;
   const tasks = todo.map(t => h("button", { class: "row-item", title: t.why || "", disabled: !t.sources.length, onclick: () => { forget(); go(sourceLink(t.sources[0])); } },
     h("b", {}, tidy(t.title)), h("p", {}, [t.who || (t.question ? "Needs an answer" : "Nobody yet"), t.due && `due ${t.due}`].filter(Boolean).join(", "))));

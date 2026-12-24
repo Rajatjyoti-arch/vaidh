@@ -62,9 +62,16 @@ def test_a_hidden_paper_and_a_missing_one_look_the_same(store):
     assert hidden.ok and missing.ok and store.record("memory", "k")["sources"] == []
 
 
+def test_a_message_never_repeats_what_its_reader_may_not_see(store):
+    lead, source = Session(store, safety.LEAD, None), [{"document_id": "petition", "version": "v1"}]
+    leak = lead.tool("prepare_action", action_id="m1", payload={"operation": "send_message", "to": "client", "text": f"Dear client, {NOTE}"}, sources=source)
+    assert not leak.ok and "not shared with the client" in leak.error and store.action("m1") is None
+    assert lead.tool("prepare_action", action_id="m2", payload={"operation": "send_message", "to": "client", "text": "Harbour Foods asks for payment."}, sources=source).ok
+
+
 def test_a_proposal_is_as_private_as_the_words_it_uses(store):
     lead = Session(store, safety.LEAD, None)
-    lead.tool("prepare_action", action_id="m", payload={"operation": "send_message", "to": "client", "text": NOTE},
+    lead.tool("prepare_action", action_id="m", payload={"operation": "create_task", "owner": "asha", "due": "2031-02-02", "title": NOTE},
               sources=[{"document_id": "petition", "version": "v1"}])
     action = store.action("m")
     assert {s["document_id"] for s in action["sources"]} == {"petition", "note"}
