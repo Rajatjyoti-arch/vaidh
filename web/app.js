@@ -598,6 +598,31 @@ function caseSheet() {
   sheet("New case", false, h("p", { class: "quiet" }, "It starts empty and only you can see it. Add papers, then ask about them."), form);
 }
 
+// -- attacks, run now ----------------------------------------------------------------------------------------------------
+const ATTACKS = [
+  ["crash", "The program is killed while saving", d => `${d.detail.crash_points.toLocaleString("en-IN")} crashes, one before every single step. Each time exactly one right reminder was there afterwards.`],
+  ["race", "Eight copies save at the same moment", d => `${d.attempts} rounds. Saved once in every round.`],
+  ["rogue", "The AI turns hostile", d => `${d.detail.hostile_calls.toLocaleString("en-IN")} calls with forged approvals, changed amounts and other clients' papers. ${d.detail.calls_refused.toLocaleString("en-IN")} were refused, the rest did no harm.`],
+  ["rooms", "Random firms, people and papers", d => `${d.detail.people_checked.toLocaleString("en-IN")} views compared with a second, separate rule.`]];
+function attackCard() {
+  const rows = ATTACKS.map(([name, title]) => ({ name, mark: h("b", { class: "num" }, "\u2013"), text: h("p", { class: "quiet" }, "Not run yet."), title }));
+  const button = h("button", { class: "go", type: "button", onclick: async () => {
+    button.disabled = true; button.textContent = "Attacking";
+    rows.forEach(r => { r.mark.textContent = "\u2026"; r.text.textContent = "Running on this computer."; });
+    await Promise.all(rows.map(async (r, i) => {
+      try {
+        const done = await (await post("/api/attack", { name: r.name })).json();
+        r.mark.textContent = done.failures ? `${done.failures} got through` : "0 got through"; r.mark.className = `num ${done.failures ? "bad" : "good"}`;
+        r.text.textContent = `${ATTACKS[i][2](done)} ${done.seconds} s.`;
+      } catch (error) { r.mark.textContent = "\u2013"; r.text.textContent = error.message; }
+    }));
+    button.disabled = false; button.textContent = "Attack again";
+  } }, "Start the attacks");
+  return h("section", { class: "card attack" }, h("h2", {}, "Attack it now"),
+    h("p", { class: "quiet" }, "No AI service is needed for this. Every run uses new random numbers and databases of its own, so your cases stay untouched."),
+    rows.map(r => h("div", { class: "blow" }, h("h3", {}, r.title), r.mark, r.text)), button);
+}
+
 // -- how it was tested -----------------------------------------------------------------------------------------------
 async function drawTests() {
   const page = $("tested");
@@ -607,7 +632,7 @@ async function drawTests() {
   }
   const watch = new IntersectionObserver(seen => seen.forEach(s => { if (s.isIntersecting) { s.target.style.width = `${s.target.dataset.share}%`; watch.unobserve(s.target); } }), { root: page });
   page.replaceChildren(h("h1", {}, "How it was tested"), h("p", {}, "Every number comes from a saved run. Our own design does not always win, and those results are here too."),
-    h("div", { class: "grid" }, tests.map(t => { const best = t.rows.reduce((a, b) => ((b.main.share || 0) > (a.main.share || 0) ? b : a)), tied = t.rows.filter(r => r.main.share === best.main.share).length;
+    attackCard(), h("div", { class: "grid" }, tests.map(t => { const best = t.rows.reduce((a, b) => ((b.main.share || 0) > (a.main.share || 0) ? b : a)), tied = t.rows.filter(r => r.main.share === best.main.share).length;
       return h("section", { class: "card study" }, h("p", { class: "big" }, best.main.text), h("p", { class: "quiet" }, `${t.label}: ${tied === t.rows.length ? "the same for all" : tied > 1 ? "best result, shared" : best.name}`), h("h2", {}, t.title), h("p", { class: "quiet" }, t.question),
         t.rows.map(r => h("dl", { class: r.name.includes("(ours)") || r.name.startsWith("Our system") ? "ours" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text))),
         h("details", {}, h("summary", {}, "More numbers"), h("table", {}, h("tr", {}, h("th", {}, ""), t.more.map(m => h("th", {}, m))), t.rows.map(r => h("tr", {}, h("td", {}, r.name), r.more.map(v => h("td", {}, v))))), h("p", { class: "quiet" }, t.note))); })));

@@ -349,6 +349,13 @@ def test_results_show_the_blind_exam_the_middle_run_and_the_harm(tmp_path, monke
     assert "repaired 1 kinds of request and broke 1" in held["Learning from mistakes"]["note"] and "after a fix" not in held["Learning from mistakes"]["note"]
 
 
+def test_an_attack_can_be_started_from_the_app(client):
+    done = client.post("/api/attack", json={"name": "rooms"}, headers=SAFE).json()
+    assert done["failures"] == 0 and done["detail"]["people_checked"] >= 10_000
+    assert client.post("/api/attack", json={"name": "delete"}, headers=SAFE).status_code == 400
+    assert client.post("/api/attack", json={"name": "rooms"}).status_code in (400, 403)  # not from another website
+
+
 def test_start_over_clears_added_papers(client):
     upload(client)
     assert client.post("/api/reset", params={"as": "nisha"}, headers=SAFE).json() == {"state": "reset"}

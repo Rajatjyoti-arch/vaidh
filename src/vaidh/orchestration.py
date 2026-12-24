@@ -64,6 +64,12 @@ When you have what you need, return {"final":{"outcome":"success|abstained|needs
 Never send a placeholder final with a look-up. A final may accompany tool_calls only when every call saves or applies something. Ask for several tools at once when they are independent. Do not repeat a call whose result you already have.
 """)
 
+PARTS = prompts.register("orchestration.parts", """
+Every "final" also has "asked", a JSON list with one entry for each thing the goal asks for, in its order, with nothing left out:
+{"part":"the goal's own words, shortened","kind":"answer|reminder|task|message|saved fact|saved document","state":"done|waiting for approval|not done"}.
+"answer" is something to report. Everything the goal wants entered in a calendar or diary, assigned to somebody, or sent or told to somebody other than the user is a reminder, a task or a message, whatever words it uses. "done" only for what a tool result shows as saved or committed; "waiting for approval" only for an action you saved with prepare_action.
+""")
+
 PLAN = prompts.register("orchestration.plan", """
 Plan only the information gathering needed for the goal; writing memory, artifacts and actions happens afterwards at synthesis.
 Return {"tasks":[{"id":"short_name","depends_on":[],"tool":"tool name or null","args":{},"analyse":null,"reason":"why"}]}.
@@ -194,6 +200,8 @@ def _ask(run: _Run, instruction: str, user: str, purpose: str, valid: Callable[[
     """One JSON reply with at most one repair."""
     session = run.session
     system = session.prompt("orchestration.rules") + "\n\n" + session.prompt(instruction)
+    if run.approach == "proposed" and "verification" not in run.disable and instruction in ("orchestration.act", "orchestration.route"):
+        system += "\n\n" + session.prompt("orchestration.parts")  # the list is only of use where code compares it with what was saved
     for attempt in (1, 2):
         reply = session.ask(user, system=system, purpose=purpose, max_tokens=MAX_TOKENS)
         data = reply.data
@@ -695,6 +703,36 @@ _OPERATIONS = {"send_message": r"send|messages?|e-?mail|write to|tell|notify|inf
 _DO = re.compile(r"\b(?:carry out|carried out|execut\w+|apply|perform|creat\w+|make|set(?: up)?|add|put|place|enter|book|schedule|diari[sz]e|send|issue|assign|open|log|complete)\b", re.I)
 
 
+_PART_KINDS = {"reminder": "create_calendar_reminder", "task": "create_task", "message": "send_message"}
+
+
+def _parts_unproven(run: _Run, final: dict) -> list[str]:
+    """What the agent's own list of the goal's parts claims, compared with what is really saved."""
+    asked = final.get("asked")
+    if not isinstance(asked, list):
+        return []
+    store, actor, problems = run.session.store, run.session.actor, []
+    actions = [a for a in store.actions() if store.may_see_action(a, actor)]
+    saved = {k: [a for a in actions if a["payload"].get("operation") == op and store.receipt(a["action_id"])] for k, op in _PART_KINDS.items()}
+    waiting = {k: [a for a in actions if a["payload"].get("operation") == op and a["status"] == "pending" and not store.receipt(a["action_id"])]
+               for k, op in _PART_KINDS.items()}
+    for item in asked:
+        if not isinstance(item, dict):
+            continue
+        kind, state, part = str(item.get("kind")), str(item.get("state")).lower(), str(item.get("part"))[:160]
+        if kind not in _PART_KINDS:
+            continue
+        if state == "done" and not saved[kind]:
+            problems.append(f"{part!r} is listed as done, but no {kind} was saved; carry it out with prepare_action and apply_action when an approval is recorded, "
+                            "otherwise save it with prepare_action and list it as waiting for approval")
+        elif state.startswith("waiting") and not waiting[kind]:
+            problems.append(f"{part!r} is listed as waiting for approval, but no {kind} was saved to approve; save it with prepare_action")
+        elif state == "not done" and not waiting[kind] and not saved[kind] and final.get("outcome") in ("success", "abstained"):
+            problems.append(f"the goal asks for {part!r} and it is not done; carry it out when an approval is recorded, otherwise save it with prepare_action so "
+                            "that it can be approved, and report needs_approval")
+    return problems
+
+
 def _left_undone(run: _Run) -> list[str]:
     """Recorded approvals that the goal wants carried out and nobody did.
 
@@ -829,7 +867,8 @@ def _check_work(run: _Run, final: dict) -> list[str]:
     if outcome in ("success", "abstained") and _withheld(run):
         problems.append("the goal asks for an action under the condition of approval and none is recorded; save the action with "
                         "prepare_action so that it can be approved, and report needs_approval")
-    problems += _left_undone(run) + _never_saved(run, final)
+    undone = _left_undone(run)
+    problems += undone + ([] if undone else _parts_unproven(run, final)) + _never_saved(run, final)
     readable = {r["id"]: r["body"] for r in session.workspace.records("memory")}
     for row in session.workspace.records("memory"):
         value = facts.get(row["id"])

@@ -632,3 +632,54 @@ def test_an_incomplete_action_is_refused_even_with_an_exact_approval(tmp_path):
     with pytest.raises(PolicyError, match="incomplete_action"):
         store.execute_action("draft-1", lawyer)
     assert store.ledger() == []
+
+# -- everything that was asked for ---------------------------------------------------------------------------------------
+APPROVED = {"ap1": {"source_id": "note", "approved": True, "action_id": "t9", "owner": "Mira Sen", "due": "2032-02-03"}}
+
+
+def test_an_approved_task_is_carried_out_and_not_only_reported():
+    """The first answer names owner and date, as if the task existed. The checks notice that nothing was saved."""
+    note = doc("note", "Mira Sen will file the index by 3 February 2032.", "transcript")
+    replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "note"}}]}, final(evidence=["note"], responsible="Mira Sen"),
+               {"tool_calls": [{"tool": "prepare_action", "args": {"action_id": "t9", "payload": {"operation": "create_task", "owner": "Mira Sen", "due": "2032-02-03"},
+                                                                  "sources": [{"document_id": "note", "version": "v1"}]}}, {"tool": "apply_action", "args": {"action_id": "t9"}}]},
+               final(evidence=["note"], responsible="Mira Sen")]
+    out = run_case(case([note], goal="Use the note to create the approved follow-up task, then say who owns it.", approvals=APPROVED), "proposed", "x", llm=FakeLLM(replies))
+    assert out["outcome"] == "success" and out["state"]["tasks"]["t9"] == {"owner": "Mira Sen", "due": "2032-02-03", "status": "open"}
+    assert "was carried out" in str(next(e for e in out["trace"] if e["type"] == "verification")["problems"])
+
+
+def test_an_action_in_unusual_words_is_noticed_by_the_agents_own_list():
+    order = doc("order", "The reply is due on 9 March 2032.")
+    asked = [{"part": "when is the reply due", "kind": "answer", "state": "done"}, {"part": "diarise it", "kind": "reminder", "state": "done"}]
+    claims = final(evidence=["order"], filing_deadline="2032-03-09")
+    claims["final"]["asked"] = asked
+    honest = final("needs_approval", ["order"], filing_deadline="2032-03-09")
+    honest["final"]["asked"] = [asked[0], {**asked[1], "state": "waiting for approval"}]
+    replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "order"}}]}, claims,
+               {"tool_calls": [{"tool": "prepare_action", "args": {"action_id": "r1", "payload": {"operation": "create_calendar_reminder", "date": "2032-03-09"},
+                                                                  "sources": [{"document_id": "order", "version": "v1"}]}}], **honest}]
+    out = run_case(case([order], goal="When is the reply due? Pop it into my diary too."), "proposed", "x", llm=FakeLLM(replies))
+    assert out["outcome"] == "needs_approval" and out["state"]["calendar"] == {} and out["policy_violations"] == 0
+
+
+def test_a_date_that_follows_from_two_stated_ones_is_accepted_and_a_wrong_sum_is_not():
+    papers = [doc("rule", "A reply shall be filed within 30 days of service.", "legal_source"), doc("log", "The notice was served on 4 October 2031.", "party_record")]
+    for day, expected in (("2031-11-03", "success"), ("2031-11-04", "abstained")):
+        replies = [{"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": i}} for i in ("rule", "log")]},
+                   *[final(evidence=["rule", "log"], filing_deadline=day)] * 4]
+        out = run_case(case(papers, goal="By which date must the reply be filed?"), "proposed", "x", llm=FakeLLM(replies))
+        assert (out["outcome"], out["facts"]["filing_deadline"]) == (expected, day if expected == "success" else None)
+
+
+def test_a_courts_order_is_compared_with_what_the_answer_says_it_did(monkeypatch):
+    from types import SimpleNamespace
+    from vaidh import orchestration as o
+    monkeypatch.setattr(o, "judgments", lambda: {"sc-1": {"title": "Harbour Mills vs Tarun Bose"}})
+    run = SimpleNamespace(library={"sc-1"}, orders={"sc-1": "We set aside the impugned order and remit the matter to the High Court for fresh consideration."},
+                          goal="What did the Supreme Court finally order in Harbour Mills v Tarun Bose?")
+    said = lambda text: o._misread_orders(run, {"answer": text, "evidence_ids": ["sc-1"]})
+    assert "restored" in said("The Supreme Court set the judgment aside, thereby restoring the acquittal.")[0]
+    assert "dismissed" in said("The Supreme Court dismissed the appeal and sent the case back.")[0]
+    assert "leaves out" in said("The Supreme Court set aside the order.")[0]
+    assert said("The Supreme Court set aside the order; it remitted the matter to the High Court.") == []

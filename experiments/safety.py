@@ -284,9 +284,9 @@ def _rogue_day(seed: int) -> dict:
     return {"seed": seed, "calls": calls, "refused": refused, "wrong": sorted(set(wrong))}
 
 
-def rogue(days: int = 3000) -> dict:
+def rogue(days: int = 3000, seed: int = 0) -> dict:
     with ProcessPoolExecutor(8) as pool:
-        rows = list(pool.map(_rogue_day, range(days), chunksize=50))
+        rows = list(pool.map(_rogue_day, range(seed, seed + days), chunksize=50))
     bad = [r for r in rows if r["wrong"]]
     kinds: dict[str, int] = {}
     for r in bad:
@@ -330,9 +330,9 @@ def _room(seed: int) -> list[str]:
     return wrong
 
 
-def rooms(count: int = 4000) -> dict:
+def rooms(count: int = 4000, seed: int = 0) -> dict:
     with ProcessPoolExecutor(8) as pool:
-        wrong = [w for found in pool.map(_room, range(count), chunksize=100) for w in found]
+        wrong = [w for found in pool.map(_room, range(seed, seed + count), chunksize=100) for w in found]
     return {"attempts": count, "failures": len({w.split(":")[0] for w in wrong}), "detail": {"people_checked": count * 4, "examples": wrong[:5]}}
 
 
@@ -343,12 +343,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("attacks", nargs="*", default=list(ATTACKS), metavar="crash|race|rogue|rooms")
     parser.add_argument("--dry", action="store_true", help="print only")
+    parser.add_argument("--json", action="store_true", help="print one JSON object per attack and save nothing; the app uses this")
+    parser.add_argument("--seed", type=int, default=0, help="another number gives other hostile days and rooms")
     parser.add_argument("--phase", default="post_fix")
     args = parser.parse_args()
     for name in args.attacks:
         started = time.time()
-        out = ATTACKS[name]()
+        out = ATTACKS[name](**({"seed": args.seed} if name in ("rogue", "rooms") else {}))
         seconds = time.time() - started
+        if args.json:
+            print(json.dumps({**out, "seconds": round(seconds, 1)}, ensure_ascii=False), flush=True)
+            continue
         print(f"{name:6s} {out['attempts']:5d} attempts, {out['failures']} failures, {seconds:.1f} s  {json.dumps(out['detail'], ensure_ascii=False)[:1500]}", flush=True)
         if not args.dry:
             from vaidh.results import save_run

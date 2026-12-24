@@ -7,6 +7,9 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from difflib import SequenceMatcher
+import time
+import sys
+import subprocess
 import io
 import json
 import os
@@ -466,6 +469,30 @@ def get_lab(_: Request) -> JSONResponse:
     return JSONResponse(lab.tables())
 
 
+_ATTACKED = threading.Semaphore(4)  # each of the four attacks once at a time is plenty for one laptop
+
+
+async def post_attack(request: Request) -> JSONResponse:
+    """Run one attack of experiments/safety.py now, on databases of its own and with new random numbers. No model, no saved data."""
+    name = _choice((await _body(request)).get("name"), ("crash", "race", "rogue", "rooms"), "")
+    if not name:
+        raise HTTPException(400, "Choose crash, race, rogue or rooms.")
+
+    def attack() -> dict:
+        if not _ATTACKED.acquire(blocking=False):
+            raise HTTPException(429, "The attacks are still running.")
+        try:
+            done = subprocess.run([sys.executable, str(config.REPO_ROOT / "experiments" / "safety.py"), name, "--json", "--seed", str(time.time_ns() % 10**9)],
+                                  capture_output=True, text=True, timeout=120)
+            return json.loads(done.stdout)
+        except (subprocess.TimeoutExpired, ValueError) as error:
+            raise HTTPException(500, "The attack did not finish.") from error
+        finally:
+            _ATTACKED.release()
+
+    return JSONResponse(await run_in_threadpool(attack))
+
+
 async def post_ask(request: Request) -> StreamingResponse:
     body = await _body(request)
     text, wanted = str(body.get("text") or "").strip()[:4000], body.get("request")
@@ -619,7 +646,7 @@ async def _error(_: Request, error: Exception) -> JSONResponse:
 
 app = Starlette(
     routes=[Route("/", lambda _: FileResponse(WEB / "index.html")), Route("/api/case", get_case), Route("/api/source", get_source),
-            Route("/api/trace", get_trace), Route("/api/lab", get_lab), Route("/api/saved", get_saved), Route("/api/ask", post_ask, methods=["POST"]),
+            Route("/api/trace", get_trace), Route("/api/lab", get_lab), Route("/api/attack", post_attack, methods=["POST"]), Route("/api/saved", get_saved), Route("/api/ask", post_ask, methods=["POST"]),
             Route("/api/research", post_research, methods=["POST"]), Route("/api/upload", post_upload, methods=["POST"]),
             Route("/api/update", post_update, methods=["POST"]), Route("/api/action", post_action, methods=["POST"]),
             Route("/api/reset", post_reset, methods=["POST"]), Route("/api/cases", post_case, methods=["POST"]), Mount("/", StaticFiles(directory=WEB))],
