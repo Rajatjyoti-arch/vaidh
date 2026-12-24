@@ -481,7 +481,8 @@ def _apply_proposals(session: Session, items: Any, refs: dict[str, str], said: s
                 "sources": sources, "action_id": before.get("action_id"),
                 "status": "needs_clarification" if kind == "clarification" or (kind == "task" and not owner) else "open"}
         # Rewording alone is not a new intent: write only when what would be done differs.
-        if before and all(before.get(k) == body[k] for k in ("owner", "due", "kind")) and old["status"] == "active":
+        written = kind == "message" and item.get("text") and not body["action_id"]  # until now there was only a note that somebody should be told
+        if before and all(before.get(k) == body[k] for k in ("owner", "due", "kind")) and old["status"] == "active" and not written:
             continue
         if kind == "task" and owner and body["due"] and sources and not session.store.stale_sources(sources):
             action_id = body["action_id"] or f"task-{_slug(id)}"

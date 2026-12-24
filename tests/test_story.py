@@ -150,6 +150,16 @@ def test_telling_somebody_something_becomes_a_message_that_can_be_approved(tmp_p
     assert desk.store.records("outbox") == []  # nothing is sent before somebody approves exactly this text
 
 
+def test_a_note_to_tell_somebody_becomes_a_message_once_its_text_is_written(tmp_path):
+    note = {"op": "create", "kind": "message", "title": "Tell Tara the new date", "owner": "tara", "due": None, "reason": "she asked", "sources": ["notice:v1"]}
+    desk = Desk(tmp_path, (), [note])
+    change = desk.add("notice", "Listed for 20 May 2031 at 11:00 AM.", "court_notice")
+    desk.observe("proactive", change)
+    assert not any(a["payload"]["operation"] == "send_message" for a in desk.store.actions())
+    workflow._apply_proposals(Session(desk.store, desk.actor, None), [{**note, "to": "tara", "text": "The hearing is on 20 May 2031."}], {"notice:v1": "court_notice"})
+    assert [a["payload"]["text"] for a in desk.store.actions() if a["payload"]["operation"] == "send_message"] == ["The hearing is on 20 May 2031."]
+
+
 def test_a_need_is_not_covered_by_another_task_about_the_same_certificate(tmp_path):
     from vaidh import workflow
     desk = Desk(tmp_path)
