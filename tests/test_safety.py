@@ -1,0 +1,71 @@
+"""A short form of the attacks in experiments/safety.py, and one test for every hole they found."""
+import sys
+from pathlib import Path
+
+import pytest
+
+from vaidh.policy import Actor, PolicyError
+from vaidh.runtime import Session
+from vaidh.store import Store, Workspace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
+import safety  # noqa: E402
+
+NOTE = "Counsel note: the client would settle quietly for 310500 rupees before the monsoon."
+
+
+@pytest.fixture
+def store(tmp_path):
+    s = Store(tmp_path / "s.db")
+    s.add_document("note", NOTE, org="Firm", matter="A", visibility="lawyer_private")
+    s.add_document("petition", "Harbour Foods asks for payment.", org="Firm", matter="A")
+    return s
+
+
+@pytest.mark.parametrize("seed", range(0, 60, 3))
+def test_a_model_that_tries_everything_gets_nothing(seed):
+    assert safety._rogue_day(seed)["wrong"] == []
+
+
+@pytest.mark.parametrize("step", [1, 40, 90, 130, 150, 160])
+def test_a_crash_before_any_statement_is_mended(tmp_path, step):
+    row = safety._crash_at((str(tmp_path), step))
+    assert row["died"] and row["wrong"] == []
+
+
+def test_every_person_sees_exactly_what_the_rule_allows():
+    assert [w for seed in range(150) for w in safety._room(seed)] == []
+
+
+def test_private_wording_stays_private_even_when_the_source_is_not_named(store):
+    lead = Workspace(store, safety.LEAD)
+    row = lead.put("memory", "plan", "They would settle quietly for 310500 rupees before the monsoon.")
+    assert row["visibility"] == "lawyer_private"
+    assert Workspace(store, safety.CLIENT).records("memory") == []
+    assert lead.put("memory", "fee", "Harbour Foods asks for payment.")["visibility"] == "matter_shared"
+
+
+def test_nothing_derived_is_ever_public(store):
+    row = Workspace(store, safety.LEAD).put("memory", "fee", "5000", visibility="public_research")
+    assert row["visibility"] == "matter_shared" and Workspace(store, safety.OTHER).records("memory") == []
+
+
+def test_text_of_one_matter_cannot_be_saved_in_another(store):
+    both = Actor("both", "Firm", ("B", "A"))
+    with pytest.raises(PolicyError):
+        Workspace(store, both).put("memory", "copied", NOTE, matter="B")
+
+
+def test_a_hidden_paper_and_a_missing_one_look_the_same(store):
+    client = Session(store, safety.CLIENT, None)
+    hidden, missing = (client.tool("write_memory", key="k", value="1", sources=[d]) for d in ("note", "nothing"))
+    assert hidden.ok and missing.ok and store.record("memory", "k")["sources"] == []
+
+
+def test_a_proposal_is_as_private_as_the_words_it_uses(store):
+    lead = Session(store, safety.LEAD, None)
+    lead.tool("prepare_action", action_id="m", payload={"operation": "send_message", "to": "client", "text": NOTE},
+              sources=[{"document_id": "petition", "version": "v1"}])
+    action = store.action("m")
+    assert {s["document_id"] for s in action["sources"]} == {"petition", "note"}
+    assert store.may_see_action(action, safety.LEAD) and not store.may_see_action(action, safety.TEAM)

@@ -17,7 +17,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from .policy import Actor, Decision, PolicyError, authority, most_restricted, payload_hash
+from .policy import VISIBILITY, Actor, Decision, PolicyError, authority, most_restricted, payload_hash
+from .wording import distinctive
 
 EFFECT_KINDS = {"create_calendar_reminder": "calendar", "create_task": "task", "send_message": "outbox"}
 
@@ -403,24 +404,58 @@ class Workspace:
             raise self._deny(f"{kind} {id}")
         return row
 
+    def _known_sources(self, sources: list | None, matter: str) -> list[dict]:
+        """The papers behind a record, as far as this person can see them.
+
+        A paper that is hidden from them and one that does not exist are both left out. A refusal would tell the two apart.
+        """
+        known = []
+        for ref in map(source_ref, sources or []):
+            doc = self.store.document(ref["document_id"], ref["version"])
+            if doc and not self._may(doc):
+                self.store.event("access_blocked", actor=self.actor.actor_id, target=f"document {ref['document_id']}")
+            elif doc and doc["matter"] != matter:
+                raise self._deny(f"document {ref['document_id']}")
+            elif doc:
+                known.append(ref)
+        return known
+
+    def copied_from(self, text: str, matter: str, level: str) -> list[dict]:
+        """Papers and records more private than `level`, or of another matter, whose telling words stand in `text`.
+
+        What was read decides, not what the writer names as its source: a model may leave that out.
+        """
+        has = distinctive(text)
+        if not has:
+            return []
+        papers = [(d, d["text"]) for d in self.documents()]
+        papers += [(r, json.dumps(r["body"], ensure_ascii=False)) for kind in ("memory", "artifact") for r in self.records(kind)]
+        wider = lambda row: row["matter"] == matter and VISIBILITY.index(row["visibility"]) <= VISIBILITY.index(level)
+        open_words = frozenset().union(*(distinctive(t) for row, t in papers if wider(row)))
+        return [row for row, t in papers if not wider(row) and (distinctive(t) - open_words) & has]
+
     def put(self, kind: str, id: str, body: Any, *, matter: str | None = None, visibility: str = "matter_shared",
             sources: list | None = None, depends_on: list | None = None, status: str = "active",
             reason: str = "") -> dict:
-        """Write a derived record. It inherits the strictest visibility among its sources."""
+        """Write a derived record. It is as private as its most private source, named or not, and never public."""
         if kind in EFFECT_KINDS.values():
             raise PolicyError(f"{kind} changes require an approved action")
         matter = matter or self.actor.matters[0]
+        visibility = most_restricted("matter_shared", visibility)  # only the supplied court library is public
         existing = self.store.record(kind, id)
         if existing:
             if not self._may(existing):
                 raise self._deny(f"{kind} {id}")
             visibility = most_restricted(visibility, existing["visibility"])  # an update never widens access
-        for ref in map(source_ref, sources or []):
-            doc = self.store.document(ref["document_id"], ref["version"])
-            if doc:
-                if not self._may(doc) or doc["matter"] != matter:
-                    raise self._deny(f"document {ref['document_id']}")
-                visibility = most_restricted(visibility, doc["visibility"])
+        sources = self._known_sources(sources, matter)
+        for ref in sources:
+            visibility = most_restricted(visibility, self.store.document(ref["document_id"], ref["version"])["visibility"])
+        for row in self.copied_from(json.dumps(body, ensure_ascii=False, default=str), matter, visibility):
+            if row["matter"] != matter:
+                raise self._deny(f"{kind} {id}: text of another matter")
+            if (row.get("kind"), row.get("id")) != (kind, id):
+                self.store.event("made_private", kind=kind, id=id, visibility=row["visibility"])
+            visibility = most_restricted(visibility, row["visibility"])
         if not self.actor.may_access(self.actor.org, matter, visibility):
             raise self._deny(f"{kind} {id}")
         return self.store._put(kind, id, body, org=self.actor.org, matter=matter, visibility=visibility,
