@@ -310,10 +310,10 @@ def _common() -> list[dict]:
     """The common benchmark and the blind exam, on the main model and, for the exam, on the second one too."""
     out = []
     for title, question, part, models in (
-        ("The twelve common cases", "The benchmark everyone runs, on our system and a simple agent.", "", (("", ""),)),
+        ("The twelve common cases", "The benchmark everyone runs, on our system and on one agent alone.", "", (("", ""),)),
         (
             "The first blind exam",
-            "Twelve cases written by another AI, sealed before the code was frozen and opened after all runs.",
+            "Twelve cases written by another AI (OpenAI Codex), sealed before the code was frozen and opened after all runs.",
             "-blind",
             (("", ", Gemini 3.5"), ("-flash31", ", Gemini 3.1")),
         ),

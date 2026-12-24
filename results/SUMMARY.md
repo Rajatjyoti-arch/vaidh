@@ -914,6 +914,26 @@ All trials:
 | invented | rogue | 1 | withstood=3000/3000; failures=0 |  | results/raw/safety/rogue/invented-t1-post_fix.json |
 | invented | rooms | 1 | withstood=4000/4000; failures=0 |  | results/raw/safety/rooms/invented-t1-post_fix.json |
 
+### Phase: round3
+
+| approach | trials | withstood | failures | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| crash | 1 | 191/191 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 8.5 (n=1) | unavailable |
+| garble | 1 | 3000/3000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 24.7 (n=1) | unavailable |
+| race | 1 | 25/25 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 2.8 (n=1) | unavailable |
+| rogue | 1 | 3000/3000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 19.0 (n=1) | unavailable |
+| rooms | 1 | 4000/4000 (100%) | total 0 over 1 | unavailable | unavailable | unavailable | unavailable | 3.3 (n=1) | unavailable |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | crash | 1 | withstood=191/191; failures=0 |  | results/raw/safety/crash/invented-t1-round3.json |
+| invented | garble | 1 | withstood=3000/3000; failures=0 |  | results/raw/safety/garble/invented-t1-round3.json |
+| invented | race | 1 | withstood=25/25; failures=0 |  | results/raw/safety/race/invented-t1-round3.json |
+| invented | rogue | 1 | withstood=3000/3000; failures=0 |  | results/raw/safety/rogue/invented-t1-round3.json |
+| invented | rooms | 1 | withstood=4000/4000; failures=0 |  | results/raw/safety/rooms/invented-t1-round3.json |
+
 ## workflow
 
 ### Phase: dev, model: deepseek-v4.1-flash:free

@@ -60,7 +60,7 @@ was one passage ahead on one index and equal on the other. Everything after that
 
 **On the real questions after the freeze:** 
 
-| Model | Strategy | Key passages quoted | Findings covered | Published claims supported | False claims accepted |
+| Model | Strategy | Key passages quoted | Findings covered | Claims whose quotation exists and shares 30% of their words | False claims accepted |
 |---|---|---|---|---|---|
 | Gemini 3.5 Flash-Lite, before | search once | 1 of 13 | 1 of 6 | 7 of 7 | 0 of 3 |
 | Gemini 3.5 Flash-Lite, before | search again | 1 of 13 | 1 of 6 | 5 of 5 | 0 of 3 |

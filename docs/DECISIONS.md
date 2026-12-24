@@ -12,7 +12,7 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 
 | Idea | Before | After | Kept | Since | Evidence |
 |---|---|---|---|---|---|
-| An answer sent together with a look-up is refused until the result was seen | plain agent 6 of 12 | 9 of 12 | yes | earlier | `fe2f952`, `results/common/dev1…`, `dev2…` |
+| An answer sent together with a look-up is refused until the result was seen | one agent 6 of 12 | 9 of 12 | yes | earlier | `fe2f952`, `results/common/dev1…`, `dev2…` |
 | Four agents with a plan instead of one | one agent 9 of 12 | **4 of 12** | no, not alone |  | `results/common/dev2-before-work-checks` |
 | Compare what an answer claims with what was really saved | ours 4 of 12 | 9 of 12 | yes | earlier | `4c9b39c`, `results/common/dev3` |
 | Nobody may conclude "unknown" with unread papers on the table | two cases failed | both solved | yes; it broke a restart, a test noticed, and saved facts now count as read | earlier | `d2ff0a4`, `b239544` |
@@ -71,7 +71,7 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | Let the attacking model lie | on 9 of 3,000 days an invented date, saved as a fact with the order as its source, was reported as proved | 0 of 3,000: what a model saved proves nothing by itself | yes | freeze-9 | `7766972`, `checks._vouched` |
 
 `review.sh` uses new random numbers every time. On its first run in a fresh copy it found one more crash in 3,000 days, in a function that was an hour old: the owner of a
-task was an object (`31dc17e`). 760,000 further days were clean, and GARBLEDAYS more after the attack had learned to lie.
+task was an object (`31dc17e`). 760,000 further days were clean, and 200,000 more after the attack had learned to lie.
 
 The same damaged replies were then sent all the way to the page of the app: 4 of 2,000 answers ended with an error, a plan whose arguments were a single word. Now none
 does (`bf7302a`).
@@ -83,7 +83,7 @@ measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRAT
 
 | What they found | What it would have done | Now | Since |
 |---|---|---|---|
-| Refused calls disappeared in the memory experiment | an overloaded minute would have counted as "0 of 6 right" | the run is marked, and goes on where it stopped | freeze-9 |
+| Refused calls disappeared in the memory experiment | an overloaded minute would have counted as "0 of 6 right"; the request log shows that it had not happened in the saved runs | the run is marked, and goes on where it stopped | freeze-9 |
 | The prompt editor had never been asked a real question | its first real proposals were **all** refused: a paper names a day in May, and the instruction says what an approval "may" cover | ordinary words are told apart from names; tried with the real editor | freeze-9 |
 | An exam that ran out of quota was thrown away as a whole | on a model with 100 requests a day it might never have ended | two halves, and each agent goes first once | freeze-9 |
 | The plan could not say "better" even if we solved everything | a decision made before the exam | the plan says so, and names what follows from each result | freeze-9 |
@@ -94,7 +94,7 @@ measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRAT
 
 | Idea | Before | After | Kept | Since | Evidence |
 |---|---|---|---|---|---|
-| Take away one function after the other and see whether a test fails | unnoticed for 73 of 525 functions, among them the whole model client and the cost estimate | noticed for 507 of 523; the other sixteen are listed in the tool, each with its reason | yes | freeze-9 | `scripts/knockout.py` |
+| Take away one function after the other and see whether a test fails | unnoticed for 73 of 525 functions, among them the whole model client and the cost estimate | noticed for 530 of 546; the other sixteen are listed in the tool, each with its reason | yes | freeze-9 | `scripts/knockout.py` |
 | Remove what no test and no caller needs | a cache for replies that nothing ever used, old page helpers | gone | yes | freeze-9 | `6be9b0e` |
 
 ## Acting on changes
@@ -104,7 +104,7 @@ measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRAT
 | Point out a need that no task takes up | adaptive 10 of 11 steps in time (DS, *measured*) | 11 of 11 in practice | yes; round 3 decides | freeze-9 | `9bf4de8` |
 | Replace the model by a hostile one | a private word got into a shared record on 3,000 of 3,000 days | 0 of 3,000 | yes, three holes closed | freeze-9 | `7ed6876`, `results/raw/safety` |
 | The same hostile model, which now also writes titles, and a lawyer who approves everything unread | the client could read an internal title on 31 of 3,000 days | 0 of 3,000 | yes | freeze-9 | `6be9b0e` |
-| Kill the program before every single database step | not tested | 173 crashes, nothing lost, nothing twice | yes | freeze-9 | `experiments/safety.py` |
+| Kill the program before every single database step | not tested | 191 crashes, nothing lost, nothing twice | yes | freeze-9 | `experiments/safety.py` |
 | Write the message instead of a note "tell somebody" | only a to-do line | a text to approve, refused if it repeats private wording | yes | freeze-9 | `e07b5fb`, `03037e7`, `8b5b098` |
 
 ## Improving its own instructions
@@ -113,7 +113,7 @@ measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRAT
 |---|---|---|---|---|---|
 | Tune the instruction on our own practice cases | all passed | nothing to propose | the finding is kept | earlier | `results/prompts` |
 | The same on harder cases by another author | all passed | nothing to propose; a text that asks for bad work still solved 5 of 6 practice cases | the finding is kept: the checks in code mend what a bad text breaks | earlier | `results/prompts/round2` |
-| Tune the plain agent without those checks, with three rules missing |  | sealed exam pending | decided by [the plan](../experiments/sealed/PLAN.md) | freeze-9 | `3c3020e` |
+| Tune one agent without those checks, with three rules missing |  | sealed exam pending | decided by [the plan](../experiments/sealed/PLAN.md) | freeze-9 | `3c3020e` |
 
 ## Mistakes in our own measuring
 

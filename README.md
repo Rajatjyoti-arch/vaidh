@@ -39,7 +39,8 @@ The same attacks can be started in the app, under *Results*:
 The attacks and a second reading of the code found real holes in our own earlier versions: private wording in a shared record, an internal title on a message to the
 client, a crash when a model sent a list where a word belongs, and an invented date that a model first saved as a fact and then reported as proved.
 [docs/GUARANTEES.md](docs/GUARANTEES.md) lists each promise, the code that keeps it, its test, and what is *not* promised. A second tool, `scripts/knockout.py`,
-takes away one function after the other and counts how many losses a test notices: KNOCKOUT.
+takes away one function after the other and counts how many losses a test notices: 530 of 546, and the other sixteen
+are listed in the tool with the reason why no test can.
 
 **Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [all results](results/SUMMARY.md) · [what was tried, and what was dropped](docs/DECISIONS.md) ·
 [the plan of the last measurement, written before it](experiments/sealed/PLAN.md) · [two questions studied more deeply](docs/DEEPER_QUESTIONS.md) ·
