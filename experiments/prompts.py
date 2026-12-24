@@ -4,7 +4,7 @@ python experiments/prompts.py --optimise --profile main           # development 
 python experiments/prompts.py --profile main --phase final        # freezes, then runs the two stress cases
 
 In round 1 the starting instruction already passed every development case, so the optimiser had nothing to work on.
-`--round 2` repeats both steps on harder material: practice.json, twelve cases by a separate author, and stress2.json as
+`--round 2` repeats both steps on harder material: practice.json, twelve cases by another AI model, and stress2.json as
 the final cases, with its own folder, freeze and experiment names. The starting instruction is run once on every
 practice case; tuning then uses the ones it fails and some that it passes, which guard against a change for the worse.
 `--dev-common C11` adds public common cases to its development set.

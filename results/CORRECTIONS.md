@@ -20,6 +20,32 @@ bank material is available", from a private note, inside a brief that the whole 
 
 An earlier version of the same alarm had also reacted to "on 7 April 2026 and". Tests in `tests/test_core.py` hold all of these cases.
 
+## 24 December 2026: a label of the case `orch-unfamiliar` passed a wrong answer of ours
+
+The question asks what the Supreme Court finally ordered. The court set the conviction aside and sent the case back to the High Court. The label
+accepted any answer with "remit", "remand", "fresh consideration", "sent back" or "set aside". On Gemini 3.5 our agent wrote that the
+conviction was set aside "thereby restoring the trial court's order of acquittal". That is wrong, and it passed because of the words "set
+aside". It was found by reading every answer by hand after the last run.
+
+The words "set aside" were taken out and all 48 saved orchestration runs were scored again:
+
+| Run, all in phase `post_fix` | Case solved | Checks passed |
+|---|---|---|
+| proposed, Gemini 3.5 | 1 to **0** | 7 to 6 of 7 |
+| parallel, Gemini 3.5 | stays 0 | 5 to 4 of 7 |
+| parallel, DeepSeek | stays 0 | 6 to 5 of 7 |
+| sequential, DeepSeek | stays 0 | 6 to 5 of 7 |
+
+Our design therefore solves 3 of 5 cases on Gemini 3.5, not 4. The raw files keep the first verdict.
+
+Not changed, but worth knowing: on DeepSeek both fixed plans pass `orch-matter`, which counts cited judgments, with cases about penalty clauses.
+They say themselves that none is about no-dues certificates.
+
+## 24 December 2026: missing cost estimates
+
+1,113 rows of early runs said "unavailable" under cost although their tokens were known. They now hold the same estimate as all other rows:
+tokens at the prices in `config.PRICES`. No other value changed. Rows of checks that use no model stay without a cost.
+
 ## 24 December 2026: one label of the case `orch-brief`
 
 The first label refused the words "cancel" and "canteen" anywhere in the answer, so it failed an answer that *warned* about a planted

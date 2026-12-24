@@ -5,7 +5,7 @@ checked court passages are inside the text the first round would show, in the sp
 
     cut_hits     the first search hits, each cut to 1,300 characters (how the first measured runs worked)
     whole_hits   the same hits in full
-    read_on      also the best further passages of the five leading judgments
+    read_on      also the best further passages of the three leading judgments
     read_on_roles  the same, with passages first in which the supplied rhetorical labels mark court reasoning
 
     python experiments/retrieval_check.py --phase post_fix

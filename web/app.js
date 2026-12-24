@@ -609,7 +609,7 @@ async function drawTests() {
   page.replaceChildren(h("h1", {}, "How it was tested"), h("p", {}, "Every number comes from a saved run. Our own design does not always win, and those results are here too."),
     h("div", { class: "grid" }, tests.map(t => { const best = t.rows.reduce((a, b) => ((b.main.share || 0) > (a.main.share || 0) ? b : a)), tied = t.rows.filter(r => r.main.share === best.main.share).length;
       return h("section", { class: "card study" }, h("p", { class: "big" }, best.main.text), h("p", { class: "quiet" }, `${t.label}: ${tied === t.rows.length ? "the same for all" : tied > 1 ? "best result, shared" : best.name}`), h("h2", {}, t.title), h("p", { class: "quiet" }, t.question),
-        t.rows.map(r => h("dl", { class: r.name.includes("(ours)") || r.name === "Our system" ? "ours" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text))),
+        t.rows.map(r => h("dl", { class: r.name.includes("(ours)") || r.name.startsWith("Our system") ? "ours" : "" }, h("dt", {}, r.name), h("dd", { class: "track" }, h("i", { "data-share": Math.round((r.main.share || 0) * 100) })), h("dd", { class: "num" }, r.main.text))),
         h("details", {}, h("summary", {}, "More numbers"), h("table", {}, h("tr", {}, h("th", {}, ""), t.more.map(m => h("th", {}, m))), t.rows.map(r => h("tr", {}, h("td", {}, r.name), r.more.map(v => h("td", {}, v))))), h("p", { class: "quiet" }, t.note))); })));
   page.querySelectorAll(".track i").forEach(b => watch.observe(b));
 }

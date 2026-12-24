@@ -17,12 +17,14 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 |---|---|
 | 12 common cases, simple agent and ours | G35: 9 and **11** of 12. DS: 10 and **11** of 12 |
 | Blind exam, 12 unseen cases | G35: **11** and 9 of 12. G31: 10 and **11** of 12 ([every miss](experiments/blind/RESULTS.md)) |
-| Orchestration, five cases | Ours and one agent solve the same number (G35 4, DS 5); fixed plans solve 2 and 3. Ours uses more tokens than one agent |
-| Research on R01 and R02, key passages quoted | G35: 1 of 13 before the repair, 3 to 6 after. DS: 6 to 8. No false claim accepted |
+| Orchestration, five cases | One agent solves 4 (G35) and 5 (DS), ours 3 and 5, fixed plans 2 and 3. Ours uses more tokens than one agent |
+| Research on R01 and R02, key passages quoted | G35: 1 of 13 before the repair, 3 to 6 after. DS: 6 to 8. None of three false test claims accepted |
 | Workflow, needed steps found in time | Reactive 0 of 11, proactive and adaptive 10 of 11 (G31, DS); adaptive needs 13 or 14 AI calls against 21 |
 | Failure and restart in the story | No duplicate effect in any strategy or model |
 | Memory, 13 questions | A plain summary answers 13, our structured memory 12, with every needed source kept (G35) |
-| Lessons from its own failed jobs | Two of four request types repaired, one broken by too much caution (G31) |
+| Lessons from its own failed jobs | Two of four request types repaired, one broken (G31) |
+| Improving the instructions automatically | Nothing to repair: the original passed every practice case, so no change was proposed |
+| Cost | All saved experiment runs together: about 1.77 US dollars at list prices. Free tiers were used |
 
 **In short:** the approval and restart rules held in every measured run. Against one simple agent the blind exam is mixed: ours lost on G35 and won on G31.
 
@@ -116,7 +118,7 @@ quota ends, so the same command continues later.
 | Requirement | Stage or command |
 |---|---|
 | 12 common cases and C10/C12 repeats, both systems (36 runs) | `common` |
-| 12 unseen cases by a separate author, both systems | `blind` |
+| 12 unseen cases written by another AI model, both systems | `blind` |
 | Task 1: four orchestration approaches on five cases; the same plan with one or four workers | `orchestration parallelism` |
 | Task 2: four memory strategies; a second model with the memory fixed; lessons from failed jobs | `memory memory_model learn experience` |
 | Task 3: three investigation strategies, both retrieval profiles; what the reading adds, without a model | `investigate score retrieval` |
@@ -128,7 +130,9 @@ quota ends, so the same command continues later.
 
 Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
 
-**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for research, memory, workflow and evaluators, `freeze-3` for the rest. `results/progress.jsonl` records the commit of each cell.
+**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for the first research, memory, workflow and evaluator
+runs, `freeze-3` for the first common, orchestration, prompt, ablation and budget runs, `freeze-8` for experiments added later (one or four workers,
+the second memory model, the second prompt round). `results/progress.jsonl` records the commit of each cell.
 `post_fix` runs repeat a comparison after its first results led to a change, and `round2` a second time; all are kept and never pooled.
 The submitted agent code is `freeze-8`; later commits change only the results page, one suggested question and documents. Most DeepSeek runs used
 `freeze-7`, which has the same research and workflow code. The blind exam was sealed before both and opened after all runs on it.
@@ -151,7 +155,7 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 - Deleting a fact removes it and its quote everywhere the assistant reads, but the same information in other words can
   remain in the original document.
 - The research scorer matches passages and keywords. It cannot see negation, and it misses good passages that the
-  reference does not list.
+  reference does not list. A word list in another scorer once passed a wrong answer ([corrections](results/CORRECTIONS.md)).
 - Prompts were developed while looking at the public cases. On unseen ones the result is mixed: 9 against 11 of 12 on one model, 11 against 10 on the other.
 - The agent sometimes answers a request and leaves out the action that was also asked for (blind cases B11 and B12).
 - Free models are sometimes overloaded. Retries count against each case's call limit.

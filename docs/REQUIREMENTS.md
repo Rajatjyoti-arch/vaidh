@@ -53,18 +53,18 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Requirement | Code | Run | Evidence |
 |---|---|---|---|
 | 36 common-case runs | `common_adapter.py`, `agent.py`, `baseline.py` | `run common` | `results/common` |
-| Static, manual and automatic prompts on frozen final cases | `optimiser.py`, `experiments/prompts.py` | `run optimise prompts optimise2 prompts2` | `results/prompts`: every version, its reason, the rollback check |
+| Static, manual and automatic prompts on frozen final cases | `optimiser.py`, `experiments/prompts.py` | `run optimise prompts optimise2 prompts2` | `results/prompts`: every version, its reason, the rollback check. The original passed all practice cases, so no measured run needed a proposed change; proposing and composing are covered by `tests/test_evaluation.py` |
 | Two or more custom stress cases outside tuning | `stress.json`, `stress2.json`; the runner refuses any overlap | same | freeze files with hashes |
 | Failure attribution | `evaluation/attribution.py` | same | in every optimiser step |
 | 3 to 4 evaluators on frozen traces, one of them outcome only | `evaluation/evaluators.py` | `run evaluators` | SUMMARY, evaluators |
 | One component ablation, one reduced budget | `experiments/ablation.py`, `budget.py` | `run ablation budget` | SUMMARY |
-| Unseen cases | twelve cases by a separate author, hashed before the code was frozen and opened only afterwards | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
+| Unseen cases | twelve cases written by another AI model, hashed before the code was frozen and opened only after all runs | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
 
 ## Reporting
 
 | Requirement | Where |
 |---|---|
 | results.csv, raw traces, configurations, labels | `results/results.csv`, `results/raw`, `experiments/cases` |
-| Tokens, calls, time, estimated cost with rates and date | every row; prices in `config.PRICES` |
+| Tokens, calls, time, estimated cost with rates and date | every row of a run that used a model; prices in `config.PRICES` |
 | First failures kept, repeats marked | phases `final` and `post_fix`, never pooled; `results/progress.jsonl` holds the commit of each run |
 | Two questions studied more deeply | [DEEPER_QUESTIONS.md](DEEPER_QUESTIONS.md) |

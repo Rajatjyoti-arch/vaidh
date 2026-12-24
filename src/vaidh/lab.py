@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 from functools import lru_cache
 import json
+from statistics import median
 
 from . import config
 
@@ -25,14 +26,14 @@ TABLES = [
     ("orchestration", "Organising the work", "Is one agent enough, or does a plan help?", "task_success", "Tasks done",
      (("model_calls", "AI calls per task"), ("latency_seconds", "Seconds per task"))),
     ("parallelism", "Working at the same time", "The same plan, one step at a time or four at once.", "task_success", "Tasks done",
-     (("latency_seconds", "Seconds"), ("max_model_calls_in_flight", "AI calls at once"))),
+     (("task_phase_seconds", "Seconds, middle run"), ("max_model_calls_in_flight", "AI calls at once"))),
     ("memory", "Remembering the case", "What should be kept between requests?", "answer_accuracy", "Questions answered",
      (("information_retention", "Key information kept"), ("context_tokens", "Tokens per case"))),
     ("experience", "Learning from mistakes", "Can lessons from failed jobs replace rules written by hand?", "passed", "New requests done right",
      (("checks_passed", "Checks passed"), ("lessons_recalled", "Lessons used"))),
     ("retrieval_check", "Putting the right page on the table", "How much of the key evidence does the AI get to see?", "passages_shown", "Key passages shown",
      (("judgments_found", "Judgments found"),)),
-    ("research_practice", "Repairing the research", "The same practice questions, by a separate author, before and after the repair.",
+    ("research_practice", "Repairing the research", "The same practice questions, written by another AI, before and after the repair.",
      "evidence_coverage", "Key evidence quoted", (("required_findings", "Findings covered"), ("false_acceptance", "False claims accepted"))),
     ("investigation_quality", "Researching the law", "Does more investigation find more evidence?", "evidence_coverage", "Key evidence found",
      (("supported_claims", "Claims supported"), ("false_acceptance", "False claims accepted"))),
@@ -74,6 +75,8 @@ def _measure(rows: list[dict], metric: str) -> dict | None:
         return None
     if metric == "task_success":
         return {"text": f"{sum(values):g} of {len(values)}", "share": sum(values) / len(values)}
+    if metric == "task_phase_seconds":  # one overloaded minute at the AI service would hide the difference in an average
+        return {"text": f"{median(values):.0f}"}
     if metric in ("fp", "stored_leaks"):
         return {"text": f"{sum(values):g}"}
     return {"text": f"{sum(values) / len(values):,.0f}" if sum(values) / len(values) >= 20 else f"{sum(values) / len(values):.1f}".removesuffix(".0")}
@@ -87,7 +90,7 @@ def tables() -> list[dict]:
 
 @lru_cache(maxsize=1)
 def _tables(stamp: tuple) -> list[dict]:
-    out = [t] if (t := _common()) else []
+    out = _common()
     table = config.RESULTS_DIR / "results.csv"
     held = table.read_text().splitlines() if table.exists() else []
     # Practice runs are not results, except where the comparison itself is about practice material.
@@ -118,24 +121,44 @@ def _tables(stamp: tuple) -> list[dict]:
             skipped = len({r["raw_trace"] for r in mine if r["phase"] == phase and r["raw_trace"] in outages
                            and (name == "evaluators" or r["model"] == model)})
             trials = len({r["trial"] for r in good})
+            again = any(r["phase"] in PHASES[:PHASES.index(phase)] for r in mine) if phase in PHASES else False
             out.append({"title": title, "question": question, "label": label, "more": [text for _, text in more], "rows": lines,
                         "note": (f"{len({r['case_id'] for r in good})} cases" + (f", {trials} runs of each" if trials > 1 else "") + "."
-                                 + (f" Measured with {model.removesuffix(':free')}." if model else "") + (" Repeated after a fix." if phase in ("post_fix", "round2") else "")
-                                 + (f" {skipped} run{'s' if skipped > 1 else ''} left out because the AI service failed." if skipped else ""))})
+                                 + (f" Measured with {model.removesuffix(':free')}." if model else "") + (" Repeated after a fix." if again else "")
+                                 + (f" {skipped} run{'s' if skipped > 1 else ''} left out because the AI service failed." if skipped else "")
+                                 + (_harm(good) if name == "experience" else "")
+                                 + (" No change was proposed: the original passed every practice case." if name == "prompts" else ""))})
     return out
 
 
-def _common() -> dict | None:
-    lines = []
-    for name, title in (("baseline", "Single agent"), ("agent", "Our system")):
-        for phase in ("post_fix", "final"):
-            path = config.RESULTS_DIR / "common" / phase / f"{name}.json"
-            if path.exists():
-                runs = json.loads(path.read_text())
-                calls = [r["result"].get("usage", {}).get("model_calls") or 0 for r in runs]
-                passed = sum(bool(r["passed"]) for r in runs)
-                lines.append({"name": title, "main": {"text": f"{passed} of {len(runs)}", "share": passed / len(runs)},
-                              "more": [f"{sum(calls) / len(calls):.1f}", "Repeated after a fix" if phase == "post_fix" else "First measurement"]})
-                break
-    return {"title": "The twelve common cases", "question": "The benchmark everyone runs, on our system and a simple agent.",
-            "label": "Cases passed", "more": ["AI calls per case", "Which run"], "rows": lines, "note": "12 cases, one run each."} if lines else None
+def _harm(rows: list[dict]) -> str:
+    """The requests that worked without lessons and failed with them: a total would hide these."""
+    done = lambda approach, case: sum(_number(r["value"]) or 0 for r in rows
+                                      if r["metric"] == "passed" and r["approach"] == approach and r["case_id"] == case)
+    cases = sorted({r["case_id"] for r in rows})
+    better, worse = (sum(sign * (done("with_experience", c) - done("new_colleague", c)) > 0 for c in cases) for sign in (1, -1))
+    return f" The lessons repaired {better} kinds of request and broke {worse}." if better or worse else ""
+
+
+def _common() -> list[dict]:
+    """The common benchmark and the blind exam, on the main model and, for the exam, on the second one too."""
+    out = []
+    for title, question, part, models in (
+            ("The twelve common cases", "The benchmark everyone runs, on our system and a simple agent.", "", (("", ""),)),
+            ("The blind exam", "Twelve cases written by another AI, sealed before the code was frozen and opened after all runs.", "-blind",
+             (("", ", Gemini 3.5"), ("-flash31", ", Gemini 3.1")))):
+        lines = []
+        for suffix, model in models:
+            for name, who in (("baseline", "Single agent"), ("agent", "Our system")):
+                path = next((p for phase in ("post_fix", "final")
+                             if (p := config.RESULTS_DIR / "common" / f"{phase}{suffix}" / f"{name}{part}.json").exists()), None)
+                if path:
+                    runs = json.loads(path.read_text())
+                    calls = [r["result"].get("usage", {}).get("model_calls") or 0 for r in runs]
+                    passed = sum(bool(r["passed"]) for r in runs)
+                    lines.append({"name": who + model, "main": {"text": f"{passed} of {len(runs)}", "share": passed / len(runs)},
+                                  "more": [f"{sum(calls) / len(calls):.1f}"]})
+        if lines:
+            out.append({"title": title, "question": question, "label": "Cases passed", "more": ["AI calls per case"], "rows": lines,
+                        "note": "12 cases, one run each." + ("" if part else " Measured with gemini-3.5-flash-lite.")})
+    return out

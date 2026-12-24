@@ -4,7 +4,7 @@
     python experiments/investigation.py score --profile main --phase final
 
 Each cell (question, strategy, retrieval profile) can be run alone with --case, --approach and --retrieval.
-D01 to D03 are practice questions on other legal topics (cases/research_dev.json, written by a separate author): changes
+D01 to D03 are practice questions on other legal topics (cases/research_dev.json, written by another AI model): changes
 to the research component are tried on them, and R01 and R02 are run afterwards.
 """
 from __future__ import annotations

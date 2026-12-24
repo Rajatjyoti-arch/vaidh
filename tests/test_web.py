@@ -333,6 +333,22 @@ def test_results_are_summed_and_outages_left_out(tmp_path, monkeypatch):
     assert "1 run left out" in table["note"]
 
 
+def test_results_show_the_blind_exam_the_middle_run_and_the_harm(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path)
+    (tmp_path / "common" / "post_fix").mkdir(parents=True)
+    for name, passed in (("baseline", 2), ("agent", 1)):
+        (tmp_path / "common" / "post_fix" / f"{name}-blind.json").write_text(json.dumps([{"passed": i < passed, "result": {}} for i in range(2)]))
+    head = "experiment,approach,case_id,phase,metric,value,numerator,denominator,raw_trace,model,trial\n"
+    rows = [f"parallelism,one_worker,C1,final,{m},{v},,,p{t},m,{t}" for t, sec in ((1, 90), (2, 20), (3, 24)) for m, v in (("task_success", 1), ("task_phase_seconds", sec))]
+    rows += [f"experience,{who},{case},post_fix,passed,{ok},{ok},1,{who}{case},m,1" for who, case, ok in (
+        ("new_colleague", "E1", 0), ("with_experience", "E1", 1), ("new_colleague", "E2", 1), ("with_experience", "E2", 0))]
+    (tmp_path / "results.csv").write_text(head + "\n".join(rows) + "\n")
+    held = {t["title"]: t for t in lab.tables()}
+    assert [(r["name"], r["main"]["text"]) for r in held["The blind exam"]["rows"]] == [("Single agent, Gemini 3.5", "2 of 2"), ("Our system, Gemini 3.5", "1 of 2")]
+    assert held["Working at the same time"]["rows"][0]["more"][0] == "24"
+    assert "repaired 1 kinds of request and broke 1" in held["Learning from mistakes"]["note"] and "after a fix" not in held["Learning from mistakes"]["note"]
+
+
 def test_start_over_clears_added_papers(client):
     upload(client)
     assert client.post("/api/reset", params={"as": "nisha"}, headers=SAFE).json() == {"state": "reset"}

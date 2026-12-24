@@ -1,6 +1,6 @@
 # Blind exam: results
 
-Twelve cases by a separate author. Their hashes are in `SHA256.txt`. The files were opened only after every run on them had finished
+Twelve cases written by another AI model. Their hashes are in `SHA256.txt`. The files were opened only after every run on them had finished
 (24 December 2026). The code was not changed afterwards.
 
 | Model | One agent | Ours |
