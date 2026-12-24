@@ -45,6 +45,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Affected research, memory, documents and tasks | `_signals`, `sync_stale_work`, `memory.repair` | same | window decisions in each run |
 | Create, change, cancel; owners, dates, priorities, questions | `_apply_proposals`, `sync_reminder`; a date nobody stated is dropped | same | proposals per window |
 | Only exact, current approvals are carried out | `store.execute_action`, the one way to save an effect | same | ledger, `action_blocked` events |
+| The same under attack: a crash before every database step, eight copies at once, a hostile model | `experiments/safety.py` | `./review.sh`, or *Results* in the app | `results/raw/safety`, [GUARANTEES.md](GUARANTEES.md) |
 | Failure, real restart, no duplicates, other records kept | a write that commits and times out, then a killed worker, in every strategy | same | recovery, duplicates, preserved records |
 | Precision, recall, missed, timeliness, cost | `experiments/workflow.py`; labels written before any run | same | SUMMARY, workflow |
 

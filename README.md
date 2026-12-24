@@ -1,13 +1,35 @@
 # VAIDH: a legal-matter assistant that shows its evidence
 
+[![tests](https://github.com/Rajatjyoti-arch/vaidh-agentic-legal/actions/workflows/tests.yml/badge.svg)](https://github.com/Rajatjyoti-arch/vaidh-agentic-legal/actions/workflows/tests.yml)
+
 Individual project for the Exploration Lab, IIT Kanpur, Agentic AI Developer Assignment.
 
 One application helps a law firm understand a matter, remember it as records change, investigate court judgments,
 notice what a change affects, and act only on exact, current approvals. Every task is a configuration of the same code.
 
-**Start here:** [where each requirement is met](docs/REQUIREMENTS.md) · **Results:** [results/SUMMARY.md](results/SUMMARY.md) ·
-**Two questions studied more deeply:** [docs/DEEPER_QUESTIONS.md](docs/DEEPER_QUESTIONS.md) · **Ideas credited:**
-[docs/INSPIRATION.md](docs/INSPIRATION.md) · **Independent reviews:** [docs/reviews](docs/reviews)
+![An answer about the no-dues certificate. A red thread runs from claim 4 to the exact sentence of the Supreme Court's judgment.](docs/images/answer.png)
+
+**The model reads and writes. Code decides what is true enough to show, who may see it, and what may be saved.** Every claim leads to the words that
+prove it. Nothing is saved without the approval of exactly that action. A crash at any moment leaves neither a lost nor a double reminder.
+
+## Check it yourself in one minute, without a key
+
+```sh
+./review.sh
+```
+
+It runs the tests; kills the program before every single step of saving; lets eight copies save at once; replaces the AI by a hostile one for
+90,000 calls; compares 16,000 random views with a second permission rule; and plays 1,099 saved answers of real models back through the present
+code. The same attacks can be started in the app, under *Results*:
+
+![Four attacks, started from the app. None got through.](docs/images/attack.png)
+
+The hostile AI found three real holes in our first version, one of them serious. They are closed, and
+[docs/GUARANTEES.md](docs/GUARANTEES.md) lists each promise, the code that keeps it, its test, and what is *not* promised.
+
+**Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [all results](results/SUMMARY.md) ·
+[two questions studied more deeply](docs/DEEPER_QUESTIONS.md) · [our own scoring mistakes](results/CORRECTIONS.md) ·
+[ideas credited](docs/INSPIRATION.md) · [independent reviews](docs/reviews)
 
 ## Main results
 
