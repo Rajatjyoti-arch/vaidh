@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything that can be checked without a key and without a model, in about a minute:  ./review.sh
+# Everything that can be checked without a key and without a model, in about two minutes:  ./review.sh
 # Set VAIDH_DATA_DIR if the assignment's data pack is not at ../VAIDH_Agentic_AI_Data_230. Without it, tests that need it are skipped.
 cd "$(dirname "$0")" || exit 1
 py=.venv/bin/python
@@ -12,7 +12,7 @@ if [ -d "${VAIDH_DATA_DIR:-../VAIDH_Agentic_AI_Data_230}/common" ]; then
   $py experiments/replay.py > "$out/3" 2> /dev/null &
   $py experiments/retrieval_check.py --practice --dry > "$out/4" 2> /dev/null &
 fi
-echo "Running for about a minute."
+echo "Running for about two minutes."
 wait
 step() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 step "1. Tests"

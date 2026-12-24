@@ -13,7 +13,7 @@ notice what a change affects, and act only on exact, current approvals. Every ta
 quotation from its source; whether that proves the claim is for the lawyer. A date or an amount that no paper states is never shown as confirmed. No reminder, task
 or message takes effect without a person's approval of exactly that action. If the program is killed at any moment, no reminder is lost or saved twice.
 
-## Check it yourself in about a minute, without a key
+## Check it yourself in about two minutes, without a key
 
 ```sh
 git clone https://github.com/Rajatjyoti-arch/vaidh-agentic-legal.git && cd vaidh-agentic-legal
