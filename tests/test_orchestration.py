@@ -1327,3 +1327,34 @@ def test_a_saved_hearing_is_questioned_only_by_a_court_paper_with_one_other_hear
         llm=FakeLLM([read, answer]),
     )
     assert out["outcome"] == "success" and out["usage"]["model_calls"] == 2
+
+
+def test_a_value_that_was_asked_for_is_given_by_name_and_not_only_in_a_sentence():
+    """A small model answered "Owner: Rosa Alvarez" with an empty list of facts. The caller reads the facts."""
+    paper = doc("m", "Rosa Alvarez files the reply. The filing deadline is 2031-02-03.", "court_notice")
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "m"}}]}
+    llm = FakeLLM([read, final(evidence=["m"]), final(evidence=["m"], responsible="Rosa Alvarez", filing_deadline="2031-02-03")])
+    out = run_case(case([paper], goal="Report the filing deadline and who is responsible for it."), "proposed", "x", llm=llm)
+    assert out["facts"] == {"responsible": "Rosa Alvarez", "filing_deadline": "2031-02-03"}
+    assert "asks for responsible, filing_deadline" in str(out["trace"])
+
+
+def test_the_owner_is_read_from_the_saved_task_when_the_facts_stay_empty():
+    paper = doc("m", "Rosa Alvarez agreed to send the chart by 2031-02-03.", "transcript")
+    approval = {"ok": {"source_id": "m", "approved": True, "action_id": "t", "owner": "Rosa Alvarez", "due": "2031-02-03"}}
+    task = {"action_id": "t", "payload": {"operation": "create_task", "owner": "Rosa Alvarez", "due": "2031-02-03"}, "sources": ["m"]}
+    save = {
+        "route": "direct",
+        "tool_calls": [
+            {"tool": "read_document", "args": {"document_id": "m"}},
+            {"tool": "prepare_action", "args": task},
+            {"tool": "apply_action", "args": {"action_id": "t"}},
+        ],
+    }
+    out = run_case(
+        case([paper], goal="Create the approved task once, then report who owns it.", approvals=approval),
+        "proposed",
+        "x",
+        llm=FakeLLM([save, *[final(evidence=["m"])] * 5]),
+    )
+    assert out["facts"] == {"responsible": "Rosa Alvarez"} and out["state"]["tasks"]["t"]["owner"] == "Rosa Alvarez"

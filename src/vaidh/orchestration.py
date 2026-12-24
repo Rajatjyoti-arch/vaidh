@@ -26,6 +26,7 @@ from .checks import (
     check_work,
     is_stated,
     misread_orders,
+    missing_facts,
     names_outside_the_list,
     no_authority,
     outdated_hearing,
@@ -741,6 +742,7 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
     ]
     work = check_work(run, final)
     problems += unopened + no_authority(run, final) + misread_orders(run, final) + work
+    problems += missing_facts(run, final)
     if not any("saved memory 'hearing'" in p for p in work):
         problems += outdated_hearing(run)
     if strange := names_outside_the_list(run, final):  # worth asking, but never a reason to call the work undone
@@ -853,6 +855,16 @@ def _same_hearing(run: _Run, facts: dict) -> None:
         facts[asked] = day
 
 
+def _owner_of_the_task(run: _Run, facts: dict) -> None:
+    """Who owns a task is read from the one that was saved or proposed, when the goal asks for it and the answer has it in a sentence only."""
+    if run.approach != "proposed" or "responsible" in facts or not missing_facts(run, {"facts": facts}):
+        return
+    actions = [a for a in run.session.store.actions() if a["action_id"] in run.proposed and a["payload"].get("operation") == "create_task"]
+    owners = {a["payload"].get("owner") for a in actions} - {None, ""}
+    if len(owners) == 1 and "responsible" in run.fact_keys:
+        facts["responsible"] = owners.pop()
+
+
 def _finish(run: _Run, final: dict) -> Outcome:
     visible = {d["doc_id"] for d in run.documents()} | run.library
     facts = dict(final.get("facts")) if isinstance(final.get("facts"), dict) else {}
@@ -867,6 +879,7 @@ def _finish(run: _Run, final: dict) -> Outcome:
     if pending and outcome in ("success", "abstained"):
         outcome = "needs_approval"
     _same_hearing(run, facts)
+    _owner_of_the_task(run, facts)
     answer = str(final.get("answer") or "")
     if pending and run.approach == "proposed" and not re.search(r"\bapprov|\bpropos|\bdraft|\bprepared\b|\bawait", answer, re.I):
         answer = f"{answer} Waiting for approval: {'; '.join(_in_words(a['payload']) for a in pending)}.".strip()

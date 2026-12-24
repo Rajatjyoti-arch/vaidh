@@ -201,6 +201,7 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 - Code now compares what was asked with what was saved, because the agent used to forget the second half of a request (blind cases B11 and B12). It relies on
   the model's own list of what was asked, so something that is missing from that list can still be missed.
 - Free models are sometimes overloaded. Retries count against each case's call limit.
+- Nearly all tuning was done with Google's models. Two open models of other families showed further gaps on the last evening; a third family may show more.
 - There is no login. The person is chosen in a selector, as the assignment allows.
 
 ## My contribution

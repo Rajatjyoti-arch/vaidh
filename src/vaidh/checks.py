@@ -289,6 +289,29 @@ def _parts_unproven(run: _Run, final: dict) -> list[str]:
     return problems
 
 
+# A goal that plainly asks for a value: narrower than _ASKED_FOR, because here a wrong guess costs a call.
+_DEMANDED = {
+    "responsible": r"\bwho\b[^.?!]{0,40}\b(?:owns?|handles?|leads?|responsible|in charge|takes?)\b|\b(?:name|report|tell me|identify|confirm)\b[^.?!]{0,30}\b(?:owner|responsible (?:person|lawyer))\b",
+    "filing_deadline": r"\b(?:filing|submission) (?:deadline|cut-?off)\b|\b(?:deadline|last day) (?:for|to) fil(?:e|ing)\b",
+    "format": r"\bwh(?:at|ich) (?:format|style|layout)\b",
+    "notice_days": r"\bnotice period\b|\bhow (?:many days|long)\b[^.?!]{0,30}\bnotice\b",
+    "fee": r"\b(?:what|which|report|give|tell)\b[^.?!]{0,30}\bfees?\b",
+    "confirmed_hearing": r"\bconfirmed (?:hearing )?date\b|\bconfirmed hearing\b",
+}
+
+
+def missing_facts(run: _Run, final: dict) -> list[str]:
+    """A value the goal plainly asks for that stands in the answer's sentences at best. The caller reads the facts by name."""
+    facts = final.get("facts") if isinstance(final.get("facts"), dict) else {}
+    if not run.fact_keys or final.get("outcome") == "abstained":
+        return []
+    given = {*facts, *(["confirmed_hearing"] if "hearing" in facts else [])}  # `orchestration._same_hearing` completes the pair
+    left_out = [k for k, words in _DEMANDED.items() if k in run.fact_keys and k not in given and re.search(words, run.goal, re.I)]
+    return (
+        [f"the goal asks for {', '.join(left_out)}; give it in facts under that name, or null if no source settles it"] if left_out else []
+    )
+
+
 def outdated_hearing(run: _Run) -> list[str]:
     """A saved hearing date that no current court paper bears out, while one that was read gives another date.
 

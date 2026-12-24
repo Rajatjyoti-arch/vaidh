@@ -49,10 +49,14 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | A summary that comes as a list or as numbered fields becomes text | two of 297 real replies were shown with brackets and quotes | plain points | yes | `6be9b0e` |
 | Answer before the checker stops waiting (180 s), with what is there | three requests without a reply ended a run without a result | an answer after 170 s at the latest | yes | `e345891` |
 | Keep the draft when the provider fails during a repair | the draft was lost | the proved facts stay | yes | `e345891` |
-| Practise with a model of another family (gpt-oss-120b) | 8 of 12 on the open cases; two ended with an error of the provider, two were lost by our own checks | see the next three lines | yes | `92017ef` |
+| Practise with a model of another family (gpt-oss-120b) | 8 of 12 on the open cases; two ended with an error of the provider, two were lost by our own checks | 12 of 12 after the next five lines (the four missed cases repeated) | yes | `92017ef`, `25216cd` |
+| Ask again when the provider cannot read what the model wrote | a request ended at once with "model called a tool" | asked for plain text, answered | yes | `25216cd` |
 | Object to a fact's name only when a telling word matches | "due_date" was called wrong because of "date", and the repair dropped every fact | no objection | yes | `92017ef` |
 | A repair may not lose a fact that was already proved | the model sent back an empty list | the proved facts stay | yes | `92017ef` |
 | A date the court confirmed also replaces the saved one | the old date stayed in memory when the answer used the other field name | corrected | yes | `92017ef` |
+| Practise with a small open model (gpt-oss-20b) as well | it saved a wish under another name, saved our own instructions as wishes of the client, and claimed an update it had not made | one usual name per fact; only what the person said; a claim is compared with what was written | yes | `6d652e7`, `a7207fa` |
+| Code corrects a saved fact itself when the new value is proved and the model was told and did not | "Not completed" although everything was known | done, and visible in the trace as a step of the check | yes | `d474f0f` |
+| Demand a correction of a saved date from any new date in the answer | a date from a mere message was demanded as well | only a proved value | yes, a mistake in our own check | `d474f0f` |
 | Keep a requested value that has no name on our list | a right fee was cut away in four saved replies | kept when code finds it in a paper | yes | `359e7d4` |
 
 ## Testing the tests
