@@ -13,5 +13,5 @@ def pytest_collection_modifyitems(items):
         return
     skip = pytest.mark.skip(reason="needs the assignment's data pack (see README, Setup)")
     for item in items:
-        if item.nodeid.split("[")[0] in NEEDS_DATA:
+        if item.nodeid.split("[")[0] in NEEDS_DATA or "client" in getattr(item, "fixturenames", ()):  # the app opens the supplied story
             item.add_marker(skip)

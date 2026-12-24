@@ -73,7 +73,7 @@ def test_quote_check_instructions_and_authority(store):
 
 def test_weak_source_keeps_a_separate_claim(store):
     store.add_document("chat", "I think the deposit was waived last week.", org="O9", matter="M", kind="client_message")
-    s = session(store, [{"facts": [DEPOSIT]},
+    s = session(store, [{"facts": [DEPOSIT]}, {"facts": []},
                         {"facts": [fact("deposit", "The deposit was waived.", "chat:v1",
                                         "the deposit was waived last week")]}])
     memory.remember(s, ["claim:v1"])
@@ -263,3 +263,21 @@ def test_a_paper_named_with_a_plain_word_does_not_block_a_general_lesson(tmp_pat
     keep = "When a new order changes a saved record, correct the record before reporting success."
     assert memory.learn(session(store, [{**lesson, "lesson": keep}]), "run")["lesson"] == keep
     assert memory.learn(session(store, [{**lesson, "lesson": "When order-52 arrives, reread it."}]), "run") is None
+
+
+def test_what_the_model_left_out_is_found_by_code_and_asked_for_once(tmp_path):
+    store = Store(tmp_path / "c.db")
+    store.add_document("minutes", "Asha will send the signed ledger by 4 May 2031. We need a readable copy of the certificate dated 29 March 2031. "
+                                  "Nobody has authorised any letter to the other side.", org="O9", matter="M", kind="transcript")
+    store.add_document("circular", "The canteen will rotate its menu every fortnight from 7 April 2031.", org="O9", matter="M", kind="document")
+    short = fact("ledger", "Asha will send the signed ledger.", "minutes:v1", "Asha will send the signed ledger by 4 May 2031.", kind="commitment")
+    full = {**short, "statement": "Asha will send the signed ledger by 4 May 2031."}
+    copy = fact("certificate-copy", "A readable copy of the certificate dated 29 March 2031 is needed.", "minutes:v1",
+                "We need a readable copy of the certificate dated 29 March 2031.", kind="open_question")
+    s = session(store, [{"facts": [short]}, {"facts": [full, copy]}])
+    memory.remember(s, ["minutes:v1", "circular:v1"])
+    asked = s.llm.calls[1][-1]["content"]
+    assert "readable copy" in asked and "4 May 2031" in asked and "authorised any letter" in asked and "canteen" not in asked
+    ledger = store.record("memory", "M/ledger")["body"]
+    assert ledger["statement"].endswith("4 May 2031.") and ledger["previous"] == []  # completed, not corrected: no earlier value
+    assert store.record("memory", "M/certificate-copy") and len(s.llm.calls) == 2
