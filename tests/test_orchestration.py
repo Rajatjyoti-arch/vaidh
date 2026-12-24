@@ -10,7 +10,7 @@ import pytest
 
 from vaidh import prompts
 from vaidh.common_adapter import run_case
-from vaidh.llm import FakeLLM
+from vaidh.llm import FakeLLM, LLMError
 from vaidh.orchestration import _Run, _validate_plan, run_goal
 from vaidh.policy import Actor
 from vaidh.runtime import Session
@@ -757,3 +757,37 @@ def test_one_agent_is_told_about_a_paper_that_arrives_while_it_works():
         return final(evidence=["n"], hearing="2031-02-03") if "2031-02-03" in text else {"tool_calls": [{"tool": "read_document", "args": {"document_id": "n"}}]}
     out = run_case(case([doc("n", "The hearing is on 2031-02-03.")], [late]), "single", "x", llm=FakeLLM(script))
     assert out["facts"]["hearing"] == "2031-02-10"
+
+
+def test_an_agent_that_runs_out_of_time_answers_with_what_it_has(tmp_path, monkeypatch):
+    """The supplied checker stops waiting after 180 seconds and then counts nothing at all."""
+    from vaidh import runtime
+    clock = [1000.0]
+    monkeypatch.setattr(runtime.time, "time", lambda: clock[0])
+
+    def slow(messages):
+        clock[0] += 50
+        told = "This is your last turn" in messages[-1]["content"]
+        return final(evidence=["o1"], hearing="2031-02-03") if told else {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]}
+    s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03.")], slow, deadline=1000.0 + 170)
+    out = run_goal(s, "Report the hearing date.", "proposed", fact_keys={"hearing": "d"})
+    assert (out.outcome, out.facts["hearing"]) == ("success", "2031-02-03") and clock[0] < 1170
+    s.deadline = clock[0] + 3
+    late = run_goal(s, "Report the hearing date.", "proposed", fact_keys={"hearing": "d"})
+    assert late.outcome == "abstained" and "the time is up" in late.answer and clock[0] < 1170  # nothing more was asked
+
+
+def test_a_good_draft_survives_when_the_provider_fails_during_the_repair(tmp_path):
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]}
+    draft = final(evidence=["o1"], hearing="2031-02-03", filing_deadline="2031-09-09")
+    s = session(tmp_path, [doc("o1", "Hearing on 2031-02-03. The reply is due soon.")], [read, draft, LLMError("x failed after 4 attempts: HTTP 503", 4)])
+    out = run_goal(s, "Report the hearing date and the filing deadline.", "proposed", fact_keys={"hearing": "d", "filing_deadline": "d"})
+    assert out.facts == {"hearing": "2031-02-03", "filing_deadline": None} and out.outcome == "abstained"  # the proved fact stays, the invented one goes
+    assert any(e["type"] == "stop" and "HTTP 503" in e["data"]["reason"] for e in s.store.trace())  # so the experiments still see the outage
+
+
+def test_an_unknown_event_does_not_end_the_run():
+    llm = FakeLLM(lambda messages: final(evidence=["o1"], hearing="2031-02-03") if "RESULTS SO FAR" in messages[-1]["content"]
+                  else {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o1"}}]})
+    out = run_case(case([doc("o1", "Hearing on 2031-02-03.")], [{"type": "clerk_called", "text": "The clerk rang."}]), "proposed", "x", llm=llm)
+    assert out["outcome"] == "success" and "The clerk rang." in llm.calls[0][-1]["content"]

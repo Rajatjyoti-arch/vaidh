@@ -115,3 +115,13 @@ def test_without_a_key_nothing_is_sent(provider, monkeypatch):
     with pytest.raises(LLMError, match="HERE_KEY is not set"):
         LLM("here").complete(ASK)
     assert provider.seen == []
+
+
+def test_no_request_and_no_retry_outlives_the_deadline(provider, monkeypatch):
+    allowed = []
+    post = LLM._post
+    monkeypatch.setattr(LLM, "_post", lambda self, body, timeout: allowed.append(timeout) or post(self, body, timeout))
+    provider.script[:] = [(503, {}, "overloaded"), (429, {"Retry-After": "40"}, "later")]
+    with pytest.raises(LLMError) as error:  # the second wait would end after the deadline
+        LLM("here").complete(ASK, deadline=llm.time.time() + 20)
+    assert error.value.attempts == 2 and all(15 < seconds <= 20 for seconds in allowed)

@@ -95,8 +95,9 @@ class LLM:
                 "max_tokens": self.max_tokens, "thinking": self.profile.thinking or "provider default"}
 
     def complete(self, messages: list[dict], *, json_mode: bool = True, max_tokens: int | None = None,
-                 may_retry: Callable[[], bool] = lambda: True) -> Reply:
-        """`may_retry` is asked before each retry, so a caller's call budget also covers retries."""
+                 may_retry: Callable[[], bool] = lambda: True, deadline: float | None = None) -> Reply:
+        """`may_retry` is asked before each retry, so a caller's call budget also covers retries. No request outlives the `deadline`."""
+        left = lambda: float("inf") if deadline is None else deadline - time.time()
         body: dict[str, Any] = {"model": self.model, "messages": messages, "temperature": self.temperature,
                                 "max_tokens": max_tokens or self.max_tokens}
         if json_mode:
@@ -107,7 +108,7 @@ class LLM:
         for attempt in range(1, self.max_attempts + 1):
             waited += _pace(self.profile)
             try:
-                payload = self._post(body)
+                payload = self._post(body, max(1.0, min(self.timeout, left())))
                 choice = payload["choices"][0]
                 usage = payload.get("usage") or {}
                 reused = (usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0
@@ -130,13 +131,13 @@ class LLM:
                 last = self._scrub(f"{type(error).__name__}: {error}")
                 self._log(None, last)
                 delay = 2.0 * attempt
-            if attempt == self.max_attempts or not may_retry():
+            if attempt == self.max_attempts or left() < delay + 5 or not may_retry():
                 break
             time.sleep(delay)
             waited += delay
         raise LLMError(f"{self.profile.name} failed after {attempt} attempts: {last}", attempt)
 
-    def _post(self, body: dict) -> dict:
+    def _post(self, body: dict, timeout: float) -> dict:
         headers = {"Content-Type": "application/json", "User-Agent": "vaidh/0.1"}
         if self.profile.key_env:
             if not (key := os.environ.get(self.profile.key_env)):
@@ -144,7 +145,7 @@ class LLM:
             headers["Authorization"] = f"Bearer {key}"
         request = urllib.request.Request(f"{self.profile.base_url}/chat/completions",
                                          data=json.dumps(body).encode(), headers=headers)
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read())
 
     def _scrub(self, text: str) -> str:

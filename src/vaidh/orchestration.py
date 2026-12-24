@@ -46,6 +46,7 @@ WRITE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_actio
 # An answer sent together with only these calls does not depend on what they return.
 SAVE_TOOLS = ("write_memory", "update_artifact", "prepare_action", "apply_action")
 MAX_TURNS = 6
+HURRY = 75  # seconds before the caller stops waiting: a reply may take sixty, so from here on the next one has to be the answer
 REPAIRS = 3  # rounds in which the checks may send an answer back, as long as each one mends something
 MAX_TOKENS = 6000  # room for a full brief; a reply that is cut off has to be paid for twice
 # The adaptive approach gives a piece its own reader only from this length on. The final step reads short pieces in full anyway.
@@ -271,7 +272,7 @@ def _act(run: _Run, allowed: tuple[str, ...] | None = None, first: dict | None =
     """The tool-using loop shared by every approach. Returns the final answer."""
     for turn in range(1, MAX_TURNS + 1):
         data, first = first, None
-        last = turn == MAX_TURNS or run.session.max_model_calls - run.session.usage()["model_calls"] <= 1
+        last = turn == MAX_TURNS or run.session.max_model_calls - run.session.usage()["model_calls"] <= 1 or run.session.seconds_left() < HURRY
         if data is None:
             user = _context(run)
             if run.observations:
@@ -638,10 +639,14 @@ def _verify(run: _Run, final: dict) -> dict:
     session.event("verification", passed=not problems, problems=problems, checked_facts=list(backing))
     if problems:
         for _ in range(REPAIRS):
-            if session.max_model_calls <= session.usage()["model_calls"]:
+            if session.max_model_calls <= session.usage()["model_calls"] or session.seconds_left() < HURRY:
                 break
             run.observations.append({"step": "verification", "ok": False, "error": problems})
-            final = _act(run, label="repair") or final
+            try:
+                final = _act(run, label="repair") or final
+            except (BudgetExceeded, LLMError) as error:  # the draft is still there, and what cannot be proved is left out below
+                session.event("stop", reason=f"{'model unavailable' if isinstance(error, LLMError) else 'repair ended'}: {error}")
+                break
             before, (backing, problems) = problems, _problems(run, final)
             if not problems or problems == before:  # mended, or not getting any further
                 break

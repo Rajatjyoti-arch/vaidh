@@ -50,11 +50,12 @@ The user's words are the source: do not look for documents. Save every durable m
 
 
 # -- tools and state -----------------------------------------------------------------------------
-def _session(store: Store, actor: Actor, llm: Any, limits: dict, available: list[str],
-             prompt_overrides: dict) -> Session:
-    session = Session(store, actor, llm, scope=SCOPE, max_model_calls=limits["max_model_calls"],
-                      max_tool_calls=limits["max_tool_calls"], prompts=dict(prompt_overrides or {}))
+def _session(store: Store, actor: Actor, llm: Any, limits: dict, available: list[str] | None,
+             prompt_overrides: dict, deadline: float | None = None) -> Session:
+    session = Session(store, actor, llm, scope=SCOPE, max_model_calls=limits["max_model_calls"], max_tool_calls=limits["max_tool_calls"],
+                      prompts=dict(prompt_overrides or {}), deadline=deadline)
     workspace = session.workspace
+    available = list(session.tools) if available is None else available
 
     def current(refs: Any) -> list[dict]:
         out = []
@@ -196,9 +197,9 @@ def _make_llm(profile: str) -> Any:
 
 def _work(job: dict, store: Store, llm: Any, command: dict, on_task_done) -> dict:
     actor = Actor(**{**job["actor"], "matters": tuple(job["actor"]["matters"])})
-    session = _session(store, actor, llm, job["limits"], job["available_tools"], job["prompts"])
+    session = _session(store, actor, llm, job["limits"], job["available_tools"], job["prompts"], job["deadline"])
     if command["cmd"] == "session":
-        session.allowed_tools = [t for t in job["available_tools"] if t in ("read_memory", "write_memory")]
+        session.allowed_tools = [t for t in session.allowed_tools if t in ("read_memory", "write_memory")]
         goal, fact_keys = session.prompt("adapter.session").format(text=command["text"]), None
         on_task_done = None
     else:
@@ -281,23 +282,24 @@ def _milestone_matches(milestone: str, task_id: str, text: str) -> bool:
 
 def run_case(case: dict, approach: str, profile: str, *, prompts: dict | None = None,
              disable: frozenset = frozenset(), limits: dict | None = None, work_dir: str | Path | None = None,
-             llm: Any = None, plan: list | None = None, lessons: list[dict] | None = None) -> dict:
+             llm: Any = None, plan: list | None = None, lessons: list[dict] | None = None, seconds: float | None = None) -> dict:
     """`plan` replaces the planning call of the sequential and parallel approaches. `lessons` are kept lessons from
-    earlier runs, as `memory.learn` returns them; the benchmark commands never pass any."""
+    earlier runs, as `memory.learn` returns them; the benchmark commands never pass any. `seconds`: how long the caller will wait."""
     started = time.time()
+    deadline = started + seconds if seconds else None
     if work_dir is None:
         with tempfile.TemporaryDirectory(prefix="vaidh-case-") as folder:
-            return _supervise(case, approach, profile, prompts, disable, limits, Path(folder), llm, started, plan, lessons)
+            return _supervise(case, approach, profile, prompts, disable, limits, Path(folder), llm, started, plan, lessons, deadline)
     folder = Path(work_dir)
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("case.db*"):
         old.unlink()
-    return _supervise(case, approach, profile, prompts, disable, limits, folder, llm, started, plan, lessons)
+    return _supervise(case, approach, profile, prompts, disable, limits, folder, llm, started, plan, lessons, deadline)
 
 
 def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, disable: frozenset,
                limits: dict | None, folder: Path, llm: Any, started: float, plan: list | None = None,
-               lessons: list[dict] | None = None) -> dict:
+               lessons: list[dict] | None = None, deadline: float | None = None) -> dict:
     initial = case.get("initial_state", {})
     who = initial["actor"]
     actor = Actor("case-user", who["org"], tuple(who.get("allowed_matters") or [who["matter"]]))
@@ -309,9 +311,9 @@ def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, 
     events = list(case.get("events", []))
     job = {"db": str(folder / "case.db"), "approach": approach, "profile": profile, "disable": sorted(disable),
            "prompts": overrides or {}, "limits": {**case["limits"], **(limits or {})},
-           "available_tools": case["available_tools"],
+           "available_tools": case.get("available_tools"),
            "actor": {"actor_id": actor.actor_id, "org": actor.org, "matters": list(actor.matters)},
-           "exit_on_fault": False, "plan": plan}
+           "exit_on_fault": False, "plan": plan, "deadline": deadline}
     worker: Any = None
     restarts = 0
     outcome: dict | None = None
@@ -334,8 +336,8 @@ def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, 
             _add_document(store, event["document"], actor.org, matter)
         elif kind == "tool_failure":
             arm_fault(store, event["tool"], event.get("mode", "always"))
-        else:
-            raise ValueError(f"unsupported nested event {kind}")
+        else:  # a kind of event we do not know must not end the run; the agent is told what came
+            notices.append(f"(An event of the kind {kind!r} arrived: {json.dumps(event, ensure_ascii=False)[:600]})")
 
     def on_task_done(task_id: str, text: str) -> None:
         for trigger in list(triggers):
@@ -418,12 +420,16 @@ def _supervise(case: dict, approach: str, profile: str, overrides: dict | None, 
     return result
 
 
+# The supplied checker stops waiting after 180 seconds and counts that as a failure. The agent stops before, with what it has.
+TIME_LIMIT = float(os.environ.get("VAIDH_TIME_LIMIT", 170))
+
+
 def main(approach: str, argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run one common-benchmark case file.")
     parser.add_argument("case")
     args = parser.parse_args(argv)
     case = json.loads(Path(args.case).read_text())
-    result = run_case(case, approach, os.environ.get("VAIDH_PROFILE") or config.DEFAULT_PROFILE)
+    result = run_case(case, approach, os.environ.get("VAIDH_PROFILE") or config.DEFAULT_PROFILE, seconds=TIME_LIMIT)
     print(json.dumps(result, ensure_ascii=False, default=str))
 
 

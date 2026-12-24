@@ -65,12 +65,16 @@ class Session:
     before_write: Callable[[str], None] | None = None
     tools: dict[str, Tool] = field(default_factory=dict)
     prompts: dict[str, str] = field(default_factory=dict)  # overrides by prompt name
+    deadline: float | None = None  # the time at which the caller stops waiting for an answer
     # Keep papers in one order for every request, so that the provider can reuse the start of the last one.
     steady_order: bool = False
 
     def __post_init__(self) -> None:
         self.workspace = Workspace(self.store, self.actor)
         register_matter_tools(self)
+
+    def seconds_left(self) -> float:
+        return float("inf") if self.deadline is None else self.deadline - time.time()
 
     def prompt(self, name: str) -> str:
         return prompt_registry.get(name, self.prompts)
@@ -81,6 +85,9 @@ class Session:
         messages = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
         if system:
             messages.insert(0, {"role": "system", "content": system})
+        if self.seconds_left() < 5:
+            self.event("budget_exhausted", kind="time")
+            raise BudgetExceeded("the time is up")
         row = self.store.reserve_call(self.scope, "model", purpose, self.max_model_calls)
         if row is None:
             self.event("budget_exhausted", kind="model", limit=self.max_model_calls)
@@ -88,7 +95,7 @@ class Session:
         started = time.time()
         try:
             reply = self.llm.complete(
-                messages, json_mode=json_mode, max_tokens=max_tokens,
+                messages, json_mode=json_mode, max_tokens=max_tokens, deadline=self.deadline,
                 may_retry=lambda: self.store.extend_call(row, self.scope, "model", self.max_model_calls))
         except LLMError as error:
             self.store.finish_call(row, ok=False, calls=error.attempts, seconds=time.time() - started)
