@@ -96,11 +96,11 @@ class Session:
     def on_file(self, matter: str | None = None) -> str:
         """Every paper this person may read, their own request, and today: where a date in an answer has to come from.
 
-        Tasks, calendar entries and sent messages count too, because a person approved them, and so do facts that were given at the start.
+        Approvals, tasks, calendar entries and sent messages count too, because a person approved them, and so do facts that were given at the start.
         A fact or a note that a model saved does not count: with it, an invention could confirm itself.
         """
         ws = self.workspace
-        rows = [(r["matter"], r["body"]) for kind in EFFECT_KINDS.values() for r in ws.records(kind)]
+        rows = [(r["matter"], r["body"]) for kind in (*EFFECT_KINDS.values(), "approval_note") for r in ws.records(kind)]
         saved = [(kind, r) for kind in ("memory", "artifact") for r in ws.records(kind)]
         rows += [(r["matter"], h["body"]) for kind, r in saved for h in self.store.history(kind, r["id"]) if h["reason"] == "seed"]
         rows += [(d["matter"], d["text"]) for d in ws.documents()]

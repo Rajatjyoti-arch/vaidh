@@ -106,8 +106,28 @@ def test_a_message_never_names_a_date_that_nothing_on_file_states(store):
     assert not send("See you.", title="Hearing on 7 July 2077").ok
     lead.tool("write_memory", key="hearing", value="2077-07-07", sources=["petition"])  # saved by a model, so it proves nothing
     assert not send("The hearing is on 7 July 2077.").ok
+    approved = {"action_id": "t1", "payload": {"operation": "create_task", "due": "2077-08-09"}}
+    store.seed_record("approval_note", "n1", approved, org="Firm", matter="A")
+    assert send("The ledger is due on 9 August 2077.").ok and not send("The ledger is due on 7 July 2077.").ok  # a person approved the one
     lead.said = "Tell the client that we meet on 7 July 2077."  # the lawyer's own words
     assert send("We meet on 7 July 2077.").ok
+
+
+def test_the_draft_of_another_matter_excuses_no_date(store):
+    from vaidh import workflow
+    from vaidh.llm import FakeLLM
+
+    both = Actor("both", "Firm", ("A", "B"))
+    late = {"operation": "create_task", "owner": "x", "due": "2077-07-07"}
+    ask = lambda: (
+        workflow.handle_request(
+            Session(store, both, FakeLLM(lambda m: {"summary": "The ledger is due on 7 July 2077."})), {"text": "When?"}, use_memory=False
+        ).answer
+    )
+    store.propose_action("b1", late, [], org="Firm", matter="B")
+    assert "names 7 July 2077, which stands in none of the papers" in ask()
+    store.propose_action("a1", late, [], org="Firm", matter="A")
+    assert "stands in none of the papers" not in ask()
 
 
 def test_a_proposal_is_as_private_as_the_words_it_uses(store):

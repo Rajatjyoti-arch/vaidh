@@ -14,17 +14,26 @@ passages in the four variants. After a first small fix it was 1 in all four; tho
 in front of the model. No model takes part, so reasoning cannot influence the count.
 
 **Practice material.** Another AI model wrote three questions on other legal topics (natural justice, dying declarations,
-seniority) with a checked answer key: `experiments/cases/research_dev.json`. All choices below were made on these.
+seniority) with a checked answer key: `experiments/cases/research_dev.json`. It names 20 key passages, 14 in judgments and 6 in the client's papers. R01 and R02
+have 13: 10 in judgments and 3 in the client's papers. The test without a model counts only passages in judgments, so 14 and 10.
+
+**The strategies.** *Search once*: one search per issue, then findings from what was read (`retrieve_verify`). *Search again*: open issues lead to further searches,
+until nothing new is expected (`iterative`). *With a challenger*: a second role looks for the opposite reading and what would defeat it (`adversarial`). *Metadata*:
+search once, on the supplied index whose texts begin with generated keywords. In all of them code rejects a finding whose quotation it cannot find.
 
 **First result: the hypothesis was half wrong.** The right judgment was found for 13 of 14 passages. The right paragraph was shown
 for 4 of 14. The model could not quote what it never saw, so no better prompt could have helped.
 
-| What is put in front of the model, plain profile | Practice | R01 and R02 |
-|---|---|---|
-| First hits, cut to 1,300 characters (first measured version) | 4 of 14 | 1 of 10 |
-| The same hits in full | 6 of 14 | 1 of 10 |
-| Reading on in the three leading judgments | 9 of 14 | 3 of 10 |
-| The same, passages of court reasoning first (supplied rhetorical labels) | 8 of 14 | 6 of 10 |
+| What is put in front of the model | Practice, plain and metadata index | R01 and R02, plain and metadata index | Kept |
+|---|---|---|---|
+| First hits, cut to 1,300 characters (first measured version) | 4 and 5 of 14 | 1 and 1 of 10 | no |
+| The same hits in full | 6 and 7 of 14 | 1 and 1 of 10 | no |
+| Reading on in the three leading judgments | 9 and 11 of 14 | 3 and 2 of 10 | no |
+| The same, passages of court reasoning first (supplied rhetorical labels) | 8 and 12 of 14 | 6 and 5 of 10 | **yes** |
+
+**One choice was not blind.** On practice the last two lines are equal, 20 of 28 each. When we kept the last one, both had also been counted once on R01 and R02, where it
+was one passage ahead on one index and equal on the other. Everything after that was chosen on practice alone. A count without a model is not an answer, but
+"3 to 6 of 13" should be read with this in mind.
 
 **Alternatives that were tried**
 
@@ -100,7 +109,7 @@ with it and 2 of 5 without it.
 
 **Hypothesis.** A lesson helps on a different request only if it comes from the agent's own mistake and names a concrete step.
 
-**Design.** One agent, the single tool-using agent, in three conditions that differ only in what it was told or has learned
+**Design.** One agent (approach `single`) in three conditions that differ only in what it was told or has learned
 (`experiments/experience.py`): three working rules removed; the same with lessons from its own jobs; all rules written by hand.
 It first does four public cases. A checker tells it which *kind* of thing went wrong, never the right value. A mentor model writes at
 most one lesson per job. Code refuses lessons with names, dates, numbers or case text. The test requests are new; the fourth is a

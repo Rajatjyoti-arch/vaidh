@@ -974,7 +974,8 @@ def _answer(session: Session, request: dict, use_research: bool, use_memory: boo
     rule = (_remembered(session, "reminder_rule") or {}).get("body") or {}
     shown = "\n".join([session.on_file(_matter(session)), passage_block, f"{rule.get('days_before')} days"])
     # The date of a draft counts too. Nothing further is worked out from it: two days before a reminder would be an invention.
-    drafts = " ".join(str(a["payload"].get(k)) for a in session.store.actions() for k in ("remind_at", "due", "date"))
+    own = [a["payload"] for a in session.store.actions() if a["matter"] == _matter(session)]
+    drafts = " ".join(str(payload.get(k)) for payload in own for k in ("remind_at", "due", "date"))
     invented = lambda text: [x for x in unfounded(text, shown) if x in unfounded(text, drafts)]
     if absent := invented(str(reply.get("summary"))):
         notes.append(f"The answer above names {_and(absent)}, which stands in none of the papers. Check it before you rely on it.")

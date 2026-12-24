@@ -1,6 +1,6 @@
 # Sealed exams of the last round
 
-Written on 24 December 2026 by another AI model from the instructions in the `PROMPT-*.txt` files. The author saw the public format and one
+Written on 24 December 2026 by another AI model (OpenAI Codex) from the instructions in the `PROMPT-*.txt` files. The author saw the public format and one
 example, never our code. A script checked the form without showing any content. The hashes in `SHA256.txt` were committed before the code
 was frozen as `freeze-9`; nobody opens the files before every measured run on them has ended.
 
