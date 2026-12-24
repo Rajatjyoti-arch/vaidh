@@ -240,6 +240,19 @@ _DO = re.compile(
 )
 
 
+# Other ways of asking for one. Together with _ACTION deliberately wide: only where none of these words stands is a goal taken to ask for no action.
+_PERHAPS = re.compile(
+    r"\b(?:ping|nudge|chase|alert|warn|contact|call|ring|phone|(?:reply|respond|get back) to|forward|pass (?:it |this )?on|hand (?:it |this )?over|delegate|arrange|"
+    r"organi[sz]e|follow[- ]?ups?|set up|put|pop|pencil|block|flag|drop|invite|appointments?|to-?dos?|approv\w*|sign[- ]?off)\b",
+    re.I,
+)
+
+
+def asks_for_action(run: _Run) -> bool:
+    """Whether a goal, or an approval on file, calls for a reminder, a task or a message. "Remind me who owns this file" does not."""
+    return bool(re.search(rf"\b{_ACTION}", run.goal, re.I) or _PERHAPS.search(run.goal) or run.session.workspace.records("approval_note"))
+
+
 _PART_KINDS = {"reminder": "create_calendar_reminder", "task": "create_task", "message": "send_message"}
 _CHANGE = re.compile(
     r"\b(?:fix|correct|updat\w*|chang\w*|refresh|bring|replac\w*|revis\w*|amend\w*|sav[ei]\w*|record|stor[ei]\w*|remember)\b", re.I
@@ -272,7 +285,7 @@ def _parts_unproven(run: _Run, final: dict) -> list[str]:
             problems.append(
                 f"{part!r} is listed as done, but nothing was saved; use write_memory for the fact, then update_artifact for saved work that shows it"
             )
-        if kind not in _PART_KINDS:
+        if kind not in _PART_KINDS or not asks_for_action(run):  # a small model lists "remind me who ..." as a reminder
             continue
         if state == "done" and not saved[kind]:
             problems.append(
@@ -525,7 +538,11 @@ def check_work(run: _Run, final: dict) -> list[str]:
             f"you concluded without reading any document although these are available: {unread[:10]}; read the relevant ones first"
         )
     if outcome == "needs_approval" and not run.proposed:
-        problems.append("needs_approval was reported but no proposal was saved; use prepare_action")
+        problems.append(
+            "needs_approval was reported but no proposal was saved; use prepare_action"
+            if asks_for_action(run)
+            else "needs_approval was reported, but the goal asks for nothing that needs an approval; answer it and report success or abstained"
+        )
     if outcome in ("success", "abstained") and withheld_action(run):
         problems.append(
             "the goal asks for an action under the condition of approval and none is recorded; save the action with "

@@ -21,6 +21,7 @@ from typing import Any
 from . import memory, prompts
 from .checks import (
     CHECKED_FACTS,
+    asks_for_action,
     bad_evidence,
     check_facts,
     check_work,
@@ -721,8 +722,21 @@ def _correct_saved(run: _Run, final: dict, backing: dict) -> bool:
     return done
 
 
+def _withdraw_unasked(run: _Run) -> list[str]:
+    """Take back a proposal that neither the goal nor an approval on file calls for. Nobody should have to decide about it."""
+    if not run.proposed or asks_for_action(run):
+        return []
+    for action_id in sorted(run.proposed):
+        run.session.store.cancel_action(action_id, "nobody asked for it")
+    run.proposed.clear()
+    return [
+        "the goal asks for no reminder, task or message, so what you proposed was withdrawn; answer the goal without it and without needs_approval"
+    ]
+
+
 def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
     """Everything the checks object to in a draft, and the papers behind its facts."""
+    unasked = _withdraw_unasked(run)
     visible = {d["doc_id"] for d in run.documents()}
     for doc_id in source_ids(final.get("evidence_ids")):
         if doc_id in visible and doc_id not in run.read:
@@ -741,7 +755,7 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
         for i in unchecked_citations(run, final)
     ]
     work = check_work(run, final)
-    problems += unopened + no_authority(run, final) + misread_orders(run, final) + work
+    problems += unasked + unopened + no_authority(run, final) + misread_orders(run, final) + ([] if unasked else work)
     problems += missing_facts(run, final)
     if not any("saved memory 'hearing'" in p for p in work):
         problems += outdated_hearing(run)
@@ -818,6 +832,8 @@ def _verify(run: _Run, final: dict) -> dict:
     # only proposed establishes nothing.
     asked = {k: v for k, v in facts.items() if k != "proposed_date"}
     nothing_known = bool(asked) and all(v in (None, [], "") for v in asked.values())
+    if outcome == "needs_approval" and not run.proposed and not asks_for_action(run):
+        outcome = "success"
     if (unsupported or nothing_known) and outcome == "success":
         outcome = "abstained"
     if unsupported or backing:

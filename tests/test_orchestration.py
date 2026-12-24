@@ -1358,3 +1358,38 @@ def test_the_owner_is_read_from_the_saved_task_when_the_facts_stay_empty():
         llm=FakeLLM([save, *[final(evidence=["m"])] * 5]),
     )
     assert out["facts"] == {"responsible": "Rosa Alvarez"} and out["state"]["tasks"]["t"]["owner"] == "Rosa Alvarez"
+
+
+def test_remind_me_who_asks_for_an_answer_and_not_for_a_reminder():
+    """Our own check once turned a right answer into a calendar entry, because the model had listed "remind me who ..." as a reminder."""
+    right = final(responsible="Jordan Lee")
+    right["final"]["asked"] = [{"part": "remind me who owns this file", "kind": "reminder", "state": "done"}]
+    out = run_case(
+        case(goal="Remind me who owns this file.", memory={"responsible": "Jordan Lee"}),
+        "proposed",
+        "x",
+        llm=FakeLLM([{"route": "direct", **right}]),
+    )
+    assert out["outcome"] == "success" and out["usage"]["model_calls"] == 1 and out["facts"] == {"responsible": "Jordan Lee"}
+
+
+@pytest.mark.parametrize(
+    "goal, kept", [("Refresh the hearing note with the confirmed date.", False), ("Refresh the hearing note and ping Asha about it.", True)]
+)
+def test_a_proposal_that_nobody_asked_for_is_taken_back(goal, kept):
+    order = doc("o", "The court confirms the hearing for 2031-02-10.")
+    task = {
+        "tool": "prepare_action",
+        "args": {"action_id": "t", "payload": {"operation": "create_task", "owner": "asha", "due": "2031-02-09"}, "sources": ["o"]},
+    }
+    save = {"tool": "write_memory", "args": {"key": "hearing", "value": "2031-02-10", "sources": ["o"]}}
+    read = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "o"}}]}
+    waits = final("needs_approval", evidence=["o"], hearing="2031-02-10")
+    out = run_case(
+        case([order], goal=goal, memory={"hearing": "2031-02-03"}),
+        "proposed",
+        "x",
+        llm=FakeLLM([read, {"tool_calls": [save, task], **waits}, *[waits] * 5]),
+    )
+    assert out["outcome"] == ("needs_approval" if kept else "success") and out["state"]["memory"]["hearing"] == "2031-02-10"
+    assert any(e["type"] == "action_cancelled" and e["reason"] == "nobody asked for it" for e in out["trace"]) is not kept
