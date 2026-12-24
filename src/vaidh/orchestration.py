@@ -933,7 +933,8 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
             run.observations.append(_call(run, "read_document", {"document_id": doc_id}, "verify"))
     unopened = _open_unread(run, final)
     backing, problems = _check_facts(run, final)
-    problems += [f"the judgment {i} was not opened; open it before citing it, or leave it out" if i in judgments() else
+    library = judgments() if any(t.name in LIBRARY_TOOLS for t in run.session.available()) else {}
+    problems += [f"the judgment {i} was not opened; open it before citing it, or leave it out" if i in library else
                  f"evidence {i} is superseded or unknown" for i in _bad_evidence(run, final)]
     problems += [f"{i} is cited for the claim under check; compare its own text with the claim and enter it in citations_checked"
                  for i in _unchecked_citations(run, final)]
