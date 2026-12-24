@@ -1,6 +1,7 @@
 """What code demands of a draft before anybody sees it. No model is asked here: every objection rests on the papers and the saved records.
 
 check_facts       every reported date, number and name stands in a current paper of enough authority, or follows from two of them
+unfounded         no date and no amount in the text of an answer stands nowhere in what the model was shown; both assistants use it
 check_work        what the goal asked for was really saved, waits for approval, or is reported as not done
 misread_orders    the reported outcome of a judgment fits the court's own final order
 
@@ -16,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from .claims import claimed_effects
 from .data import judgments
-from .dates import dates_in, mentions_date, period_end, periods_in
+from .dates import dates_in, mentions_date, period_end, periods_in, unexplained
 from .policy import authority
 from .research import final_order
 
@@ -110,16 +111,29 @@ def says(text: str, value: Any) -> bool:
     return isinstance(value, (str, int, float)) and re.search(r"\w", str(value)) is not None and _supports("", value, text)
 
 
+def _vouched(run: _Run, row: dict, key: str, value: Any) -> bool:
+    """Whether a saved fact proves this value: it was given at the start, a person said it, or a paper that it names states it.
+
+    What a model saved proves nothing by itself. It could write an invented date down as a fact from the court's order and then report it.
+    """
+    store = run.session.store
+    if not _supports(key, value, str(row["body"])):
+        return False
+    texts = [str(h["body"]) for h in store.history("memory", row["id"]) if h["reason"] == "seed"] + [run.session.heard()]
+    texts += [d["text"] for s in row["sources"] if (d := store.document(s["document_id"], s["version"]))]
+    return any(_supports(key, value, text) for text in texts)
+
+
 def is_stated(run: _Run, value: Any) -> bool:
-    """For a fact outside the list, which has no rule of its own: does it stand in a current paper that was read, in saved memory or in the goal?"""
-    texts = [d["text"] for d in run.documents() if d["status"] == "current" and d["doc_id"] in run.read]
-    texts += [str(r["body"]) for r in run.session.workspace.records("memory")] + [run.goal]
+    """For a fact outside the list, which has no rule of its own: does it stand in a current paper that was read, in a proved memory or in the goal?"""
+    texts = [d["text"] for d in run.documents() if d["status"] == "current" and d["doc_id"] in run.read] + [run.goal]
+    memory = run.session.workspace.records("memory")
     items = value if isinstance(value, list) else [value]
     return bool(items) and all(
         isinstance(i, (str, int, float))
         and not isinstance(i, bool)
         and re.search(r"\w", str(i)) is not None
-        and any(_supports("", i, text) for text in texts)
+        and (any(_supports("", i, text) for text in texts) or any(_vouched(run, r, "", i) for r in memory))
         for i in items
     )
 
@@ -143,7 +157,7 @@ def check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
         for item in items:
             found = [i for i, d in docs.items() if i in seen and authority(d["kind"]) >= need and _supports(key, item, d["text"])]
             remembered = any(
-                _supports(key, item, str(r["body"]))
+                _vouched(run, r, key, item)
                 and (need == 1 or any(s["document_id"] in docs and authority(docs[s["document_id"]]["kind"]) >= need for s in r["sources"]))
                 for r in memory
             )
@@ -165,6 +179,22 @@ def check_facts(run: _Run, final: dict) -> tuple[dict, list[str]]:
         else:
             backing[key] = sources
     return backing, problems
+
+
+_AMOUNT = re.compile(r"(?<![\w.,/-])(?:\d{1,3}(?:,\d{2,3})+|\d{4,})(?![\w-])")
+_SCALED = re.compile(r"\b(\d+(?:\.\d+)?)\s*(thousand|lakh|million|crore)s?\b", re.I)
+_SCALE = {"thousand": 10**3, "lakh": 10**5, "million": 10**6, "crore": 10**7}
+
+
+def unfounded(statement: str, shown: str) -> list[str]:
+    """The dates and amounts of a statement that stand nowhere in what its writer was shown.
+
+    A date that a stated date and a stated period lead to is not one of them: a reminder two days before a hearing, for example.
+    """
+    known = {n.replace(",", "") for n in re.findall(r"\d[\d,]*\d", shown)}
+    known |= {f"{float(n) * _SCALE[unit.lower()]:.0f}" for n, unit in _SCALED.findall(shown)}
+    amounts = [n for n in _AMOUNT.findall(statement) if n.replace(",", "") not in known and not re.fullmatch(r"(?:19|20)\d\d", n)]
+    return list(dict.fromkeys(unexplained(statement, shown) + amounts))
 
 
 def refuted_sources(final: dict) -> list[str]:

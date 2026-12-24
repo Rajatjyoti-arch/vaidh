@@ -10,12 +10,14 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from . import prompts as prompt_registry
+from .dates import unexplained
 from .llm import LLMError, Reply
 from .policy import Actor, PolicyError
-from .store import Store, Workspace, source_ref
+from .store import EFFECT_KINDS, Store, Workspace, source_ref
 from .wording import distinctive, words  # noqa: F401  (also imported from here by other modules)
 
 
@@ -54,6 +56,11 @@ class Outcome:
     questions: list[str] = field(default_factory=list)
 
 
+def plain(value: Any) -> str:
+    """Any saved value as text to look something up in. Line breaks stay breaks: written as \\n they would join two words."""
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str).replace("\\n", "\n")
+
+
 @dataclass
 class Session:
     store: Store
@@ -70,6 +77,7 @@ class Session:
     deadline: float | None = None  # the time at which the caller stops waiting for an answer
     # Keep papers in one order for every request, so that the provider can reuse the start of the last one.
     steady_order: bool = False
+    said: str = ""  # what the signed-in person asked for, in their own words: a date may also come from there
 
     def __post_init__(self) -> None:
         self.workspace = Workspace(self.store, self.actor)
@@ -80,6 +88,24 @@ class Session:
 
     def prompt(self, name: str) -> str:
         return prompt_registry.get(name, self.prompts)
+
+    def heard(self) -> str:
+        """The person's own words: this request, and what they said in an earlier conversation."""
+        return "\n".join([*self.store.kv(f"said:{self.actor.actor_id}", []), self.said])
+
+    def on_file(self, matter: str | None = None) -> str:
+        """Every paper this person may read, their own request, and today: where a date in an answer has to come from.
+
+        Tasks, calendar entries and sent messages count too, because a person approved them, and so do facts that were given at the start.
+        A fact or a note that a model saved does not count: with it, an invention could confirm itself.
+        """
+        ws = self.workspace
+        rows = [(r["matter"], r["body"]) for kind in EFFECT_KINDS.values() for r in ws.records(kind)]
+        saved = [(kind, r) for kind in ("memory", "artifact") for r in ws.records(kind)]
+        rows += [(r["matter"], h["body"]) for kind, r in saved for h in self.store.history(kind, r["id"]) if h["reason"] == "seed"]
+        rows += [(d["matter"], d["text"]) for d in ws.documents()]
+        kept = [plain(body) for owner, body in rows if matter in (None, owner)]
+        return "\n".join([self.heard(), str(self.store.kv("clock") or date.today())[:10], *kept])
 
     # -- model --------------------------------------------------------------------------------
     def ask(
@@ -300,6 +326,10 @@ def register_matter_tools(s: Session) -> None:
         for ref in map(source_ref, sources):
             if ws.document(ref["document_id"], ref["version"])["matter"] != matter:
                 raise PolicyError("source belongs to another matter")
+        if absent := unexplained(f"{payload.get('title') or ''}\n{payload.get('text') or ''}", s.on_file(matter)):
+            raise ValueError(
+                f"the draft names {' and '.join(absent)}, which nothing on file states; use a date from a paper or leave it out"
+            )
         # The client can read a sent message with all that was saved for it, also its title.
         if payload.get("operation") == "send_message" and ws.copied_from(
             json.dumps(payload, ensure_ascii=False, default=str), matter, "matter_shared"

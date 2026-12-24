@@ -240,7 +240,9 @@ def _make_llm(profile: str) -> Any:
 
 def _save_only_what_was_said(session: Session, said: str) -> None:
     """In a conversation the person's words are the only source. A small model once saved our own instructions as wishes of the client."""
-    write = session.tools["write_memory"].run
+    write, key = session.tools["write_memory"].run, f"said:{session.actor.actor_id}"
+    if said not in (earlier := session.store.kv(key, [])):  # a source for later sessions, after a restart too
+        session.store.set_kv(key, [*earlier, said])
 
     def write_memory(key: str, value: Any, sources: list | None = None, visibility: str = "matter_shared") -> dict:
         if not says(said, value):

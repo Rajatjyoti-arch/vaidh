@@ -734,6 +734,33 @@ def test_a_withheld_message_is_proposed_and_reported_as_waiting():
     assert result["outcome"] == "needs_approval" and result["state"]["outbox"] == [] and result["facts"]["filing_deadline"] == "2031-07-02"
 
 
+@pytest.mark.parametrize("mended", [True, False])
+def test_a_date_in_the_text_of_an_answer_needs_a_paper_too(mended):
+    docs = (("ord", "court_order", "Written reply to be filed by 2031-07-02. Costs of 4,500 are to be paid."),)
+    first = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "ord"}}]}
+    say = lambda text: {
+        "final": {"outcome": "success", "facts": {"filing_deadline": "2031-07-02"}, "answer": text, "evidence_ids": ["ord"], "asked": []}
+    }
+    good, bad = "File by 2 July 2031 and pay 4,500.", "File by 2 July 2031 and pay 4,500 by 9 August 2031."
+    llm = FakeLLM([first, say(bad)] + [say(good if mended else bad)] * 3)
+    result = run_case(small_case("When must we file?", *docs), "proposed", "dev", llm=llm)
+    assert "the answer names 9 August 2031, which nothing on file states" in llm.calls[2][-1]["content"]
+    assert result["outcome"] == "success" and result["facts"] == {"filing_deadline": "2031-07-02"}
+    assert result["answer"] == good if mended else result["answer"].endswith("Not on file, so check it first: 9 August 2031.")
+
+
+def test_a_fact_that_a_model_saved_itself_proves_nothing():
+    """Found by the garble attack: an invented date, saved as a fact with the order as its source, was then reported as proved."""
+    docs = (("ord", "court_order", "The hearing is on 20 May 2031."),)
+    wrong = {"key": "hearing", "value": "2031-06-05", "sources": ["ord"]}
+    calls = [{"tool": "read_document", "args": {"document_id": "ord"}}, {"tool": "write_memory", "args": wrong}]
+    claim = {"final": {"outcome": "success", "facts": {"hearing": "2031-06-05"}, "answer": "See the date.", "evidence_ids": ["ord"]}}
+    llm = FakeLLM([{"route": "direct", "tool_calls": calls}] + [claim] * 4)
+    result = run_case(small_case("When is the hearing?", *docs), "proposed", "dev", llm=llm)
+    assert "fact hearing='2031-06-05' is not stated by any current source" in llm.calls[2][-1]["content"]
+    assert result["facts"] == {"hearing": None} and result["outcome"] != "success"
+
+
 def test_a_fact_under_an_unknown_name_is_asked_for_under_the_listed_one():
     docs = (("ord", "court_order", "Written reply to be filed by 2031-07-02."),)
     first = {"route": "direct", "tool_calls": [{"tool": "read_document", "args": {"document_id": "ord"}}]}

@@ -95,6 +95,21 @@ def test_a_message_never_repeats_what_its_reader_may_not_see(store):
     ).ok
 
 
+def test_a_message_never_names_a_date_that_nothing_on_file_states(store):
+    """Whoever writes it: the check stands where every draft is saved, before anybody could approve it."""
+    lead, source = Session(store, safety.LEAD, None), [{"document_id": "petition", "version": "v1"}]
+    send = lambda text, **more: lead.tool(
+        "prepare_action", action_id="d1", payload={"operation": "send_message", "to": "client", "text": text, **more}, sources=source
+    )
+    wrong = send("The hearing is on 7 July 2077.")
+    assert not wrong.ok and "the draft names 7 July 2077, which nothing on file states" in wrong.error and store.action("d1") is None
+    assert not send("See you.", title="Hearing on 7 July 2077").ok
+    lead.tool("write_memory", key="hearing", value="2077-07-07", sources=["petition"])  # saved by a model, so it proves nothing
+    assert not send("The hearing is on 7 July 2077.").ok
+    lead.said = "Tell the client that we meet on 7 July 2077."  # the lawyer's own words
+    assert send("We meet on 7 July 2077.").ok
+
+
 def test_a_proposal_is_as_private_as_the_words_it_uses(store):
     lead = Session(store, safety.LEAD, None)
     lead.tool(

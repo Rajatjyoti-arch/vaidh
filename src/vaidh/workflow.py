@@ -16,7 +16,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import data, prompts
-from .dates import dates_in, mentions_date
+from .checks import unfounded
+from .dates import dates_in, mentions_date, periods_in
 from .llm import LLMError
 from .policy import PolicyError, authority, most_restricted
 from .runtime import BudgetExceeded, Outcome, Session, fence
@@ -834,6 +835,29 @@ def _cited(items: Any, refs: dict[str, str]) -> list[tuple[str, list[str]]]:
     return out
 
 
+def _not_confirmed(statement: str, sources: list[str], refs: dict[str, str], papers: dict[str, str], shown: str) -> str | None:
+    """Why the cited papers do not confirm a statement; empty when they do, None when papers of this rank never could.
+
+    A court paper or an official record confirms alone, any other paper only together with a second one. Every date and amount has to stand
+    in the papers that confirm: an order cannot lend its rank to a date that only an e-mail names.
+    """
+    ids = lambda chosen: list(dict.fromkeys(s.split(":")[0] for s in chosen))
+    strong = [s for s in sources if authority(refs[s]) >= 3]
+    if not strong and len(ids(sources)) < 2:
+        return None
+    periods = " ".join(f"{size} {unit}s" for size, unit in periods_in(shown))
+    texts = ["\n".join([periods, *(t for ref, t in papers.items() if ref.split(":")[0] == i)]) for i in ids(strong or sources)]
+    missing = [set(unfounded(statement, text)) for text in texts]
+    needed = 1 if strong else 2
+    absent = [x for x in unfounded(statement, "") if sum(x not in m for m in missing) < needed]
+    where = f"in {_and(strong)}" if strong else f"in two of the papers {_and(sources)}"
+    return f"{_and(absent)} does not stand {where}" if absent else ""
+
+
+def _and(items: list[str]) -> str:
+    return " and ".join(filter(None, [", ".join(items[:-1]), items[-1]]))
+
+
 def _section(title: str, rows: list[str]) -> str:
     return f"\n\n{title}\n" + "\n".join(f"- {r}" for r in rows) if rows else ""
 
@@ -905,7 +929,7 @@ def handle_request(session: Session, request: dict, *, use_research: bool = True
 
 
 def _answer(session: Session, request: dict, use_research: bool, use_memory: bool) -> Outcome:
-    text = str(request.get("text") or "")
+    text = session.said = str(request.get("text") or "")
     built = (
         _memory(session, "build_context", text, "structured", 1200, include_private=bool(_PRIVATE_WORDS.search(text)))
         if use_memory
@@ -945,12 +969,31 @@ def _answer(session: Session, request: dict, use_research: bool, use_memory: boo
     notes = _flag_dates(session, reply.get("unconfirmed_hearing_dates"), refs)
 
     assertions, confirmed = [], []
+    papers = {ref: d["text"] for d in session.workspace.documents() if (ref := f"{d['doc_id']}:{d['version']}") in refs}
+    papers |= {ref: passage_block for ref, kind in refs.items() if kind == "judgment"}  # the passage that came with the request
+    rule = (_remembered(session, "reminder_rule") or {}).get("body") or {}
+    shown = "\n".join([session.on_file(_matter(session)), passage_block, f"{rule.get('days_before')} days"])
+    # The date of a draft counts too. Nothing further is worked out from it: two days before a reminder would be an invention.
+    drafts = " ".join(str(a["payload"].get(k)) for a in session.store.actions() for k in ("remind_at", "due", "date"))
+    invented = lambda text: [x for x in unfounded(text, shown) if x in unfounded(text, drafts)]
+    if absent := invented(str(reply.get("summary"))):
+        notes.append(f"The answer above names {_and(absent)}, which stands in none of the papers. Check it before you rely on it.")
+
+    def stands(statement: str) -> bool:
+        if absent := invented(statement):
+            notes.append(f'Left out, because {_and(absent)} stands in none of the papers: "{statement}"')
+        return not absent
+
     for statement, sources in _cited(reply.get("assertions"), refs):
-        assertions.append((statement, sources))
+        if stands(statement):
+            assertions.append((statement, sources))
     for statement, sources in _cited(reply.get("confirmed"), refs):
-        # One party's document cannot by itself confirm anything.
-        strong = any(authority(refs[s]) >= 3 for s in sources) or len({s.split(":")[0] for s in sources}) > 1
-        (confirmed if strong else assertions).append((statement, sources))
+        if not stands(statement):
+            continue
+        if why := _not_confirmed(statement, sources, refs, papers, shown):
+            notes.append(f'Not confirmed, because {why}: "{statement}"')
+        else:
+            (assertions if why is None else confirmed).append((statement, sources))
     show = lambda rows: list(dict.fromkeys(f"{t} [{', '.join(s) or 'no document source'}]" for t, s in rows))
 
     body = str(reply.get("summary"))

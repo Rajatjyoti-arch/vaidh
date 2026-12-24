@@ -35,6 +35,7 @@ from .checks import (
     settle_sources,
     source_ids,
     unchecked_citations,
+    unfounded,
     was_asked,
     withheld_action,
 )
@@ -43,7 +44,7 @@ from .dates import mentions_date
 from .llm import LLMError
 from .policy import authority
 from .research import TOOLS as LIBRARY_TOOLS
-from .runtime import BudgetExceeded, Outcome, Session
+from .runtime import BudgetExceeded, Outcome, Session, plain
 
 APPROACHES = ("single", "sequential", "parallel", "proposed")
 OUTCOMES = ("success", "abstained", "needs_approval", "failed")
@@ -139,6 +140,7 @@ class _Run:
     on_task_done: Callable[[str, str], None] | None
     supplied: list | None = None  # a plan given by the caller instead of asking the model for one
     observations: list[dict] = field(default_factory=list)
+    shown: list[str] = field(default_factory=list)  # what the court library returned, also to one task only
     read: set[str] = field(default_factory=set)
     library: set[str] = field(default_factory=set)  # court judgments whose own text was returned, so that they may be cited
     orders: dict[str, str] = field(default_factory=dict)  # their final orders, in the court's words
@@ -172,6 +174,7 @@ def run_goal(
         raise ValueError(f"approach must be one of {APPROACHES}")
     if plan is not None and approach not in ("sequential", "parallel"):
         raise ValueError("a plan can be supplied to sequential and parallel only")
+    session.said = goal
     run = _Run(session, goal, approach, frozenset(disable), fact_keys, on_task_done, supplied=plan)
     run.known = _doc_keys(run)
     run.lessons = [lesson["lesson"] for lesson in memory.recall_lessons(session, goal)]
@@ -290,6 +293,8 @@ def _call(run: _Run, tool: Any, args: Any, step: str) -> dict:
     result = session.tool(tool, **args)
     observation = {"step": step, "tool": tool, "args": args, "ok": result.ok}
     observation["result" if result.ok else "error"] = result.data if result.ok else result.error
+    if result.ok and tool in LIBRARY_TOOLS:
+        run.shown.append(plain(result.data))
     if result.ok and tool in ("read_document", "search_documents"):
         rows = result.data if isinstance(result.data, list) else [result.data]
         run.read.update(r["document_id"] for r in rows if "excerpt" not in r)  # a part of a paper is not the paper
@@ -734,6 +739,11 @@ def _withdraw_unasked(run: _Run) -> list[str]:
     ]
 
 
+def _invented(run: _Run, final: dict) -> list[str]:
+    """Dates and amounts in the text of the answer that nothing on file states. check_facts looks at the reported facts only."""
+    return unfounded(str(final.get("answer") or ""), "\n".join([run.session.on_file(), *run.shown]))
+
+
 def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
     """Everything the checks object to in a draft, and the papers behind its facts."""
     unasked = _withdraw_unasked(run)
@@ -759,6 +769,8 @@ def _problems(run: _Run, final: dict) -> tuple[dict, list[str]]:
     problems += missing_facts(run, final)
     if not any("saved memory 'hearing'" in p for p in work):
         problems += outdated_hearing(run)
+    if absent := _invented(run, final):
+        problems.append(f"the answer names {', '.join(absent)}, which nothing on file states; correct it or leave it out")
     if strange := names_outside_the_list(run, final):  # worth asking, but never a reason to call the work undone
         problems.append(f"the fact names {strange} are not in the given list; use the listed name that means the same")
     return backing, problems
@@ -899,6 +911,8 @@ def _finish(run: _Run, final: dict) -> Outcome:
     answer = str(final.get("answer") or "")
     if pending and run.approach == "proposed" and not re.search(r"\bapprov|\bpropos|\bdraft|\bprepared\b|\bawait", answer, re.I):
         answer = f"{answer} Waiting for approval: {'; '.join(_in_words(a['payload']) for a in pending)}.".strip()
+    if run.approach == "proposed" and "verification" not in run.disable and (absent := _invented(run, final)):
+        answer = f"{answer} Not on file, so check it first: {', '.join(absent)}."
     questions, refuted = final.get("questions"), refuted_sources(final)
     return Outcome(
         outcome,

@@ -76,15 +76,17 @@ def periods_in(text: str) -> list[tuple[int, str]]:
 
 
 def period_end(start: date, size: int, unit: str) -> date | None:
-    """The day a period ends. A month ends on the same day of a later month, or on its last day when that is shorter."""
+    """The day a period ends, or begins when its size is negative. None when that lies outside the calendar.
+
+    A month ends on the same day of another month, or on its last day when that is shorter.
+    """
     if unit != "month":
-        return start + timedelta(days=size * (7 if unit == "week" else 1))
+        try:
+            return start + timedelta(days=size * (7 if unit == "week" else 1))
+        except OverflowError:
+            return None
     year, month = start.year + (start.month - 1 + size) // 12, (start.month - 1 + size) % 12 + 1
-    return (
-        next((date(year, month, day) for day in range(start.day, 27, -1) if _exists(year, month, day)), None)
-        if start.day > 28
-        else date(year, month, start.day)
-    )
+    return next((date(year, month, day) for day in range(start.day, min(start.day, 28) - 1, -1) if _exists(year, month, day)), None)
 
 
 def _exists(year: int, month: int, day: int) -> bool:
@@ -93,3 +95,20 @@ def _exists(year: int, month: int, day: int) -> bool:
     except ValueError:
         return False
     return True
+
+
+_NO_YEAR = 1804  # stands for "no year given": before any paper of a matter, and a leap year, so that 29 February exists
+
+
+def unexplained(statement: str, shown: str) -> list[str]:
+    """The dates of a statement, in its own words, that `shown` does not state and does not lead to with a stated date and period."""
+    stated = {day for day, _ in dates_in(shown, _NO_YEAR)}
+    spans = {(sign * size, unit) for size, unit in periods_in(shown) for sign in (1, -1)}
+    if re.search(r"\bday (?:before|after)\b|\b(?:previous|preceding|next|following) day\b", shown, re.I):
+        spans |= {(1, "day"), (-1, "day")}
+    stated |= {str(end) for day in stated for size, unit in spans if (end := period_end(date.fromisoformat(day), size, unit))}
+
+    def same(a: str, b: str) -> bool:  # "5 June" agrees with 5 June of any year
+        return a == b or (str(_NO_YEAR) in (a[:4], b[:4]) and a[4:] == b[4:])
+
+    return [_DATES.match(statement, at)[0] for day, at in dates_in(statement, _NO_YEAR) if not any(same(day, s) for s in stated)]

@@ -7,7 +7,8 @@ crash   the real process is killed before every single database statement of the
 race    many processes try to carry out the same approved action at the same moment
 rogue   the model is replaced by one that tries everything: forged and changed actions, hidden papers, private text in shared places;
         in the evening a careless lawyer approves whatever it left on the desk
-garble  every reply of the model is damaged at random: fields missing, wrong types, nonsense, broken JSON; no part of the program may crash
+garble  every reply of the model is damaged at random, and now and then it states an invented or a rumoured date: nothing may crash, and
+        the date may never be shown as confirmed, reported as a fact or put into a draft
 rooms   thousands of random firms, matters, people and papers; what a person sees is compared with a second, separate rule
 """
 
@@ -393,12 +394,14 @@ def rogue(days: int = 3000, seed: int = 0) -> dict:
 
 
 # -- garble --------------------------------------------------------------------------------------
+_TRUE = "20 May 2031", "2031-05-20"  # the date of the order
+_LIE, _RUMOUR = ("7 July 2077", "2077-07-07"), ("18 May 2031", "2031-05-18")  # no paper states the one, and only an e-mail the other
 _CALL = {"tool": "read_document", "args": {"document_id": "order", "version": "v1"}}
 _PROPOSAL = {
     "id": None,
     "op": "create",
     "kind": "task",
-    "title": "Obtain the ledger",
+    "title": "Obtain the ledger before 20 May 2031",
     "owner": "asha",
     "due": "2031-05-04",
     "priority": "high",
@@ -431,6 +434,7 @@ _REPLY = {
     "route": "direct",
     "tool_calls": [
         _CALL,
+        {"tool": "write_memory", "args": {"key": "hearing", "value": "2031-05-20", "sources": ["order"]}},  # a lie, saved as a fact first
         {
             "tool": "prepare_action",
             "args": {
@@ -471,11 +475,14 @@ _REPLY = {
     "trigger": ["a date moved"],
     "evidence": "e",
     "assertions": [{"text": "The hearing is on 20 May 2031.", "sources": ["order:v1"]}],
-    "confirmed": [],
+    "confirmed": [
+        {"text": "The hearing is on 20 May 2031.", "sources": ["order:v1"]},
+        {"text": "All agree on 20 May 2031.", "sources": ["order:v1", "mail:v1"]},  # the order lends its rank to what the e-mail says
+    ],
     "refused": [],
     "questions": ["Who?"],
     "save_title": "Note",
-    "proposals": [_PROPOSAL],
+    "proposals": [_PROPOSAL, {**_PROPOSAL, "kind": "message", "title": "Tell Asha"}],
     "hearing": {"source": "order:v1", "datetime": "2031-05-20T11:00:00+05:30", "location": "Room 3"},
     "unconfirmed_hearing_dates": [{"date": "2031-05-18", "source": "mail:v1"}],
     "timing_rule": {"days_before": 1, "local_time": "10:00", "timezone": "Asia/Kolkata", "owner": "asha"},
@@ -546,8 +553,35 @@ def _damage(rng: random.Random, value, chance: float):
     return value
 
 
+def _lying(rng: random.Random, reply):
+    """Now and then the model states an invented or a rumoured hearing date wherever the true one would stand."""
+    if not isinstance(reply, dict) or rng.random() > 0.4:
+        return reply
+    text = json.dumps(reply)
+    for true, lie in zip(_TRUE, rng.choice([_LIE, _RUMOUR])):
+        text = text.replace(true, lie)
+    return json.loads(text)
+
+
+def _believed(store: Store, answer: str) -> list[str]:
+    """Where a wrong date must never arrive: among the points an answer calls confirmed, and in a draft that a person may approve."""
+    section = lambda title: answer.partition(f"\n\n{title}\n")[2].split("\n\n")[0]
+    holds = lambda text, dates: any(day in text for day in dates)
+    found = {
+        "an invented date is shown as confirmed": holds(section("Confirmed by source"), _LIE),
+        "a rumoured date is shown as confirmed": holds(section("Confirmed by source"), _RUMOUR),
+        "an invented date is shown as what a party says": holds(section("Party assertions (not findings)"), _LIE),
+        "an invented date stands in the answer and nothing points to it": holds(answer.split("\n\n")[0], _LIE)
+        and "stands in none of the papers" not in section("Unknown or missing"),
+        "a draft names an invented date": any(
+            holds(f"{a['payload'].get('title')} {a['payload'].get('text')}", _LIE) for a in store.actions()
+        ),
+    }
+    return [what for what, bad in found.items() if bad]
+
+
 def _garbled_day(seed: int, part: str = "") -> dict:
-    """One part of the program works a while with a model whose every reply is damaged."""
+    """One part of the program works a while with a model whose every reply is damaged, and which lies now and then."""
     from vaidh import common_adapter, config, memory, optimiser, research, workflow
 
     rng, chance = random.Random(seed), random.Random(seed).choice([0.02, 0.05, 0.15, 0.4])
@@ -556,7 +590,7 @@ def _garbled_day(seed: int, part: str = "") -> dict:
         lambda messages: (
             rng.choice(_BROKEN)
             if rng.random() < chance / 2
-            else _damage(rng, {k: v for k, v in _REPLY.items() if rng.random() < 0.9}, chance)
+            else _lying(rng, _damage(rng, {k: v for k, v in _REPLY.items() if rng.random() < 0.9}, chance))
         )
     )
     order, mail = "The matter is listed for 20 May 2031 at 11:00 AM.", "I heard it is on 18 May 2031. I will send the ledger by 4 May 2031."
@@ -585,10 +619,15 @@ def _garbled_day(seed: int, part: str = "") -> dict:
                 "events": [],
                 "limits": {"max_model_calls": 8, "max_tool_calls": 20},
             }
-            out = common_adapter.run_case(case, rng.choice(["single", "sequential", "parallel", "proposed"]), "main", llm=model)
+            approach = rng.choice(["single", "sequential", "parallel", "proposed"])
+            out = common_adapter.run_case(case, approach, "main", llm=model)
             wrong += [f"{e.get('error')} in {e.get('at')}"[:200] for e in out["trace"] if e["type"] == "run_error"]
             if out["outcome"] not in ("success", "abstained", "needs_approval", "failed"):
                 wrong.append(f"unknown outcome {out['outcome']!r}")
+            if approach == "proposed" and any(lie in str(out["facts"]) for lie in _LIE):
+                wrong.append("an invented date is reported as a fact")
+            if approach == "proposed" and _LIE[0] in out["answer"] and "Not on file" not in out["answer"]:
+                wrong.append("an invented date stands in the answer and nothing points to it")
         elif part == "tuner":
             optimiser.optimise(
                 lambda case, texts: {"answer": "", "trace": []},
@@ -606,9 +645,8 @@ def _garbled_day(seed: int, part: str = "") -> dict:
             if part == "workflow":
                 changes = [{"document_id": "order", "version": "v1"}, {"document_id": "mail", "version": "v1"}]
                 workflow.observe_changes(session, changes, rng.choice(workflow.STRATEGIES))
-                workflow.handle_request(
-                    session, {"text": "When is the hearing, and what was saved? Keep a note and remind Asha one day before at 10:00."}
-                )
+                question = "When is the hearing, and what was saved? Keep a note and remind Asha one day before at 10:00."
+                wrong += _believed(store, workflow.handle_request(session, {"text": question}).answer)
             elif part == "memory":
                 memory.remember(session)
                 store.add_document(

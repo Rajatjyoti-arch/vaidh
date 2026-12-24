@@ -520,3 +520,79 @@ def test_a_moved_hearing_leaves_one_draft_reminder_and_cancels_the_old_one(tmp_p
     assert ask("v1", 20) == [("2031-05-19", "pending")]
     desk.add("notice", "The matter is now listed for 27 May 2031 at 11:00 AM.", "court_notice", version="v2", supersedes="v1")
     assert sorted(ask("v2", 27)) == [("2031-05-19", "cancelled"), ("2031-05-26", "pending")]
+
+
+def test_a_date_that_no_paper_states_is_never_shown_as_confirmed(tmp_path):
+    """The order says 20 May. Whatever a model claims about it, and even when the question itself suggests another day."""
+    store, actor = Store(tmp_path / "s.db"), Actor("nila", "Firm", ("M",), ("matter_shared", "team_internal"))
+    store.add_document("order", "The next hearing is on 20 May 2031. The deposit is Rs 5 lakh.", org="Firm", matter="M", kind="court_order")
+    store.add_document("letter", "We say that 9,600 is due.", org="Firm", matter="M", kind="party_record")
+    said = lambda text, *sources: {"text": text, "sources": list(sources)}
+
+    def asked(question, summary, assertions=(), confirmed=()):
+        reply = {"summary": summary, "assertions": list(assertions), "confirmed": list(confirmed)}
+        model = FakeLLM(lambda messages: reply if "answer the signed-in" in messages[0]["content"] else {})
+        body = workflow.handle_request(Session(store, actor, model), {"request_id": question, "text": question}, use_memory=False).answer
+        titles = r"\n\n(Party assertions[^\n]*|Confirmed by source|Unknown or missing)\n"
+        parts = re.split(titles, body)
+        return parts[0], dict(zip([t.split()[0] for t in parts[1::2]], parts[2::2]))
+
+    _, parts = asked(
+        "When is it?",
+        "It is on 5 June 2031.",
+        [said("They claim 9,600.", "letter:v1"), said("They claim 12,500.", "letter:v1")],
+        [
+            said("The hearing is on 5 June 2031.", "order:v1"),
+            said("The hearing is on 20 May 2031.", "order:v1"),
+            said("The deposit is 5,00,000.", "order:v1"),
+        ],
+    )
+    assert "20 May" in parts["Confirmed"] and "5,00,000" in parts["Confirmed"] and "5 June" not in parts["Confirmed"]
+    assert "9,600" in parts["Party"] and "12,500" not in parts["Party"]
+    assert "The answer above names 5 June 2031, which stands in none of the papers." in parts["Unknown"]
+    assert 'Left out, because 12,500 stands in none of the papers: "They claim 12,500."' in parts["Unknown"]
+
+    # The date is on file now, because the person said it, and still no order confirms it.
+    _, parts = asked("It is on 5 June, right?", "Yes.", confirmed=[said("The hearing is on 5 June 2031.", "order:v1")])
+    assert "Confirmed" not in parts and "Not confirmed, because 5 June 2031 does not stand in order:v1" in parts["Unknown"]
+
+    # An order cannot lend its rank to a date that only a letter names, and two letters confirm only what both of them say.
+    store.add_document("second", "We agree that 9,600 is due by 7 May 2031.", org="Firm", matter="M", kind="party_record")
+    _, parts = asked(
+        "And now?",
+        "See below.",
+        confirmed=[
+            said("Payment is due on 7 May 2031.", "order:v1", "second:v1"),
+            said("Payment is due on 7 May 2031.", "letter:v1", "second:v1"),
+            said("9,600 is due.", "letter:v1", "second:v1"),
+        ],
+    )
+    assert parts["Confirmed"].startswith("- 9,600 is due.") and "7 May" not in parts["Confirmed"]
+    assert "7 May 2031 does not stand in order:v1:" in parts["Unknown"]
+    assert "7 May 2031 does not stand in two of the papers letter:v1 and second:v1:" in parts["Unknown"]
+
+    # What follows from a stated date and a stated period is not an invention.
+    _, parts = asked(
+        "Remind me two days before.", "I will remind you on 18 May.", confirmed=[said("The reminder is for 18 May 2031.", "order:v1")]
+    )
+    assert "18 May" in parts["Confirmed"] and "Unknown" not in parts
+
+
+@pytest.mark.parametrize(
+    "statement, shown, missing",
+    [
+        ("On 5 June 2031.", "On 5 June 2031.", []),
+        ("On 5 June.", "On 5 June 2031.", []),  # without a year it may be any
+        ("On 5 June 2030.", "On 5 June 2031.", ["5 June 2030"]),
+        ("On 2031-06-05 and June 6.", "On 5 June 2031.", ["June 6"]),
+        ("On 26 June 2031.", "Served on 5 June 2031; reply within twenty-one days.", []),
+        ("On 25 June 2031.", "Served on 5 June 2031; reply within twenty-one days.", ["25 June 2031"]),
+        ("On 4 June 2031.", "On 5 June 2031. Call the day before.", []),
+        ("On 4 June 2031.", "On 5 June 2031.", ["4 June 2031"]),
+        ("On 1 May 9999.", "Until 31 December 9999, and 90 days more.", ["1 May 9999"]),  # a period may leave the calendar
+    ],
+)
+def test_a_date_is_explained_by_the_papers_or_named(statement, shown, missing):
+    from vaidh.dates import unexplained
+
+    assert unexplained(statement, shown) == missing
