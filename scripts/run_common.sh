@@ -4,6 +4,7 @@
 #   full    the 12 common cases         repeat  C10 and C12 three times         all  both
 #   blind   12 further cases by another AI model (experiments/blind), opened on 24 December and practice material since then
 #   sealed  12 more, sealed before the code was frozen as freeze-9 (experiments/sealed)
+# VAIDH_CHECK_SECONDS: patience of the checker per case, for a provider whose token limit makes every call wait. Both agents get the same.
 # Results of the main model go to results/common/PHASE, of another model to results/common/PHASE-PROFILE.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,7 +17,7 @@ check() { # name script extra-arguments
   local target="$out/$1.json"
   [ -e "$target" ] && { echo "$target exists; results are never overwritten"; return; }
   echo "== $1 ($VAIDH_PROFILE)"
-  "$repo/.venv/bin/python" check.py "${@:3}" --output "$target" --agent "$repo/.venv/bin/python" "$repo/$2.py"
+  "$repo/.venv/bin/python" check.py "${@:3}" ${VAIDH_CHECK_SECONDS:+--timeout "$VAIDH_CHECK_SECONDS"} --output "$target" --agent "$repo/.venv/bin/python" "$repo/$2.py"
 }
 [ "$who" = both ] && agents="baseline agent" || agents="$who"
 for a in $agents; do

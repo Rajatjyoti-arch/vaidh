@@ -528,3 +528,19 @@ def test_an_exam_the_provider_interrupted_is_put_aside_and_sat_again(folders, mo
     assert sorted(p.name for p in kept.glob("*.json")) == ["agent-sealed.json", "baseline-sealed.json"]
     runner.main()  # everything is finished, so nothing is run again
     assert len(sittings) == 3
+
+
+def test_the_end_of_a_daily_quota_is_told_apart_from_a_busy_minute(folders):
+    spec = importlib.util.spec_from_file_location("run_measured", ROOT / "scripts" / "run_measured.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    log = [
+        "HTTP 429: quota GenerateRequestsPerDayPerProjectPerModel",
+        "HTTP 429: Rate limit reached on tokens per day (TPD): Limit 200000",
+        "HTTP 429: Rate limit reached on tokens per minute (TPM): Limit 8000",
+        "HTTP 503: overloaded",
+    ]
+    (folders / "state").mkdir()
+    (folders / "state" / "api_usage.jsonl").write_text("".join(json.dumps({"profile": "qwen", "error": e}) + "\n" for e in log))
+    assert runner.quota_errors("qwen") == 2 and runner.quota_errors("main") == 0
+    assert runner.patience("qwen") and not runner.patience("main")  # only a provider with a token limit needs more time per case

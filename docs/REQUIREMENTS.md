@@ -35,6 +35,7 @@ One line per requirement of the assignment: the code, how to run it, and where t
 | Follows citations, tests the opposite reading, says what is missing | citation links, competing interpretations, missing evidence | same | each raw run |
 | A trace of how evidence changed the enquiry, and why it stopped | `revision`, `replan`, `stop` events | same | same |
 | What the supplied resources contribute | passages shown to the model with and without them, no AI used | `run retrieval` | SUMMARY, retrieval_check |
+| What changed after the corrected reply and the meeting (R03) | both versions are loaded, the old one marked as replaced | `run evolving` | `results/raw/investigation/iterative-plain/R03…` |
 | Unavailable resources | units and tools can be switched off; the gap is reported | `tests/test_research.py` | tests |
 
 ## Task 4: proactive workflow

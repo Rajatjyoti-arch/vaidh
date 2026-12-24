@@ -4,14 +4,15 @@ Written on 24 December 2026, before the code was frozen as `freeze-9` and before
 tag. `RESULTS.md` will answer it line by line, also where we were wrong.
 
 The same code, the same cases and the same limits are used for every approach. G35 (Gemini 3.5 Flash-Lite) and G31 (Gemini 3.1 Flash-Lite)
-are two separate measurements and are never added together. All runs carry the phase `round3`; `results/progress.jsonl` notes the commit of
-each cell.
+are two separate measurements and are never added together. Two open models of other families, Q27 (Qwen 3.8 27B) and O20 (gpt-oss-20b), sit the exam of
+row 1 as well, because until now nearly all our tuning was done with Google's models. All runs carry the phase `round3`; `results/progress.jsonl` notes the
+commit of each cell.
 
 ## What we expect
 
 | # | Question | Runs | We expect | We were wrong if |
 |---|---|---|---|---|
-| 1 | Does our agent solve more unseen requests than one plain agent? | 12 sealed cases, both agents, both models | ours at least 10 of 12 on each model, the plain agent 8 to 11 | ours solves fewer than the plain agent on either model |
+| 1 | Does our agent solve more unseen requests than one plain agent? | 12 sealed cases, both agents, G35, G31, Q27, O20 | ours at least 10 of 12 on G35, G31 and Q27, at least 8 on O20; the plain agent 8 to 11, on O20 fewer | ours solves fewer than the plain agent on any of the four |
 | 2 | Did the new checks break anything that worked? | the 36 public runs, G35 | ours 11 or 12 of 12 and all 6 repeats, the plain agent 9 to 11 | ours falls below 11 |
 | 3 | Is planning worth its price? | five requests, four approaches, both models | ours 4 or 5 of 5, one agent 3 to 5, both fixed plans at most 3; ours uses more tokens than one agent | a fixed plan solves as many as ours |
 | 4 | Which memory keeps the facts of a small matter? | two known matters, four strategies, G35 | saved facts and summary both answer at least 12 of 13; saved facts need at most 60% of the tokens of the full papers | saved facts answer fewer than 12 |
@@ -41,6 +42,8 @@ way. Otherwise we write "no difference shown" and give the counts.
 - **A label is wrong.** Every miss is read by hand, after the last run. A label is changed only if the papers contradict it, for both agents, and the
   change is listed in `results/CORRECTIONS.md`. The first score stays the main score.
 - **The model changed.** Its name is saved with every run, and both agents sit an exam on the same day.
+- **The clock.** The supplied checker waits 180 seconds per case. The free token limit of Q27 and O20 makes every call wait about half a minute, so for these two
+  the checker is told to wait 900 seconds, for both agents.
 - **The author has habits.** The same AI model wrote both blind exams. A third author could ask things that neither covers.
 
 ## When it ends

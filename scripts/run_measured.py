@@ -77,6 +77,8 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
         ]
     if stage == "prompts3":
         return [[PY, "experiments/prompts.py", "--round", "3", *common, "--approach", a] for a in ("static", "manual", "automatic")]
+    if stage == "evolving":  # R03: what changed for the investigation after the corrected reply and the meeting
+        return [[PY, "experiments/investigation.py", "run", *common, "--case", "R03", "--approach", "iterative", "--retrieval", "plain"]]
     if stage == "sealed":
         return [["scripts/run_common.sh", phase, "sealed", who] for who in ("baseline", "agent")]
     if stage == "common":
@@ -109,13 +111,22 @@ def cells(stage: str, phase: str, profile: str = "main", trials: tuple | list = 
 def quota_errors(profile: str) -> int:
     log = config.STATE_DIR / "api_usage.jsonl"
     # A per-minute limit clears by itself; only a daily one ends the session.
-    return sum(f'"profile": "{profile}"' in line and "HTTP 429" in line and "PerDay" in line for line in log.open()) if log.exists() else 0
+    return (
+        sum(f'"profile": "{profile}"' in line and "HTTP 429" in line and ("PerDay" in line or "per day" in line) for line in log.open())
+        if log.exists()
+        else 0
+    )
 
 
 def saved_runs(cell: list[str]) -> set[Path]:
     """Raw files of this cell's experiment only: another runner may be saving at the same time."""
     own = Path(cell[1]).stem.rstrip("s") if cell[0] == PY else "none"  # "prompts" also saves under prompt_optimisation
     return {p for folder in (config.RESULTS_DIR / "raw").glob(f"{own}*") for p in folder.rglob("*.json")}
+
+
+def patience(profile: str) -> dict:
+    """More time per exam case where the token limit of a free tier makes each call wait. The checker takes it as its own option."""
+    return {"VAIDH_CHECK_SECONDS": "900", "VAIDH_TIME_LIMIT": "880"} if config.PROFILES[profile].tpm else {}
 
 
 def exam_file(cell: list[str], profile: str) -> Path | None:
@@ -173,7 +184,9 @@ def main() -> None:
             for attempt in range(3):
                 before, started, known = quota_errors(args.profile), time.time(), saved_runs(cell)
                 exam = exam_file(cell, args.profile)
-                run = subprocess.run(cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": args.profile})
+                run = subprocess.run(
+                    cell, cwd=ROOT, env={**os.environ, "PYTHONPATH": "src", "VAIDH_PROFILE": args.profile, **patience(args.profile)}
+                )
                 refused = quota_errors(args.profile) - before
                 outages = results.mark_outages(sorted(saved_runs(cell) - known))
                 if exam and exam.exists() and (refused or interrupted(exam)):

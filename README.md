@@ -44,6 +44,9 @@ crash when a model sent a list where a word belongs. [docs/GUARANTEES.md](docs/G
 
 G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Flash. Models are never pooled.
 
+These are the numbers of `freeze-8`. The submitted version, `freeze-9`, was built from its misses and is measured from 24 to 27 December on new sealed exams. What we
+expect was [written down before](experiments/sealed/PLAN.md); the results are added here when every run has ended, also where we were wrong.
+
 | Question | Result |
 |---|---|
 | 12 common cases, simple agent and ours | G35: 9 and **11** of 12. DS: 10 and **11** of 12 |
@@ -121,7 +124,8 @@ Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
 | `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | Main measured model |
 | `flash31` | `gemini-3.1-flash-lite` (Google AI Studio, free tier) | Second measured model, a smaller sibling |
 | `alt` | `deepseek-v4.1-flash:free` (Token Harbor), hidden reasoning off | Third measured model, and the app's default |
-| `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison |
+| `qwen`, `oss20` | `qwen/qwen3.8-27b`, `openai/gpt-oss-20b` (Groq, free tier) | Two open models of other families, for the sealed exam |
+| `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison, and editor of the third prompt round |
 | `dev`, `local` | `deepseek-v4-flash:free`, Ollama | Development, spare |
 
 A comparison is always made within one model. Results of different models are listed separately and never averaged together.
@@ -154,7 +158,7 @@ quota ends, so the same command continues later.
 | A sealed matter of about thirty papers, and a third sealed story | `memory_long`, `workflow_sealed` |
 | Task 1: four orchestration approaches on five cases; the same plan with one or four workers | `orchestration parallelism` |
 | Task 2: four memory strategies; a second model with the memory fixed; lessons from failed jobs | `memory memory_model learn experience` |
-| Task 3: three investigation strategies, both retrieval profiles; what the reading adds, without a model | `investigate score retrieval` |
+| Task 3: three investigation strategies, both retrieval profiles; what the reading adds, without a model; the evolving question R03 | `investigate score retrieval evolving` |
 | Task 4: three workflow strategies with failure and restart | `workflow` |
 | Task 5: optimise, then compare three prompt conditions on frozen cases, three rounds | `optimise prompts optimise2 prompts2 optimise3 prompts3` |
 | Task 5: four evaluators on frozen traces | `evaluators` |

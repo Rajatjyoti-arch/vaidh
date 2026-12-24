@@ -259,6 +259,21 @@ def test_runner_loads_only_listed_context_and_records_metrics(tmp_path, monkeypa
     capsys.readouterr()
 
 
+def test_the_evolving_question_sees_the_corrected_reply_as_current_and_the_old_one_as_replaced(tmp_path, monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("investigation", config.REPO_ROOT / "experiments/investigation.py")
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    monkeypatch.setattr(config, "RESULTS_DIR", tmp_path / "results")
+    seen = []
+    monkeypatch.setattr(runner, "LLM", lambda *a, **k: FakeLLM(lambda messages: seen.append(messages[-1]["content"]) or scripted(messages)))
+    session = runner.make_session(runner.question("R03"), FakeLLM([]), "x")
+    replies = {d["version"]: d["status"] for d in session.workspace.documents() if d["doc_id"] == "matter-a-response"}
+    assert replies == {"v1": "superseded", "v2": "current"}
+    runner.main(["run", "--case", "R03", "--approach", "iterative", "--retrieval", "plain"])
+    assert any("28 March 2026" in text and "30 March 2026" in text for text in seen)  # both dates, so that the change can be told
+    capsys.readouterr()
+
+
 def test_decorated_item_ids_still_reach_their_finding():
     assert [research._short_id(v) for v in ("P1", "ITEM P1", "item c12", "CLAIM Q3:", None)] == ["P1", "P1", "C12", "Q3", "None"]
 

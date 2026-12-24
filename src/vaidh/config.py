@@ -51,11 +51,11 @@ PROFILES = {
         # Without its hidden reasoning the same prompt took 9 seconds and 1,281 tokens instead of 57 seconds and 9,841, and passed the
         # same practice exam.
         ModelProfile("alt", _HARBOR, "TokenHarbour_API_KEY", "deepseek-v4.1-flash:free", 55, thinking="none"),
-        # Independent judge. All models here: 100 requests a day each, 8,000 tokens a minute.
-        ModelProfile("judge", _GROQ, "GROQ_API_KEY", "openai/gpt-oss-120b", 5, tpm=8000),
+        # Independent judge. Free limits of each model here: 100 requests and 200,000 tokens a day, 10 requests and 8,000 tokens a minute.
+        ModelProfile("judge", _GROQ, "GROQ_API_KEY", "openai/gpt-oss-120b", 10, tpm=8000),
         # Two open models of other families, for the sealed exam only.
-        ModelProfile("qwen", _GROQ, "GROQ_API_KEY", "qwen/qwen3.8-27b", 5, tpm=8000),
-        ModelProfile("oss20", _GROQ, "GROQ_API_KEY", "openai/gpt-oss-20b", 5, tpm=8000),
+        ModelProfile("qwen", _GROQ, "GROQ_API_KEY", "qwen/qwen3.8-27b", 10, tpm=8000),
+        ModelProfile("oss20", _GROQ, "GROQ_API_KEY", "openai/gpt-oss-20b", 10, tpm=8000),
         ModelProfile(
             "local",
             os.environ.get("VAIDH_OLLAMA_URL", "http://localhost:11434") + "/v1",
@@ -73,6 +73,8 @@ PRICES = {
     "gemini-3.5-flash-lite": (0.30, 2.50, "https://ai.google.dev/gemini-api/docs/pricing"),
     "gemini-3.1-flash-lite": (0.25, 1.50, "https://ai.google.dev/gemini-api/docs/pricing"),
     "openai/gpt-oss-120b": (0.33, 0.71, "https://console.groq.com/docs/models"),
+    "qwen/qwen3.8-27b": (0.80, 4.00, "https://console.groq.com/docs/models"),
+    "openai/gpt-oss-20b": (0.17, 0.36, "https://console.groq.com/docs/models"),
     "deepseek-v4.1-flash:free": (0.30, 1.20, "https://tokenharbor.ai/v1/models, peak price of the paid route"),
     "deepseek-v4-flash:free": (0.44, 1.32, "https://tokenharbor.ai/v1/models, peak price of the paid route"),
 }
