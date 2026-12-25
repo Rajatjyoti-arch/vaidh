@@ -70,7 +70,7 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | A paper confirms only a date that stands in it | an order could lend its rank to a date that only an e-mail named | "not confirmed", with the reason | yes | freeze-9 | `7766972` |
 | Let the attacking model lie | on 9 of 3,000 days an invented date, saved as a fact with the order as its source, was reported as proved | 0 of 3,000: what a model saved proves nothing by itself | yes | freeze-9 | `7766972`, `checks._vouched` |
 
-`review.sh` uses new random numbers every time. On its first run in a fresh copy it found one more crash in 3,000 days, in a function that was an hour old: the owner of a
+`start.py review` uses new random numbers every time. On its first run in a fresh copy it found one more crash in 3,000 days, in a function that was an hour old: the owner of a
 task was an object (`31dc17e`). 760,000 further days were clean, and 200,000 more after the attack had learned to lie.
 
 The same damaged replies were then sent all the way to the page of the app: 4 of 2,000 answers ended with an error, a plan whose arguments were a single word. Now none

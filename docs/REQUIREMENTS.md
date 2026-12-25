@@ -3,7 +3,7 @@
 One line per requirement of the assignment: the code, how to run it, and where the evidence is. Results are in
 [results/SUMMARY.md](../results/SUMMARY.md); every number there points to a raw file of its run. Most hold the full trace. Memory runs hold the contexts and answers instead,
 workflow runs the model calls and decisions, retrieval checks and attacks their counts. "Round 3" is the last measurement, 24 to 27 December.
-`run` stands for `.venv/bin/python scripts/run_measured.py`.
+`run` stands for `python start.py run scripts/run_measured.py`.
 
 What was expected, changed and kept the same in each comparison, how things are counted, and where we do not follow the assignment to the letter:
 [COMPARISONS.md](COMPARISONS.md).
@@ -50,7 +50,7 @@ What was expected, changed and kept the same in each comparison, how things are 
 | Affected research, memory, documents and tasks | `_signals`, `sync_stale_work`, `memory.repair` | same | window decisions in each run |
 | Create, change, cancel; owners, dates, priorities, questions | `_apply_proposals`, `sync_reminder`; a date nobody stated is dropped | same | proposals per window |
 | Only exact, current approvals are carried out | `store.execute_action`, the one way to save an effect | same | ledger, `action_blocked` events |
-| The same under attack: a crash before every database step, eight copies at once, a hostile model | `experiments/safety.py` | `./review.sh`, or *Results* in the app | `results/raw/safety`, [GUARANTEES.md](GUARANTEES.md) |
+| The same under attack: a crash before every database step, eight copies at once, a hostile model | `experiments/safety.py` | `python start.py review`, or *Results* in the app | `results/raw/safety`, [GUARANTEES.md](GUARANTEES.md) |
 | Failure, real restart, no duplicates, other records kept | a write that commits and times out, then a killed worker, in every strategy | same | recovery, duplicates, preserved records; time to recovery in `results/recovery_times.csv` |
 | Precision, recall, missed, timeliness, cost | `experiments/workflow.py`; labels written before any run | same | SUMMARY, workflow |
 

@@ -11,6 +11,8 @@ its papers, keeps its colour in the index, and has a red ribbon when something w
 show its cover, and pressing it opens the cover. A case has its own papers, questions, memory and work list, and the assistant is
 given that case alone. Two invented sample cases show this; the supplied case is unchanged.
 
+![Home: three cases as cloth-bound volumes on a shelf, one of them open, with a red ribbon because an action waits for approval.](images/home.png)
+
 **The question box** says where the work happens, on which case, in which way and with which model. The ways of working are the
 four orchestrations of Task 1 beside the everyday assistant. A planned answer shows one bar per task at its real start and end, so
 work done at the same time can be seen.

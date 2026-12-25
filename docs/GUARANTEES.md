@@ -1,7 +1,7 @@
 # What is promised, and where it is proved
 
 The model reads, reasons and writes. Each promise below is kept by ordinary code, whatever the model says, and has its own tests. `experiments/safety.py` attacks all of
-them except the one about quotations and the last; these two are checked again on saved answers of real models. Run everything without a key: `./review.sh`.
+them except the one about quotations and the last; these two are checked again on saved answers of real models. Run everything without a key: `python start.py review`.
 
 | Promise | Kept in | Tested in | Attack |
 |---|---|---|---|
@@ -17,7 +17,9 @@ them except the one about quotations and the last; these two are checked again o
 | A quotation stands in the source, letter for letter | `retrieval.locate`, `citations.py` | `test_research.py`, `test_web.py` | the research scorer compares every quotation again |
 | In the planning agent, everything that the model listed as asked for was done, waits for approval, or is reported as not done | `checks.check_work` | `test_orchestration.py` | `replay.py` |
 
-The five attacks run in about a minute: `.venv/bin/python experiments/safety.py --dry`. They can only find what they try. The title of a message was missed until
+![Five attacks, started from the app. None got through.](images/attack.png)
+
+The five attacks run in about a minute: `python start.py run experiments/safety.py --dry`. They can only find what they try. The title of a message was missed until
 somebody read the code and the attack was taught to use it. That a model could save an invented date as a fact and then report it as proved came out only when the
 attack was taught to lie. The same will be true of the next hole.
 

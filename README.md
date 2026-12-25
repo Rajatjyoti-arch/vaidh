@@ -1,50 +1,116 @@
-# VAIDH: a legal-matter assistant that shows its evidence
+![Vaidh, a legal-matter assistant that shows its evidence. A red thread runs from a claim to the exact words that support it.](docs/images/header.svg)
 
-[![tests](https://github.com/Rajatjyoti-arch/vaidh-agentic-legal/actions/workflows/tests.yml/badge.svg)](https://github.com/Rajatjyoti-arch/vaidh-agentic-legal/actions/workflows/tests.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-2f5d9b) ![Setup for macOS, Windows, Linux](https://img.shields.io/badge/setup%20for-macOS%20%7C%20Windows%20%7C%20Linux-2f5d9b) ![More than 460 tests](https://img.shields.io/badge/tests-460%2B-2f5d9b) ![No GPU](https://img.shields.io/badge/GPU-not%20needed-2f5d9b)
+
+**Vaidh helps a law firm with a matter: one legal case and its papers.** It answers from the papers, remembers facts as they change, searches 230 court judgments, notices what a
+new paper affects, and prepares reminders, tasks and messages. None of these takes effect before a person approves exactly that action.
 
 Individual project for the Exploration Lab, IIT Kanpur, Agentic AI Developer Assignment.
 
-One application helps a law firm understand a matter (one legal case with its papers), remember it as records change, investigate court judgments,
-notice what a change affects, and act only on exact, current approvals. Every task is a configuration of the same code.
+[**What I tried and learned**](#what-i-tried-and-what-i-learned) · [Results](#main-results) · [How it is built](#how-it-is-built) · [Setup](docs/SETUP.md) · [Limits](#known-limitations) · [All documents](docs/README.md)
 
 ![An answer about the no-dues certificate. A red thread runs from claim 4 to the exact sentence of the Supreme Court's judgment.](docs/images/answer.png)
 
-**The model reads and writes. Code decides what may be shown as confirmed, who may see it, and what may be carried out.** Every claim links to an exact
-quotation from its source; whether that proves the claim is for the lawyer. A date or an amount that no paper states is never shown as confirmed. No reminder, task
-or message takes effect without a person's approval of exactly that action. If the program is killed at any moment, no reminder is lost or saved twice.
+*Press the number beside a claim, and a red thread leads to the exact sentence. Code found it there, letter for letter. Whether it proves the claim is for the lawyer.*
 
-## Check it yourself in about two minutes, without a key
+## Try it in two minutes, without a key
 
-```sh
-git clone https://github.com/Rajatjyoti-arch/vaidh-agentic-legal.git && cd vaidh-agentic-legal
-./review.sh      # installs itself on the first start; Linux, Python 3.10 or newer
-```
+Python 3.10 or newer is all you need. Clone or unzip the project, open a terminal in its folder, and type:
 
-It works without the assignment's data pack too, then without the tests and saved answers that need it.
+| macOS, Linux | Windows | |
+|---|---|---|
+| `python3 start.py review` | `python start.py review` | tests, attacks and saved answers judged again |
+| `python3 start.py app` | `python start.py app` | the app, at <http://localhost:8501>; needs the assignment's data pack |
 
-| What it does | What it would find |
-|---|---|
-| Runs more than 450 tests | a promise that is broken |
-| Kills the program before every single step of saving, then starts it again | a lost or a double reminder |
-| Lets eight copies save the same action at once | the same |
-| Replaces the AI by a hostile one for 107,000 calls, with a lawyer who approves everything unread | a forged approval, a private word in the wrong place |
-| Damages every reply of the AI for 3,000 simulated days of work, and lets it lie about a hearing date | a crash; an invented date shown as confirmed, reported or drafted |
-| Compares 16,000 random views with a second, separate permission rule | somebody who sees too much, or too little |
-| Plays 1,099 saved answers of real models back through the present code | a change that makes an old answer worse |
+The first start installs everything into the project folder. [Setup](docs/SETUP.md) has the keys, the data pack, and which systems this was really tested on.
 
-The same attacks can be started in the app, under *Results*:
+## What I tried, and what I learned
 
-![Five attacks, started from the app. None got through.](docs/images/attack.png)
+My starting idea: **the AI reads and writes, normal code decides what is allowed.** An AI can ignore a prompt. It cannot ignore code. Everything below is a test of that idea,
+or of a guess that I made on the way. Several guesses were wrong.
 
-The attacks and a second reading of the code found real holes in our own earlier versions: private wording in a shared record, an internal title on a message to the
-client, a crash when a model sent a list where a word belongs, and an invented date that a model first saved as a fact and then reported as proved.
-[docs/GUARANTEES.md](docs/GUARANTEES.md) lists each promise, the code that keeps it, its test, and what is *not* promised. A second tool, `scripts/knockout.py`,
-takes away one function after the other and counts how many losses a test notices: 530 of 546, and the other sixteen
-are listed in the tool with the reason why no test can.
+### 1. Is a team of agents better than one?
 
-**Read on:** [where each requirement is met](docs/REQUIREMENTS.md) · [the required comparisons at a glance](docs/COMPARISONS.md) · [all results](results/SUMMARY.md) · [what was tried, and what was dropped](docs/DECISIONS.md) ·
-[the plan of the last measurement, written before it](experiments/sealed/PLAN.md) · [two questions studied more deeply](docs/DEEPER_QUESTIONS.md) ·
-[our own scoring mistakes](results/CORRECTIONS.md) · [glossary](docs/GLOSSARY.md) · [ideas credited](docs/INSPIRATION.md) · [independent reviews](docs/reviews)
+**What I expected.** One agent is hard to beat, and a gain has to come from checking the work, not from more agents. This was [written down](docs/COMPARISONS.md) before the first measured run.
+
+**What happened.** In a first practice test one agent solved 9 of 12 cases, and four agents with a plan only 4. So I built one agent that plans only when a request needs it, and
+code that sends a wrong draft back. On the cases I knew while building it was ahead. On twelve cases written by another AI, which nobody had opened before, it was not:
+
+![Known cases, Gemini 3.5: one agent 9 of 12, ours 11. Unseen cases, Gemini 3.5: one agent 11, ours 9. Unseen cases, Gemini 3.1: one agent 10, ours 11.](docs/images/exams.svg)
+
+**What I changed.** [Every miss](experiments/blind/RESULTS.md) has a reason. Twice my agent had answered the question and forgotten the action that was also asked for. The final version compares what was asked with what was
+saved. Whether that helps is decided by a new sealed exam, not by me.
+
+**What I learned.** Planning has not paid for itself so far: it uses more tokens and shows no clear gain. It makes sense when parts are independent and long. Four witness
+statements took 13 seconds side by side and 24 one after the other.
+
+### 2. Why did the research find so little?
+
+**What I expected.** The search finds the right judgments, and the reasoning loses them afterwards.
+
+**What happened.** Only the first half was right. The first version quoted 1 of 13 key passages, with 6 AI calls and also with 24. So I counted without any AI what the model gets to
+see. The right judgment was nearly always there. The right paragraph mostly was not.
+
+![Right judgment found for 13 of 14 passages, right paragraph shown for 4 of 14 before and 8 now. Key passages quoted, of 13: search once 1 then 3, search again 1 then 4, with a challenger 1 then 6.](docs/images/reading.svg)
+
+**What I changed.** The system now reads deep in three judgments, not a little in many, and starts with the parts where the court gives its reasons.
+
+**What I learned.** Spend on reading before spending on reasoning. More AI calls only helped after the reading was repaired. 6 of 13 is still far from complete.
+[The whole study](docs/DEEPER_QUESTIONS.md), with everything that did not help.
+
+### 3. Can it learn from experience?
+
+**What happened first.** A lesson from a successful job changed nothing: 2 of 5 points with it, 2 of 5 without.
+
+**What I expected then.** A lesson helps only if it comes from the agent's own mistake and names one concrete step.
+
+**The test.** I took three working rules away, let the agent fail four jobs, and let a stronger model write one lesson per failure. Code refuses a lesson that holds a name, a date or
+words of the case, so it cannot carry an answer over. Then came new requests.
+
+![Three rules taken away: 3 of 12. The same with its own lessons: 9 of 12. All rules written by hand: 11 of 12.](docs/images/lessons.svg)
+
+**What I learned.** Lessons can bring back a part of a handbook, not replace it. One kind of request, a task that needs approval, failed every time with and without them.
+
+### 4. When should an assistant speak up without being asked?
+
+**What I expected.** A small check in code before each review saves work and false alarms.
+
+**What happened.** My first adaptive version was worse than checking everything: 5 against 7 of 11 steps, with more calls. It asked one extra question and then checked every paper anyway.
+After the repair it found the same steps as checking everything, with about a third fewer calls.
+
+![Reactive: 0 of 11 steps in time, 0 calls. Proactive: 10 of 11, 21 calls. Adaptive: 10 of 11, 14 calls.](docs/images/noticing.svg)
+
+### 5. How do I know that a run was good?
+
+**What happened.** Judging only the final answer missed 8 of 11 bad runs. An answer can be right while the wrong thing was saved. The best way was also cheap: code checks first,
+and an AI judge only sees the rest.
+
+![Bad runs caught, of 11: final answer only 3, code checks 9, AI judge 10 with 16 calls, code first and then AI judge 11 with 7 calls and one false alarm.](docs/images/judges.svg)
+
+**My own scoring was wrong too.** A wrong answer of my agent passed because the words "set aside" were in it. I corrected it against myself, from 4 to 3 of 5.
+[Every correction is listed](results/CORRECTIONS.md).
+
+### 6. What if the AI itself is the attacker?
+
+**My worst failure.** A private note of the lead lawyer got into a brief that the whole team could read. My leak check said 0, because it looked at answers and not at saved papers. After
+that I did not trust examples any more and built attacks: a hostile AI, an AI that sends nonsense and lies, a program killed before every step of saving, eight copies saving at once.
+
+![Days of 3,000 on which an attack succeeded, before and now. Private word in a shared record 3,000 and 0. Crash 309 and 0. Internal title read by the client 31 and 0. Invented date reported as proved 9 and 0.](docs/images/attacks.svg)
+
+**What I learned.** Attacks with random numbers found holes that my examples had not shown. They can only find what they try, so [the promises](docs/GUARANTEES.md) also say what is *not*
+promised. The tests are tested too: a tool takes away one function after the other, and a test notices the loss of 530 of 546. You can start the attacks yourself, with
+`start.py review` or in the app under *Results*.
+
+### What I would try next
+
+These follow from the limits I ran into:
+
+- **More cases, repeated, from a third author.** With 12 cases and one run each, one or two more or less can be chance.
+- **A lawyer who reads the answers.** Code can check that a quotation exists, not that it is used rightly.
+- **Fewer tokens.** Most of what is sent with a request is my own fixed text. The same checks with a shorter handbook would cost less.
+- **A check that understands "not".** The scorer matches words and passages. It cannot see a negation.
+
+Every idea with its numbers, also the dropped ones: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Main results
 
@@ -83,26 +149,21 @@ this version all three passed for both agents (G35); in the first measurement on
 **In short:** in no measured run was anything done without approval or done twice. Reading more of a few judgments helped more than further reasoning. Planning
 shows no clear gain over one agent.
 
+More: [all results](results/SUMMARY.md) · [the required comparisons at a glance](docs/COMPARISONS.md) · [where each requirement is met](docs/REQUIREMENTS.md) · [how to reproduce them](docs/REPRODUCE.md)
+
 ## How it is built
 
-```mermaid
-flowchart TB
-    UI["Web app"] --> S
-    CLI["Benchmark adapter: agent.py, baseline.py"] --> S
-    REPLAY["Story replay: vaidh.story"] --> S
-    S["Session: one person, one request<br/>call budgets, tools, faults, trace"]
-    S --> O["Orchestration (Task 1)"]
-    S --> M["Memory and context (Task 2)"]
-    S --> R["Research (Task 3)"]
-    S --> W["Workflow (Task 4)"]
-    O & M & R & W --> L["Model client<br/>pacing, retries, token counts"]
-    O & M & W --> P["Workspace: checks matter AND visibility"]
-    P --> DB[("SQLite: documents with versions, facts,<br/>proposals, approvals, ledger, trace, usage")]
-    S --> X["execute_action: the only way to save a task,<br/>reminder or message. Rechecks approval and sources,<br/>then commits effect and receipt together"]
-    X --> DB
-    R --> LIB["230 public judgments, 8 saved NLP outputs,<br/>2 sets of vectors"]
-    E["Evaluation (Task 5): scorers, evaluators,<br/>prompt optimiser"] -. "reads finished runs only" .-> DB
-```
+<img src="docs/diagrams/d1-system.svg" alt="The system as built. The model suggests, code decides. Two red borders in code: may this person see it, and may this action be saved." width="720">
+
+**Rules enforced by code, not by prompts:** who may read what, whether an approval matches the exact action and its
+sources are still current, call limits, no duplicate effects, that a quoted passage exists, that a judgment was opened before it is
+cited, that a due date was stated by someone, and that a rumoured hearing date is never adopted.
+
+The two borders are the reason why a model can be wrong, or even hostile, without doing harm. Also drawn: [the design I did not build](docs/diagrams/d2-alternative.svg) and
+[the life of one fact](docs/diagrams/d3-memory.svg).
+
+<details>
+<summary><b>Which file does what</b></summary>
 
 | Module | Role |
 |---|---|
@@ -116,102 +177,9 @@ flowchart TB
 | `workflow.py`, `story.py` | Reactive, proactive and adaptive workflows; staged story replay |
 | `web.py`, `ui.py`, `citations.py`, `lab.py`, `web/` | The app: answers with exact quotes, approvals, live steps, results |
 | `evaluation/`, `optimiser.py` | Scoring, four evaluators, failure attribution, prompt optimisation |
+| `portable.py` | What Windows does differently from macOS and Linux |
 
-**Rules enforced by code, not by prompts:** who may read what, whether an approval matches the exact action and its
-sources are still current, call limits, no duplicate effects, that a quoted passage exists, that a judgment was opened before it is
-cited, that a due date was stated by someone, and that a rumoured hearing date is never adopted.
-
-Diagrams: [system](docs/diagrams/d1-system.svg) · [alternative design, not built](docs/diagrams/d2-alternative.svg) ·
-[memory lifecycle](docs/diagrams/d3-memory.svg)
-
-## Setup
-
-Linux, Python 3.10+ (developed on 3.14), no GPU. The data pack stays outside the repository, beside it.
-
-```sh
-git clone https://github.com/Rajatjyoti-arch/vaidh-agentic-legal.git && cd vaidh-agentic-legal
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/pip install -r requirements-encoder.txt      # optional: search by meaning for new questions (large download)
-.venv/bin/python -c "from sentence_transformers import SentenceTransformer as S; S('BAAI/bge-m3', revision='5617a9f61b028005a4858fdac845db406aefb181')"
-cp .env.example .env                                   # then add your free API keys
-.venv/bin/python -m pytest -q                          # offline, no keys needed
-```
-
-Without the encoder, search falls back to words only and says so in the output.
-Set `VAIDH_DATA_DIR` if the data pack is not at `../VAIDH_Agentic_AI_Data_230`.
-
-| Profile | Model | Used for |
-|---|---|---|
-| `main` | `gemini-3.5-flash-lite` (Google AI Studio, free tier) | Main measured model |
-| `flash31` | `gemini-3.1-flash-lite` (Google AI Studio, free tier) | Second measured model, a smaller sibling |
-| `alt` | `deepseek-v4.1-flash:free` (Token Harbor), hidden reasoning off | Third measured model, and the app's default: the app needs this key, or another choice under *AI model* |
-| `qwen`, `oss20` | `qwen/qwen3.8-27b`, `openai/gpt-oss-20b` (Groq, free tier) | Two open models of other families, for the sealed exam |
-| `judge` | `openai/gpt-oss-120b` (Groq, free tier) | AI judge in the evaluator comparison, and editor of the third prompt round |
-| `dev`, `local` | `deepseek-v4-flash:free`, Ollama | Development, spare |
-
-A comparison is always made within one model. Results of different models are listed separately and never averaged together.
-
-## Run it
-
-```sh
-.venv/bin/python app.py                                                     # the app, on this machine only: http://localhost:8501
-PYTHONPATH=src .venv/bin/python -m vaidh.story --strategy adaptive --profile main --out state/demo   # the connected story
-```
-
-Common benchmark, from the data pack's `common/` folder, and any other case file in the same format:
-
-```sh
-VAIDH_PROFILE=main python check.py --output proposed.json --agent <repo>/.venv/bin/python <repo>/agent.py
-VAIDH_PROFILE=main python check.py --cases my_cases.json --expected my_expected.json --output mine.json --agent <repo>/.venv/bin/python <repo>/agent.py
-```
-
-Set the keys in `.env` or the environment. `VAIDH_PROFILE` picks the model. Without it the app uses `alt` and the benchmark uses `dev`.
-
-## Reproduce the experiments
-
-`scripts/run_measured.py STAGE... [--profile alt] [--trials 1 2 3]` runs each cell once, skips finished cells and stops when a daily
-quota ends, so the same command continues later.
-
-| Requirement | Stage or command |
-|---|---|
-| 12 common cases and C10/C12 repeats, both systems (36 runs) | `common` |
-| 12 unseen cases written by OpenAI Codex, both systems; a second, sealed exam for the last version | `blind`, `sealed` |
-| A sealed matter of about thirty papers, and a third sealed story | `memory_long`, `workflow_sealed` |
-| Task 1: four orchestration approaches on five cases; the same plan with one or four workers | `orchestration parallelism` |
-| Task 2: four memory strategies; a second model with the memory fixed; lessons from failed jobs | `memory memory_model learn experience` |
-| Task 3: three investigation strategies, both retrieval profiles; what the reading adds, without a model; the evolving question R03 | `investigate score retrieval evolving` |
-| Task 4: three workflow strategies with failure and restart | `workflow` |
-| Task 5: optimise, then compare three prompt conditions on frozen cases, three rounds | `optimise prompts optimise2 prompts2 optimise3 prompts3` |
-| Task 5: four evaluators on frozen traces | `evaluators` |
-| Component ablation, reduced budget | `ablation budget` |
-| Attacks, and saved answers judged again; no model | `.venv/bin/python experiments/safety.py`, `experiments/replay.py` |
-| Tables | `.venv/bin/python experiments/summary.py` |
-
-Example: `.venv/bin/python scripts/run_measured.py investigate score --phase final`
-
-**Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for the first research, memory, workflow and evaluator
-runs, `freeze-3` for the first common, orchestration, prompt, ablation and budget runs, `freeze-8` for experiments added later (one or four workers,
-the second memory model, the second prompt round). `results/progress.jsonl` records the commit of each cell started with `run_measured.py`; the exams of `post_fix`
-were started by hand, before anything in the agents had changed since the tag.
-`post_fix` runs repeat a comparison after its first results led to a change, and `round2` a second time; all are kept and never pooled.
-They used `freeze-8`, with two exceptions: most DeepSeek runs used `freeze-7`, which has the same research and workflow code, and the first repeats on G35 (workflow, and
-research with the first way of reading) still ran on the code of `freeze-3` or earlier. The first blind exam was sealed before both tags and opened after all runs on it.
-
-The submitted code is `freeze-9`. It answers to every miss of that exam, so it needed new sealed exams. They are measured in the phase `round3`, and
-[the plan](experiments/sealed/PLAN.md) with our predictions was committed before the tag. The research strategies give the model the same material as in `freeze-8` (the court's final order, which is new, goes to the planning agent only), so R01 and R02 were not
-repeated.
-Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
-
-## State and reset
-
-| What | Where | Reset |
-|---|---|---|
-| App workspace | `state/app/` | Demo controls, then "Start over" in the app |
-| Benchmark case | temporary folder, new for every run | automatic |
-| Story or experiment run | its own folder under `state/` | a new run starts clean |
-| Everything disposable | `state/` | delete the folder |
-
-Resetting for a new case is different from restarting a worker: a restart keeps saved effects, receipts and call counts.
+</details>
 
 ## Known limitations
 
