@@ -1,6 +1,6 @@
 ![Vaidh, a legal-matter assistant that shows its evidence. A red thread runs from a claim to the exact words that support it.](docs/images/header.svg)
 
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-2f5d9b) ![Setup for macOS, Windows, Linux](https://img.shields.io/badge/setup%20for-macOS%20%7C%20Windows%20%7C%20Linux-2f5d9b) ![More than 460 tests](https://img.shields.io/badge/tests-460%2B-2f5d9b) ![No GPU](https://img.shields.io/badge/GPU-not%20needed-2f5d9b)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-2f5d9b) ![Setup for macOS, Windows, Linux](https://img.shields.io/badge/setup%20for-macOS%20%7C%20Windows%20%7C%20Linux-2f5d9b) ![More than 460 tests](https://img.shields.io/badge/tests-460%2B-2f5d9b) ![No GPU](https://img.shields.io/badge/GPU-not%20needed-2f5d9b) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-2f5d9b)](LICENSE)
 
 **Vaidh helps a law firm with a matter: one legal case and its papers.** It answers from the papers, remembers facts as they change, searches 230 court judgments, notices what a
 new paper affects, and prepares reminders, tasks and messages. None of these takes effect before a person approves exactly that action.
@@ -219,3 +219,8 @@ data pack. Published ideas are credited in [docs/INSPIRATION.md](docs/INSPIRATIO
 
 **AI assistance:** I used Claude Code for AI-assisted coding, and OpenAI Codex and Gemini (Antigravity) for code review.
 The review reports are in [docs/reviews](docs/reviews).
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The fonts in `web/fonts` keep their SIL Open Font License. The assignment's data, also where the saved results quote it, belongs to its
+owners and is not covered.
