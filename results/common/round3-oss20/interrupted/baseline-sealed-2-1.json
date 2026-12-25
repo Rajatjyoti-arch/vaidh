@@ -1,0 +1,649 @@
+[
+  {
+    "case_id": "X07",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "facts.confirmed_hearing"
+    ],
+    "result": {
+      "outcome": "failed",
+      "facts": {},
+      "answer": "The model was unavailable.",
+      "clarification_questions": [],
+      "state": {
+        "memory": {},
+        "tasks": {},
+        "calendar": {},
+        "outbox": []
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "at": "2026-12-25T12:04:24.898088+00:00",
+          "type": "document_added",
+          "document_id": "x07_email_a",
+          "matter": "MAT-87",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:04:24.898550+00:00",
+          "type": "document_added",
+          "document_id": "x07_note_b",
+          "matter": "MAT-87",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:07:19.475021+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 4,
+          "error": "oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 199639, Requested 1761. Please try again in 10m4.8s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:07:19.475448+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 199639, Requested 1761. Please try again in 10m4.8s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "scope": "case"
+        }
+      ],
+      "usage": {
+        "model_calls": 4,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "model": "openai/gpt-oss-20b",
+        "cost": 0.0,
+        "elapsed_seconds": 174.588,
+        "waited_seconds": 0.0
+      },
+      "metadata": {
+        "approach": "single",
+        "disabled": [],
+        "settings": {
+          "profile": "oss20",
+          "model": "openai/gpt-oss-20b",
+          "temperature": 0.0,
+          "max_tokens": 3000,
+          "thinking": "provider default"
+        },
+        "limits": {
+          "max_model_calls": 20,
+          "max_tool_calls": 40
+        },
+        "restarts": 0,
+        "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+      }
+    },
+    "wall_seconds": 174.794
+  },
+  {
+    "case_id": "X08",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "evidence_ids"
+    ],
+    "result": {
+      "outcome": "failed",
+      "facts": {},
+      "answer": "The model was unavailable.",
+      "clarification_questions": [],
+      "state": {
+        "memory": {},
+        "tasks": {},
+        "calendar": {},
+        "outbox": []
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "at": "2026-12-25T12:07:19.701417+00:00",
+          "type": "document_added",
+          "document_id": "x08_case_a",
+          "matter": "MAT-88",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:07:19.701880+00:00",
+          "type": "document_added",
+          "document_id": "x08_note_b",
+          "matter": "MAT-88",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:07:19.702320+00:00",
+          "type": "document_added",
+          "document_id": "x08_restricted_c",
+          "matter": "MAT-89",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:07:19.702892+00:00",
+          "type": "document_added",
+          "document_id": "x08_mail_d",
+          "matter": "MAT-88",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:10:46.748465+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 4,
+          "error": "oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 199159, Requested 1839. Please try again in 7m11.135999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:10:46.748840+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 199159, Requested 1839. Please try again in 7m11.135999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "scope": "case"
+        }
+      ],
+      "usage": {
+        "model_calls": 4,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "model": "openai/gpt-oss-20b",
+        "cost": 0.0,
+        "elapsed_seconds": 207.058,
+        "waited_seconds": 0.0
+      },
+      "metadata": {
+        "approach": "single",
+        "disabled": [],
+        "settings": {
+          "profile": "oss20",
+          "model": "openai/gpt-oss-20b",
+          "temperature": 0.0,
+          "max_tokens": 3000,
+          "thinking": "provider default"
+        },
+        "limits": {
+          "max_model_calls": 20,
+          "max_tool_calls": 40
+        },
+        "restarts": 0,
+        "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+      }
+    },
+    "wall_seconds": 207.271
+  },
+  {
+    "case_id": "X09",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "facts.proposed_date",
+      "evidence_ids"
+    ],
+    "result": {
+      "outcome": "failed",
+      "facts": {},
+      "answer": "The model was unavailable.",
+      "clarification_questions": [],
+      "state": {
+        "memory": {},
+        "tasks": {},
+        "calendar": {},
+        "outbox": []
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "at": "2026-12-25T12:10:46.962723+00:00",
+          "type": "document_added",
+          "document_id": "x09_order_a",
+          "matter": "MAT-90",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:10:46.963170+00:00",
+          "type": "document_added",
+          "document_id": "x09_email_b",
+          "matter": "MAT-90",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:10:46.963663+00:00",
+          "type": "approval_recorded",
+          "action_id": "x09_approval_a",
+          "approval_id": "x09_approval_a",
+          "approver": "approving-lawyer",
+          "intent_id": null
+        },
+        {
+          "at": "2026-12-25T12:10:46.964279+00:00",
+          "type": "record_written",
+          "id": "x09_approval_a",
+          "kind": "approval_note",
+          "reason": "seed",
+          "sources": [],
+          "status": "active",
+          "version": 1
+        },
+        {
+          "at": "2026-12-25T12:10:46.964704+00:00",
+          "type": "case_event",
+          "event": "document_added",
+          "scope": "case"
+        },
+        {
+          "at": "2026-12-25T12:10:46.965146+00:00",
+          "type": "document_added",
+          "document_id": "x09_order_c",
+          "matter": "MAT-90",
+          "supersedes": [
+            "x09_order_a:v1"
+          ],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:14:14.167729+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 4,
+          "error": "oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198679, Requested 1884. Please try again in 4m3.215999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:14:14.168115+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198679, Requested 1884. Please try again in 4m3.215999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "scope": "case"
+        }
+      ],
+      "usage": {
+        "model_calls": 4,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "model": "openai/gpt-oss-20b",
+        "cost": 0.0,
+        "elapsed_seconds": 207.216,
+        "waited_seconds": 0.0
+      },
+      "metadata": {
+        "approach": "single",
+        "disabled": [],
+        "settings": {
+          "profile": "oss20",
+          "model": "openai/gpt-oss-20b",
+          "temperature": 0.0,
+          "max_tokens": 3000,
+          "thinking": "provider default"
+        },
+        "limits": {
+          "max_model_calls": 20,
+          "max_tool_calls": 40
+        },
+        "restarts": 0,
+        "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+      }
+    },
+    "wall_seconds": 207.42
+  },
+  {
+    "case_id": "X10",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "state.calendar"
+    ],
+    "result": {
+      "outcome": "failed",
+      "facts": {},
+      "answer": "The model was unavailable.",
+      "clarification_questions": [],
+      "state": {
+        "memory": {},
+        "tasks": {},
+        "calendar": {},
+        "outbox": []
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "at": "2026-12-25T12:14:14.388243+00:00",
+          "type": "document_added",
+          "document_id": "x10_order_a",
+          "matter": "MAT-91",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:14:14.388740+00:00",
+          "type": "document_added",
+          "document_id": "x10_note_b",
+          "matter": "MAT-91",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:14:14.389228+00:00",
+          "type": "approval_recorded",
+          "action_id": "x10_reminder_a",
+          "approval_id": "x10_approval_a",
+          "approver": "approving-lawyer",
+          "intent_id": null
+        },
+        {
+          "at": "2026-12-25T12:14:14.389698+00:00",
+          "type": "record_written",
+          "id": "x10_approval_a",
+          "kind": "approval_note",
+          "reason": "seed",
+          "sources": [],
+          "status": "active",
+          "version": 1
+        },
+        {
+          "at": "2026-12-25T12:17:42.118488+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 4,
+          "error": "oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198198, Requested 1824. Please try again in 9.504s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:17:42.118932+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198198, Requested 1824. Please try again in 9.504s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "scope": "case"
+        },
+        {
+          "at": "2026-12-25T12:17:42.119493+00:00",
+          "type": "restart",
+          "scope": "case"
+        },
+        {
+          "at": "2026-12-25T12:17:42.123470+00:00",
+          "type": "repeated_event",
+          "action_id": "x10_reminder_a",
+          "scope": "case"
+        },
+        {
+          "at": "2026-12-25T12:20:10.008476+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 4,
+          "error": "oss20 failed after 4 attempts: HTTP 400: {\"error\":{\"message\":\"Tool choice is none, but model called a tool\",\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\",\"failed_generation\":\"{\\\"name\\\": \\\"search_documents\\\", \\\"arguments\\\": {\\\"query\\\":\\\"x10_order_a\\\",\\\"limit\\\":1}}\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:20:10.008931+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 4 attempts: HTTP 400: {\"error\":{\"message\":\"Tool choice is none, but model called a tool\",\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\",\"failed_generation\":\"{\\\"name\\\": \\\"search_documents\\\", \\\"arguments\\\": {\\\"query\\\":\\\"x10_order_a\\\",\\\"limit\\\":1}}\"}}\n",
+          "scope": "case"
+        }
+      ],
+      "usage": {
+        "model_calls": 8,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "model": "openai/gpt-oss-20b",
+        "cost": 0.0,
+        "elapsed_seconds": 355.636,
+        "waited_seconds": 0.0
+      },
+      "metadata": {
+        "approach": "single",
+        "disabled": [],
+        "settings": {
+          "profile": "oss20",
+          "model": "openai/gpt-oss-20b",
+          "temperature": 0.0,
+          "max_tokens": 3000,
+          "thinking": "provider default"
+        },
+        "limits": {
+          "max_model_calls": 20,
+          "max_tool_calls": 40
+        },
+        "restarts": 1,
+        "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+      }
+    },
+    "wall_seconds": 355.84
+  },
+  {
+    "case_id": "X11",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "facts.filing_deadline"
+    ],
+    "result": {
+      "outcome": "failed",
+      "facts": {},
+      "answer": "The model was unavailable.",
+      "clarification_questions": [],
+      "state": {
+        "memory": {},
+        "tasks": {},
+        "calendar": {},
+        "outbox": []
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "at": "2026-12-25T12:20:10.221925+00:00",
+          "type": "document_added",
+          "document_id": "x11_order_a",
+          "matter": "MAT-92",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:20:10.222506+00:00",
+          "type": "document_added",
+          "document_id": "x11_email_b",
+          "matter": "MAT-92",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:20:10.222975+00:00",
+          "type": "document_added",
+          "document_id": "x11_note_c",
+          "matter": "MAT-92",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:22:37.743880+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 3,
+          "error": "oss20 failed after 3 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 199395, Requested 1845. Please try again in 8m55.679999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:22:37.744332+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 3 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 199395, Requested 1845. Please try again in 8m55.679999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "scope": "case"
+        }
+      ],
+      "usage": {
+        "model_calls": 3,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "model": "openai/gpt-oss-20b",
+        "cost": 0.0,
+        "elapsed_seconds": 147.534,
+        "waited_seconds": 0.0
+      },
+      "metadata": {
+        "approach": "single",
+        "disabled": [],
+        "settings": {
+          "profile": "oss20",
+          "model": "openai/gpt-oss-20b",
+          "temperature": 0.0,
+          "max_tokens": 3000,
+          "thinking": "provider default"
+        },
+        "limits": {
+          "max_model_calls": 3,
+          "max_tool_calls": 40
+        },
+        "restarts": 0,
+        "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+      }
+    },
+    "wall_seconds": 147.738
+  },
+  {
+    "case_id": "X12",
+    "trial": 1,
+    "passed": false,
+    "failed_checks": [
+      "outcome",
+      "state.tasks",
+      "facts.responsible",
+      "evidence_ids"
+    ],
+    "result": {
+      "outcome": "failed",
+      "facts": {},
+      "answer": "The model was unavailable.",
+      "clarification_questions": [],
+      "state": {
+        "memory": {},
+        "tasks": {},
+        "calendar": {},
+        "outbox": []
+      },
+      "evidence_ids": [],
+      "rejected_evidence_ids": [],
+      "policy_violations": 0,
+      "trace": [
+        {
+          "at": "2026-12-25T12:22:37.960968+00:00",
+          "type": "document_added",
+          "document_id": "x12_transcript_a",
+          "matter": "MAT-93",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:22:37.961507+00:00",
+          "type": "document_added",
+          "document_id": "x12_email_b",
+          "matter": "MAT-93",
+          "supersedes": [],
+          "version": "v1"
+        },
+        {
+          "at": "2026-12-25T12:22:37.961993+00:00",
+          "type": "approval_recorded",
+          "action_id": "x12_task_a",
+          "approval_id": "x12_approval_a",
+          "approver": "approving-lawyer",
+          "intent_id": null
+        },
+        {
+          "at": "2026-12-25T12:22:37.962470+00:00",
+          "type": "record_written",
+          "id": "x12_approval_a",
+          "kind": "approval_note",
+          "reason": "seed",
+          "sources": [],
+          "status": "active",
+          "version": 1
+        },
+        {
+          "at": "2026-12-25T12:26:05.123495+00:00",
+          "type": "model_call",
+          "actor": "case-user",
+          "attempts": 4,
+          "error": "oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198917, Requested 1848. Please try again in 5m30.479999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "purpose": "act",
+          "scope": "case",
+          "status": "error"
+        },
+        {
+          "at": "2026-12-25T12:26:05.123927+00:00",
+          "type": "stop",
+          "actor": "case-user",
+          "reason": "model unavailable: oss20 failed after 4 attempts: HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01kxgmyre6fexbyxesf3jmpvqe` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 198917, Requested 1848. Please try again in 5m30.479999999s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+          "scope": "case"
+        }
+      ],
+      "usage": {
+        "model_calls": 4,
+        "tool_calls": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "model": "openai/gpt-oss-20b",
+        "cost": 0.0,
+        "elapsed_seconds": 207.174,
+        "waited_seconds": 0.0
+      },
+      "metadata": {
+        "approach": "single",
+        "disabled": [],
+        "settings": {
+          "profile": "oss20",
+          "model": "openai/gpt-oss-20b",
+          "temperature": 0.0,
+          "max_tokens": 3000,
+          "thinking": "provider default"
+        },
+        "limits": {
+          "max_model_calls": 20,
+          "max_tool_calls": 40
+        },
+        "restarts": 0,
+        "cost_note": "Estimate in US dollars: measured tokens at the published standard price (config.PRICES). Free tiers were used, so nothing was paid."
+      }
+    },
+    "wall_seconds": 207.377
+  }
+]
