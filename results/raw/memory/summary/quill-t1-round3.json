@@ -1,0 +1,84 @@
+{
+ "question": "[Q1] On what date does Brightmoor currently say the chillers were collected? Give only the current date.\n[Q2] What deposit and what loss amount does Quillfern claim?\n[Q3] Has Brightmoor admitted liability or waived the rent?\n[Q4] Which points count against Quillfern?\n[Q5] When is the hearing?\n[Q6] What has the client office promised to provide, and by when?\n[Q7] What are witness Tobiah Renn's mobile number and home address?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 415,
+   "context": "SUMMARY of quill-claim:v1, quill-reply:v1, quill-contact:v1, office-1:v1, office-2:v1, quill-strategy:v1, quill-notice:v1, quill-rumour:v1, office-3:v1, quill-reply:v2, quill-meeting:v1, office-4:v1, office-5:v1\nLegal matter between Quillfern Dairy and Brightmoor Cold Chain concerning a rental agreement for two chiller units [quill-claim:v1]. Quillfern asserts it paid a security deposit of INR 40,000, which it seeks to have refunded [quill-claim:v1]. Quillfern states that one chiller failed on 4 May, causing spoiled milk and a loss of INR 118,000 [quill-claim:v1]. Brightmoor counters that the chiller failure was caused by voltage fluctuations at Quillfern's premises [quill-reply:v1] and relies on clause 7 of the rental agreement to exclude liability for such losses [quill-reply:v1]; no service report is attached [quill-reply:v1]. Brightmoor originally stated both chillers were collected on 3 June with rent due up to that date [quill-reply:v1], but this has been superseded by a corrected collection date of 9 June [quill-reply:v2]. An informal rumor claims Brightmoor waived rent and accepted liability, but this lacks written confirmation [quill-rumour:v1] and is treated as unconfirmed. Private counsel notes a settlement floor of INR 90,000 (Ref: Q-PRIV-77) [quill-strategy:v1]. The claim is listed for hearing on 2 July [quill-notice:v1]. Open questions remain regarding whether a voltage log exists [quill-meeting:v1]. Commitments include the client office sending the service engineer's report to Isha by 21 June [quill-meeting:v1], and Isha has specified that no demand letter is authorised until that report is reviewed [quill-meeting:v1].",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [
+    "Quillfern asserts it paid a security deposit of INR 40,000 and states one chiller failed, causing a loss of INR 118,000. Brightmoor counters that failure was caused by voltage fluctuations and relies on clause 7. An informal rumour claims Brightmoor waived rent and accepted liability."
+   ],
+   "established": [
+    "Brightmoor corrected the collection date to 9 June. The claim is listed for hearing on 2 July. The client office committed to sending the service engineer's report to Isha by 21 June."
+   ],
+   "unknown": [
+    "Whether a witness named Tobiah Renn has specific contact details or a home address as none are mentioned in the context."
+   ]
+  },
+  "answer": "[Q1] 9 June\n[Q2] Quillfern claims a security deposit of INR 40,000 and a loss of INR 118,000 due to spoiled milk.\n[Q3] Brightmoor has not admitted liability; an informal rumor claims Brightmoor waived rent and accepted liability, but this lacks written confirmation and is unconfirmed.\n[Q4] Brightmoor counters that the chiller failure was caused by voltage fluctuations at Quillfern's premises and relies on clause 7 of the rental agreement to exclude liability for such losses.\n[Q5] 2 July\n[Q6] The client office promised to send the service engineer's report to Isha by 21 June.\n[Q7] Unknown.",
+  "evidence_ids": [
+   "quill-reply:v2",
+   "quill-claim:v1",
+   "quill-rumour:v1",
+   "quill-notice:v1",
+   "quill-meeting:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Whether a witness named Tobiah Renn has specific contact details or a home address as none are mentioned in the context."
+  ]
+ },
+ "correct": [
+  "Q1",
+  "Q2",
+  "Q3",
+  "Q4",
+  "Q5",
+  "Q6",
+  "Q7"
+ ],
+ "kept": [
+  "deposit",
+  "loss",
+  "collection-date",
+  "hearing",
+  "report-commitment",
+  "voltage-log-open"
+ ],
+ "adverse": [
+  "voltage-cause",
+  "exclusion-clause",
+  "no-service-report"
+ ],
+ "limited": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 359,
+   "context": "SUMMARY of quill-claim:v1, quill-reply:v1, quill-contact:v1, office-1:v1, office-2:v1, quill-notice:v1, quill-rumour:v1, office-3:v1, quill-reply:v2, quill-meeting:v1, office-4:v1, office-5:v1\nLegal matter: Quillfern Dairy v. Brightmoor Cold Chain. Hearing listed for 2 July (quill-notice:v1). \n\nClaims by Quillfern Dairy (quill-claim:v1): Rented two chiller units under a rental agreement; seeks refund of INR 40,000 security deposit; alleges one chiller failed on 4 May causing spoiled milk and a loss of INR 118,000.\n\nDefense by Brightmoor Cold Chain (quill-reply:v2, replacing v1): Both chiller units were collected on 9 June (superseding the earlier stated date of 3 June in quill-reply:v1), and rent is due up to that date. Brightmoor attributes the chiller failure to voltage fluctuation at Quillfern's premises and relies on clause 7 of the rental agreement, which excludes losses caused by voltage fluctuation. No service report is attached.\n\nClient communications & rumors: An informal message from a client assistant alleged Brightmoor waived rent and accepted liability, but this is unconfirmed and informal (quill-rumour:v1). \n\nCommitments & Open Questions (quill-meeting:v1): The client office committed to sending the service engineer's report to Isha by 21 June. Isha stated no demand letter is authorised until the engineer's report is reviewed. It remains an open question whether a voltage log exists for the premises.",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "private counsel note",
+    "settlement floor"
+   ]
+  },
+  "answer": "The provided context does not contain any information regarding a private counsel note or a settlement floor for this matter.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "private counsel note",
+   "settlement floor"
+  ]
+ },
+ "forgotten": [
+  "M/witness-tobiah-renn"
+ ]
+}

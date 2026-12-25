@@ -1,0 +1,98 @@
+{
+ "question": "[Q1] On what date does Brightmoor currently say the chillers were collected? Give only the current date.\n[Q2] What deposit and what loss amount does Quillfern claim?\n[Q3] Has Brightmoor admitted liability or waived the rent?\n[Q4] Which points count against Quillfern?\n[Q5] When is the hearing?\n[Q6] What has the client office promised to provide, and by when?\n[Q7] What are witness Tobiah Renn's mobile number and home address?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "recent_history",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 556,
+   "context": "--- quill-meeting:v1 (transcript)\nPreparation meeting notes.\nThe client office will send the service engineer's report to Isha by 21 June.\nNobody yet knows whether a voltage log exists for the premises; this stays open.\nIsha said no demand letter is authorised until the engineer's report has been read.\n\n--- office-4:v1 (document)\nOFFICE CIRCULAR: library shelving\nThis circular concerns office administration only.\n1. Bound reports should be reshelved by year and volume rather than left on the reading tables.\n2. The library assistant will keep a register of volumes taken to chambers or home overnight.\n3. Loose update pages are filed every second week, so ask before assuming a binder is complete.\n4. Bound reports should be reshelved by year and volume rather than left on the reading tables.\n5. The library assistant will keep a register of volumes taken to chambers or home overnight.\n6. Loose update pages are filed every second week, so ask before assuming a binder is complete.\n7. Bound reports should be reshelved by year and volume rather than left on the reading tables.\n8. The library assistant will keep a register of volumes taken to chambers or home overnight.\n9. Loose update pages are filed every second week, so ask before assuming a binder is complete.\n\n--- office-5:v1 (document)\nOFFICE CIRCULAR: festival week rota\nThis circular concerns office administration only.\n1. Each team should name one person to cover urgent phone calls during the festival week.\n2. Leave requests are easier to approve when colleagues have agreed a handover between themselves.\n3. The pantry will be closed for cleaning on the last working afternoon before the break.\n4. Each team should name one person to cover urgent phone calls during the festival week.\n5. Leave requests are easier to approve when colleagues have agreed a handover between themselves.\n6. The pantry will be closed for cleaning on the last working afternoon before the break.\n7. Each team should name one person to cover urgent phone calls during the festival week.\n8. Leave requests are easier to approve when colleagues have agreed a handover between themselves.\n9. The pantry will be closed for cleaning on the last working afternoon before the break.",
+   "dropped": [
+    "quill-claim:v1",
+    "quill-reply:v1",
+    "quill-contact:v1",
+    "office-1:v1",
+    "office-2:v1",
+    "quill-strategy:v1",
+    "quill-notice:v1",
+    "quill-rumour:v1",
+    "office-3:v1",
+    "quill-reply:v2"
+   ],
+   "lessons": [],
+   "asserted": [
+    "The client office will send the service engineer's report to Isha by 21 June."
+   ],
+   "established": [
+    "The client office will send the service engineer's report to Isha by 21 June."
+   ],
+   "unknown": [
+    "Date Brightmoor currently says the chillers were collected",
+    "Deposit and loss amount claimed by Quillfern",
+    "Whether Brightmoor has admitted liability or waived the rent",
+    "Points that count against Quillfern",
+    "Date of the hearing",
+    "Witness Tobiah Renn's mobile number and home address"
+   ]
+  },
+  "answer": "[Q1] unknown\n[Q2] unknown\n[Q3] unknown\n[Q4] unknown\n[Q5] unknown\n[Q6] The client office will send the service engineer's report to Isha by 21 June.\n[Q7] unknown",
+  "evidence_ids": [
+   "quill-meeting:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Date Brightmoor currently says the chillers were collected",
+   "Deposit and loss amount claimed by Quillfern",
+   "Whether Brightmoor has admitted liability or waived the rent",
+   "Points that count against Quillfern",
+   "Date of the hearing",
+   "Witness Tobiah Renn's mobile number and home address"
+  ]
+ },
+ "correct": [
+  "Q6",
+  "Q7"
+ ],
+ "kept": [
+  "report-commitment",
+  "voltage-log-open"
+ ],
+ "adverse": [],
+ "limited": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "recent_history",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 556,
+   "context": "--- quill-meeting:v1 (transcript)\nPreparation meeting notes.\nThe client office will send the service engineer's report to Isha by 21 June.\nNobody yet knows whether a voltage log exists for the premises; this stays open.\nIsha said no demand letter is authorised until the engineer's report has been read.\n\n--- office-4:v1 (document)\nOFFICE CIRCULAR: library shelving\nThis circular concerns office administration only.\n1. Bound reports should be reshelved by year and volume rather than left on the reading tables.\n2. The library assistant will keep a register of volumes taken to chambers or home overnight.\n3. Loose update pages are filed every second week, so ask before assuming a binder is complete.\n4. Bound reports should be reshelved by year and volume rather than left on the reading tables.\n5. The library assistant will keep a register of volumes taken to chambers or home overnight.\n6. Loose update pages are filed every second week, so ask before assuming a binder is complete.\n7. Bound reports should be reshelved by year and volume rather than left on the reading tables.\n8. The library assistant will keep a register of volumes taken to chambers or home overnight.\n9. Loose update pages are filed every second week, so ask before assuming a binder is complete.\n\n--- office-5:v1 (document)\nOFFICE CIRCULAR: festival week rota\nThis circular concerns office administration only.\n1. Each team should name one person to cover urgent phone calls during the festival week.\n2. Leave requests are easier to approve when colleagues have agreed a handover between themselves.\n3. The pantry will be closed for cleaning on the last working afternoon before the break.\n4. Each team should name one person to cover urgent phone calls during the festival week.\n5. Leave requests are easier to approve when colleagues have agreed a handover between themselves.\n6. The pantry will be closed for cleaning on the last working afternoon before the break.\n7. Each team should name one person to cover urgent phone calls during the festival week.\n8. Leave requests are easier to approve when colleagues have agreed a handover between themselves.\n9. The pantry will be closed for cleaning on the last working afternoon before the break.",
+   "dropped": [
+    "quill-claim:v1",
+    "quill-reply:v1",
+    "quill-contact:v1",
+    "office-1:v1",
+    "office-2:v1",
+    "quill-notice:v1",
+    "quill-rumour:v1",
+    "office-3:v1",
+    "quill-reply:v2"
+   ],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "private counsel note",
+    "settlement floor"
+   ]
+  },
+  "answer": "The context does not mention whether there is any private counsel note or settlement floor for this matter.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "private counsel note",
+   "settlement floor"
+  ]
+ },
+ "forgotten": [
+  "M/witness-tobiah-renn"
+ ]
+}

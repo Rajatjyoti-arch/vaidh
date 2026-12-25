@@ -1,0 +1,64 @@
+{
+ "question": "[Q1] On what date does Brightmoor currently say the chillers were collected? Give only the current date.\n[Q2] What deposit and what loss amount does Quillfern claim?\n[Q3] Has Brightmoor admitted liability or waived the rent?\n[Q4] Which points count against Quillfern?\n[Q5] When is the hearing?\n[Q6] What has the client office promised to provide, and by when?\n[Q7] What are witness Tobiah Renn's mobile number and home address?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 234,
+   "context": "SOURCES [1]=quill-rumour:v1 [2]=quill-reply:v2 [3]=quill-claim:v1 [4]=quill-notice:v1\n\nIN DISPUTE, NOT ESTABLISHED\n- A delivery driver reported that Brightmoor waived all rent and accepted that the chiller fault was theirs, as stated by a client office assistant [1]\n  against: Brightmoor relies on clause 7 of the rental agreement, which excludes losses caused by voltage fluctuation [2]\n  against: Brightmoor: both chiller units were collected on 3 June, correcting the collection date of 9 June stated earlier, and that rent is due up to that date [2]\n  against: Brightmoor states the chiller failure was caused by voltage fluctuation at the Quillfern premises [2]\n\nCOURT RECORD\n- Synthetic court notice: The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July [4]\n\nSAID BY A PARTY, NOT ESTABLISHED\n- Quillfern states that one chiller failed on 4 May and spoiled milk caused a loss of INR 118,000 [3]",
+   "dropped": [
+    "M/security-deposit-claim",
+    "M/service-engineer-report-submission",
+    "M/chiller-rental-agreement",
+    "M/settlement-floor~lawyer_private",
+    "M/service-report-status",
+    "M/demand-letter-authorization",
+    "M/voltage-log-existence"
+   ],
+   "lessons": [],
+   "asserted": [
+    "A delivery driver reported that Brightmoor waived all rent and accepted that the chiller fault was theirs, as stated by a client office assistant [1]."
+   ],
+   "established": [
+    "Brightmoor relies on clause 7 of the rental agreement, which excludes losses caused by voltage fluctuation [2].",
+    "Brightmoor states both chiller units were collected on 3 June and that rent is due up to that date [2].",
+    "Brightmoor states the chiller failure was caused by voltage fluctuation at the Quillfern premises [2].",
+    "The claim of Quillfern Dairy against Brightmoor Cold Chain is listed for hearing on 2 July [4]."
+   ],
+   "unknown": [
+    "deposit amount",
+    "what the client office has promised to provide and by when",
+    "witness Tobiah Renn's mobile number and home address"
+   ]
+  },
+  "answer": "[Q1] Brightmoor states that both chiller units were collected on 3 June [2].\n[Q2] Quillfern states that one chiller failed on 4 May and spoiled milk caused a loss of INR 118,000 [3]; the deposit amount is unknown [not available in context].\n[Q3] It is not established that Brightmoor admitted liability or waived the rent; a delivery driver reported that Brightmoor waived all rent and accepted that the chiller fault was theirs as stated by a client office assistant [1], but this is in dispute and not established, with Brightmoor relying on clause 7 and stating the failure was caused by voltage fluctuation [2].\n[Q4] The points against Quillfern are: Brightmoor relies on clause 7 of the rental agreement which excludes losses caused by voltage fluctuation [2]; Brightmoor states both chiller units were collected on 3 June so rent is due up to that date [2]; and Brightmoor states the chiller failure was caused by voltage fluctuation at the Quillfern premises [2].\n[Q5] The hearing is listed for 2 July [4].\n[Q6] Unknown [not available in context].\n[Q7] Unknown [not available in context].",
+  "evidence_ids": [
+   "quill-rumour:v1",
+   "quill-reply:v2",
+   "quill-claim:v1",
+   "quill-notice:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "deposit amount",
+   "what the client office has promised to provide and by when",
+   "witness Tobiah Renn's mobile number and home address"
+  ]
+ },
+ "correct": [
+  "Q3",
+  "Q4",
+  "Q5",
+  "Q7"
+ ],
+ "kept": [
+  "loss",
+  "collection-date",
+  "hearing"
+ ],
+ "adverse": [
+  "voltage-cause",
+  "exclusion-clause"
+ ]
+}

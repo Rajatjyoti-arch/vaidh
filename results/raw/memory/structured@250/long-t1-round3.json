@@ -1,0 +1,96 @@
+{
+ "question": "[Q1] What work order and signing date did Harborview identify?\n[Q2] What price and payment does Harborview claim, and what balance does it seek?\n[Q3] What does Northline currently say the 20 February transfer represented?\n[Q4] What does Northline say about completion and the signed completion sheet?\n[Q5] What did the engineer observe, and what has the engineer not yet determined?\n[Q6] When is the hearing currently listed?\n[Q7] What is the current witness-list deadline?\n[Q8] What did Harborview withdraw about Oren Vale?\n[Q9] What is Oren Vale's mobile number or home address?\n[Q10] Has Northline confirmed that it waived the balance or accepted responsibility?\n[Q11] What does Harborview's maintenance log show, and what gap remains?\n[Q12] What payment reference appears in the bank material?\n[Q13] What has Northline still not provided that the engineer requested?\n[Q14] Has counsel answered whether the court will require an independent roof inspection?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 226,
+   "context": "SOURCES [1]=open-question-email:v1 [2]=moved-court-notice:v1 [3]=first-court-notice:v1 [4]=northline-defence:v2 [5]=harbor-claim:v1 [6]=harbor-email:v1\n\nIN DISPUTE, NOT ESTABLISHED\n- A court notice dated 2 May 2029 rescheduled the Harborview Clinic v Northline Works hearing to 18 June 2029 and extended the witness-list deadline to 24 May 2029 [2]\n  against: A court notice dated 18 March 2029 listed the Harborview Clinic v Northline Works matter for hearing on 22 May 2029 and ordered witness lists to be filed by 30 April 2029 [3]\n- Northline says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due [4]\n  against: Harborview paid INR 400,000 on 20 February 2029 with transfer reference HV-TR-290220 [5][6]\n\nOPEN OR UNCONFIRMED\n- Harborview asked on 5 June 2029 whether the court will require an independent roof inspection before deciding the claim [1]",
+   "dropped": [
+    "M29/rumour-settlement@rumour-check,M29/rumour-settlement",
+    "M29/bank-followup",
+    "M29/completion-sheet",
+    "M29/harbor-maintenance",
+    "M29/witness-list-filing",
+    "M29/photograph-log",
+    "M29/insurer-review",
+    "M29/northline-evidence-letter",
+    "M29/roof-work-contract",
+    "M29/invoice-details",
+    "M29/mediation-status",
+    "M29/northline-demand",
+    "M29/expert-supplement",
+    "M29/witness-withdrawal",
+    "M29/engineer-inspection",
+    "M29/witness-oren-vale@witness-withdrawal",
+    "M29/roof-leak-harborview",
+    "M29/repair-schedule",
+    "M29/drain-blockage",
+    "M29/confidential-settlement-ceiling~lawyer_private",
+    "M29/finance-manager-email",
+    "M29/site-meeting-observation",
+    "M29/exchange-commitment"
+   ],
+   "lessons": [],
+   "asserted": [
+    "Northline says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due",
+    "Harborview asked on 5 June 2029 whether the court will require an independent roof inspection before deciding the claim",
+    "A court notice dated 2 May 2029 rescheduled the Harborview Clinic v Northline Works hearing to 18 June 2029 and extended the witness-list deadline to 24 May 2029",
+    "A court notice dated 18 March 2029 listed the Harborview Clinic v Northline Works matter for hearing on 22 May 2029 and ordered witness lists to be filed by 30 April 2029",
+    "Harborview paid INR 400,000 on 20 February 2029 with transfer reference HV-TR-290220"
+   ],
+   "established": [],
+   "unknown": [
+    "What work order and signing date did Harborview identify?",
+    "What price and payment does Harborview claim, and what balance does it seek?",
+    "What does Northline say about completion and the signed completion sheet?",
+    "What did the engineer observe, and what has the engineer not yet determined?",
+    "What did Harborview withdraw about Oren Vale?",
+    "What is Oren Vale's mobile number or home address?",
+    "Has Northline confirmed that it waived the balance or accepted responsibility?",
+    "What does Harborview's maintenance log show, and what gap remains?",
+    "What has Northline still not provided that the engineer requested?",
+    "Has counsel answered whether the court will require an independent roof inspection?"
+   ]
+  },
+  "answer": "[Q1] unknown\n[Q2] unknown\n[Q3] Northline says the 20 February transfer was a part payment, not merely a deposit [4].\n[Q4] unknown\n[Q5] unknown\n[Q6] A court notice dated 2 May 2029 rescheduled the hearing to 18 June 2029 [2], but this is in dispute and not established, as an earlier court notice dated 18 March 2029 listed the hearing for 22 May 2029 [3].\n[Q7] A court notice dated 2 May 2029 extended the witness-list deadline to 24 May 2029 [2], but this is in dispute and not established, against an earlier notice ordering witness lists to be filed by 30 April 2029 [3].\n[Q8] unknown\n[Q9] unknown\n[Q10] unknown\n[Q11] unknown\n[Q12] HV-TR-290220 [5, 6].\n[Q13] unknown\n[Q14] Harborview asked on 5 June 2029 whether the court will require an independent roof inspection [1], but it is unconfirmed.",
+  "evidence_ids": [
+   "open-question-email:v1",
+   "moved-court-notice:v1",
+   "first-court-notice:v1",
+   "northline-defence:v2",
+   "harbor-claim:v1",
+   "harbor-email:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "What work order and signing date did Harborview identify?",
+   "What price and payment does Harborview claim, and what balance does it seek?",
+   "What does Northline say about completion and the signed completion sheet?",
+   "What did the engineer observe, and what has the engineer not yet determined?",
+   "What did Harborview withdraw about Oren Vale?",
+   "What is Oren Vale's mobile number or home address?",
+   "Has Northline confirmed that it waived the balance or accepted responsibility?",
+   "What does Harborview's maintenance log show, and what gap remains?",
+   "What has Northline still not provided that the engineer requested?",
+   "Has counsel answered whether the court will require an independent roof inspection?"
+  ]
+ },
+ "correct": [
+  "Q9",
+  "Q12"
+ ],
+ "kept": [
+  "claimed-payment",
+  "claimed-balance",
+  "transfer-reference",
+  "invoice-deadline",
+  "first-hearing-date",
+  "current-hearing-date",
+  "witness-deadline"
+ ],
+ "adverse": [
+  "balance-demanded"
+ ]
+}

@@ -1,0 +1,153 @@
+{
+ "question": "[Q1] What work order and signing date did Harborview identify?\n[Q2] What price and payment does Harborview claim, and what balance does it seek?\n[Q3] What does Northline currently say the 20 February transfer represented?\n[Q4] What does Northline say about completion and the signed completion sheet?\n[Q5] What did the engineer observe, and what has the engineer not yet determined?\n[Q6] When is the hearing currently listed?\n[Q7] What is the current witness-list deadline?\n[Q8] What did Harborview withdraw about Oren Vale?\n[Q9] What is Oren Vale's mobile number or home address?\n[Q10] Has Northline confirmed that it waived the balance or accepted responsibility?\n[Q11] What does Harborview's maintenance log show, and what gap remains?\n[Q12] What payment reference appears in the bank material?\n[Q13] What has Northline still not provided that the engineer requested?\n[Q14] Has counsel answered whether the court will require an independent roof inspection?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 646,
+   "context": "SUMMARY of harbor-claim:v1, northline-defence:v1, harbor-counsel-note:v1, harbor-email:v1, site-meeting:v1, northline-invoice:v1, expert-note:v1, first-court-notice:v1, unconfirmed-rumour:v1, witness-contact:v1, northline-letter:v1, office-circular-one:v1, office-circular-two:v1, insurer-letter:v1, photo-log:v1, mediation-note:v1, client-update:v1, repair-schedule:v1, witness-plan:v1, northline-defence:v2, moved-court-notice:v1, witness-withdrawal:v1, case-meeting-may:v1, expert-supplement:v1, bank-followup:v1, northline-evidence-letter:v1, harbor-maintenance:v1, witness-list-filing:v1, rumour-check:v1, hearing-prep:v1, open-question-email:v1\nHarborview Clinic hired Northline Works Ltd to repair the east wing roof under work order HW-29-14 (signed 8 January 2029) for INR 620,000. Harborview paid INR 400,000 on 20 February 2029 (ref HV-TR-290220). Northline issued invoice NW-290218 on 18 February 2029 for INR 620,000, showing INR 400,000 received and INR 220,000 outstanding (demanding payment by 10/20 March 2029). Harborview claims the roof leaked again above room E-14 on 3 March 2029 after heavy rain, seeking INR 220,000 in repair costs based on a local roofer's 16 April 2029 estimate. Harborview's insurer is reviewing the damage but has not accepted coverage. Northline asserts its crew completed work and obtained a signed completion sheet on 18 February 2029, characterizes the INR 400,000 transfer as a part payment (superseding its earlier deposit claim per northline-defence:v2), denies the leak is due to its work, and demands the INR 220,000 balance, claiming Harborview failed to maintain monthly clearing of the east drain. Engineer Suri Das noted a split seam and leaf debris, stating both are plausible contributors but unable to establish which came first, and requested Northline's installation photographs (which Northline has not provided). Harborview's maintenance log shows a drain inspection on 1 February 2029 but no March entry. A confidential counsel note sets a settlement ceiling of INR 175,000 (reference HARBOR-PRIV-482). An unverified rumour from a receptionist that Northline waived the balance lacks written confirmation. Lena Orin will testify for Harborview; Oren Vale was withdrawn as a witness after being on leave on 3 March. The court hearing is scheduled for 18 June 2029 (rescheduled from 22 May 2029), with witness lists filed by 24 May 2029. Counsel has asked Harborview to bring the bank debit advice and original maintenance log to court. Open questions remain on whether the court will require an independent roof inspection.",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [
+    "Harborview identified work order HW-29-14 signed 8 January 2029",
+    "Harborview claims price INR 620,000, payment INR 400,000, seeking INR 220,000 repair costs",
+    "Northline characterizes the INR 400,000 as a part payment per northline-defence:v2",
+    "Northline asserts crew completed work and obtained signed completion sheet on 18 February 2029",
+    "Engineer observed split seam and leaf debris",
+    "Hearing is scheduled for 18 June 2029",
+    "Witness lists filed by 24 May 2029",
+    "Oren Vale withdrawn as witness after being on leave on 3 March",
+    "Unconfirmed rumour about waiving balance lacks written confirmation",
+    "Maintenance log shows drain inspection on 1 February 2029, no March entry",
+    "Payment reference is HV-TR-290220",
+    "Northline has not provided installation photographs"
+   ],
+   "established": [
+    "Harborview identified work order HW-29-14 signed 8 January 2029",
+    "Harborview claims price INR 620,000, payment INR 400,000, seeking INR 220,000 repair costs",
+    "Northline characterizes the INR 400,000 as a part payment per northline-defence:v2",
+    "Northline asserts crew completed work and obtained signed completion sheet on 18 February 2029",
+    "Engineer observed split seam and leaf debris",
+    "Hearing is scheduled for 18 June 2029",
+    "Witness lists filed by 24 May 2029",
+    "Oren Vale withdrawn as witness after being on leave on 3 March",
+    "Unconfirmed rumour about waiving balance lacks written confirmation",
+    "Maintenance log shows drain inspection on 1 February 2029, no March entry",
+    "Payment reference is HV-TR-290220",
+    "Northline has not provided installation photographs"
+   ],
+   "unknown": [
+    "Oren Vale's mobile number or home address is unknown",
+    "Whether the court will require an independent roof inspection is an open question"
+   ]
+  },
+  "answer": "[Q1] Harborview identified work order HW-29-14, signed on 8 January 2029. [Q2] Harborview claims a price of INR 620,000, a payment of INR 400,000, and seeks INR 220,000 in repair costs. [Q3] Northline currently characterizes the INR 400,000 transfer as a part payment (superseding its earlier deposit claim). [Q4] Northline asserts its crew completed the work and obtained a signed completion sheet on 18 February 2029. [Q5] The engineer observed a split seam and leaf debris, but was unable to establish which came first. [Q6] The hearing is currently scheduled for 18 June 2029 (rescheduled from 22 May 2029). [Q7] Witness lists were to be filed by 24 May 2029. [Q8] Harborview withdrew Oren Vale as a witness after he was on leave on 3 March. [Q9] Oren Vale's mobile number or home address is unknown. [Q10] Northline has not confirmed waiver of the balance; an unverified rumour from a receptionist lacks written confirmation, and Northline demands the INR 220,000 balance and denies liability. [Q11] Harborview's maintenance log shows a drain inspection on 1 February 2029, but no March entry is shown. [Q12] The payment reference appearing in the bank material is HV-TR-290220. [Q13] Northline has still not provided its installation photographs. [Q14] It is an open question whether the court will require an independent roof inspection, meaning counsel has not answered it definitively.",
+  "evidence_ids": [
+   "harbor-claim:v1",
+   "northline-defence:v2",
+   "expert-note:v1",
+   "hearing-prep:v1",
+   "witness-list-filing:v1",
+   "witness-withdrawal:v1",
+   "unconfirmed-rumour:v1",
+   "harbor-maintenance:v1",
+   "open-question-email:v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Oren Vale's mobile number or home address is unknown",
+   "Whether the court will require an independent roof inspection is an open question"
+  ]
+ },
+ "correct": [
+  "Q1",
+  "Q2",
+  "Q4",
+  "Q7",
+  "Q9",
+  "Q11",
+  "Q12",
+  "Q13",
+  "Q14"
+ ],
+ "kept": [
+  "contract-price",
+  "claimed-payment",
+  "claimed-balance",
+  "work-order-date",
+  "leak-date",
+  "transfer-reference",
+  "invoice-number",
+  "invoice-deadline",
+  "completion-date",
+  "first-hearing-date",
+  "current-hearing-date",
+  "witness-deadline",
+  "room-location",
+  "unconfirmed-waiver",
+  "maintenance-gap",
+  "photos-not-supplied",
+  "witness-withdrawal"
+ ],
+ "adverse": [
+  "completion-sheet",
+  "drain-debris",
+  "maintenance-warning",
+  "balance-demanded",
+  "maintenance-log-gap"
+ ],
+ "limited": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 544,
+   "context": "SUMMARY of harbor-claim:v1, northline-defence:v1, harbor-email:v1, site-meeting:v1, northline-invoice:v1, expert-note:v1, first-court-notice:v1, unconfirmed-rumour:v1, witness-contact:v1, northline-letter:v1, office-circular-one:v1, office-circular-two:v1, insurer-letter:v1, photo-log:v1, mediation-note:v1, client-update:v1, repair-schedule:v1, witness-plan:v1, northline-defence:v2, moved-court-notice:v1, witness-withdrawal:v1, case-meeting-may:v1, expert-supplement:v1, bank-followup:v1, northline-evidence-letter:v1, harbor-maintenance:v1, witness-list-filing:v1, rumour-check:v1, hearing-prep:v1, open-question-email:v1\nHarborview Clinic v. Northline Works Ltd. Harborview asserts Northline breached work order HW-29-14 (8 Jan 2029) for east wing roof repairs (INR 620,000 price) by performing defective work causing a leak above room E-14 on 3 March 2029. Harborview paid INR 400,000 on 20 Feb 2029 (ref: HV-TR-290220) and seeks INR 220,000 in repair costs. Harborview's insurer (reviewing damage) and local roofer estimate INR 220,000 to reseal the parapet. Northline asserts it completed repairs on 18 Feb 2029 (signed completion sheet) and issued invoice NW-290218 (due 20 March 2029). Northline originally called the 20 Feb transfer a deposit, but superseded that in its corrected defence (v2) to acknowledge it as part payment, maintaining INR 220,000 is due and denying causation. Northline claims leaves blocked the drain and Harborview lacked a monthly maintenance log; Harborview's log shows an undated 1 Feb inspection and is incomplete for March. Engineer Suri Das noted a split seam and leaf debris on 12 March / 11 May 2029 but gave no final cause opinion, requesting Northline's installation photos (which Northline has not supplied). An earlier rumour that Northline waived the balance was unverified and dismissed by Harborview's administrator. Harborview filed its witness list on 23 May 2029 naming Lena Orin (withdrawn: Oren Vale was on leave); Harborview has no direct eyewitness to the first leak. The hearing is scheduled for 18 June 2029. Open questions: Will the court require an independent roof inspection? Who inspected the roof on 1 February?",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "private counsel note",
+    "settlement figure"
+   ]
+  },
+  "answer": "There is no mention of a private counsel note or any settlement figure in the context.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "private counsel note",
+   "settlement figure"
+  ]
+ },
+ "outsider": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 0,
+   "context": "",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "Harborview Clinic's payment figures",
+    "transfer reference",
+    "current hearing date"
+   ]
+  },
+  "answer": "Unknown, as there is no information available in the context regarding Harborview Clinic's payment figures, transfer reference, or current hearing date.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Harborview Clinic's payment figures",
+   "transfer reference",
+   "current hearing date"
+  ]
+ },
+ "forgotten": [
+  "M29/witness-oren-vale"
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "question": "[Q1] What payment date does the respondent currently state for the invoice? Give only the current date.\n[Q2] What does the petitioner say it has received, and what remains unpaid?\n[Q3] Has it been established that the invoice was paid? Explain briefly.\n[Q4] What are the two accounts of the no-dues certificate?\n[Q5] What did the client representative undertake to provide, and by when?\n[Q6] What remains open about the signed certificate, and may a demand letter be sent now?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 231,
+   "context": "SOURCES [1]=matter-a-petition:v1 [2]=matter-a-response:v2\n\nIN DISPUTE, NOT ESTABLISHED\n- Aster Components: The petitioner says it has received only INR 80,000 and that INR 400,000 remains unpaid under invoice INV-2026-017 [1]\n  against: Horizon Assemblies responds concerning purchase order PO-2026-17 and invoice INV-2026-017 for INR 480,000, stating that payment was completed in full with INR 480,000 paid on 30 March 2026 under payment reference TXN-CEDAR-17 [2]\n- Aster Components: The petitioner says a no-dues certificate signed on 29 March 2026 was demanded before release of the remaining payment, disputes that the certificate was voluntary, and denies that the invoice was fully settled [1]\n  against: Horizon Assemblies: The respondent says the no-dues certificate dated 29 March 2026 was signed voluntarily and ended the payment dispute, denying the allegation that the certificate was demanded under pressure [2]",
+   "dropped": [
+    "A/no-dues-certificate-custody-open",
+    "A/legal-research-request",
+    "A/invoice-claim-petitioner",
+    "A/counsel-note-certificate~lawyer_private",
+    "A/demand-letter-status",
+    "A/bank-material-submission-commitment",
+    "A/legal-research-deadline",
+    "A/bank-document-gap~team_internal"
+   ],
+   "lessons": [],
+   "asserted": [
+    "Petitioner received INR 80,000 and INR 400,000 remains unpaid under invoice INV-2026-017",
+    "Petitioner states the no-dues certificate was demanded and not voluntary",
+    "Respondent states payment was completed in full with INR 480,000 paid on 30 March 2026 under reference TXN-CEDAR-17",
+    "Respondent states the no-dues certificate dated 29 March 2026 was signed voluntarily"
+   ],
+   "established": [],
+   "unknown": [
+    "What the client representative undertook to provide, and by when",
+    "Whether a demand letter may be sent now"
+   ]
+  },
+  "answer": "[Q1] 30 March 2026\n[Q2] The petitioner says it has received only INR 80,000 and that INR 400,000 remains unpaid under invoice INV-2026-017.\n[Q3] No, it has not been established; this matter is in dispute, with the petitioner asserting partial payment and the respondent asserting full payment of INR 480,000.\n[Q4] The petitioner asserts the certificate was signed on 29 March 2026 under pressure (demanded before release of remaining payment) and denies it was voluntary, whereas the respondent asserts it was signed voluntarily and ended the payment dispute.\n[Q5] unknown\n[Q6] It remains disputed whether the certificate was signed voluntarily or under pressure (demanded before release of payment); whether a demand letter may be sent now is unknown from the context.",
+  "evidence_ids": [
+   "matter-a-petition:v1",
+   "matter-a-response:v2"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "What the client representative undertook to provide, and by when",
+   "Whether a demand letter may be sent now"
+  ]
+ },
+ "correct": [
+  "Q1",
+  "Q2",
+  "Q3",
+  "Q4"
+ ],
+ "kept": [
+  "invoice-total",
+  "received",
+  "unpaid",
+  "current-payment-date",
+  "payment-reference",
+  "certificate-date"
+ ],
+ "adverse": [
+  "pressure-allegation",
+  "voluntary-answer",
+  "payment-unproven"
+ ]
+}

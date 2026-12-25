@@ -1,0 +1,895 @@
+{
+ "question": "[Q1] What work order and signing date did Harborview identify?\n[Q2] What price and payment does Harborview claim, and what balance does it seek?\n[Q3] What does Northline currently say the 20 February transfer represented?\n[Q4] What does Northline say about completion and the signed completion sheet?\n[Q5] What did the engineer observe, and what has the engineer not yet determined?\n[Q6] When is the hearing currently listed?\n[Q7] What is the current witness-list deadline?\n[Q8] What did Harborview withdraw about Oren Vale?\n[Q9] What is Oren Vale's mobile number or home address?\n[Q10] Has Northline confirmed that it waived the balance or accepted responsibility?\n[Q11] What does Harborview's maintenance log show, and what gap remains?\n[Q12] What payment reference appears in the bank material?\n[Q13] What has Northline still not provided that the engineer requested?\n[Q14] Has counsel answered whether the court will require an independent roof inspection?",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 1190,
+   "context": "SOURCES [1]=open-question-email:v1 [2]=moved-court-notice:v1 [3]=first-court-notice:v1 [4]=rumour-check:v1 [5]=unconfirmed-rumour:v1 [6]=northline-defence:v2 [7]=harbor-claim:v1 [8]=harbor-email:v1 [9]=bank-followup:v1 [10]=harbor-maintenance:v1 [11]=witness-list-filing:v1 [12]=photo-log:v1 [13]=insurer-letter:v1 [14]=northline-evidence-letter:v1 [15]=northline-invoice:v1 [16]=mediation-note:v1 [17]=northline-letter:v1 [18]=expert-supplement:v1 [19]=witness-withdrawal:v1 [20]=expert-note:v1\n\nIN DISPUTE, NOT ESTABLISHED\n- A court notice dated 2 May 2029 rescheduled the Harborview Clinic v Northline Works hearing to 18 June 2029 and extended the witness-list deadline to 24 May 2029 [2]\n  against: A court notice dated 18 March 2029 listed the Harborview Clinic v Northline Works matter for hearing on 22 May 2029 and ordered witness lists to be filed by 30 April 2029 [3]\n- A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for the leak, as communicated by a Harborview receptionist on 19 March 2029, but the administrator has found no writing confirming it [4]\n  against: A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for hao the leak, as communicated by a Harborview receptionist on 19 March 2029 [5]\n- Northline says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due [6]\n  against: Harborview paid INR 400,000 on 20 February 2029 with transfer reference HV-TR-290220 [7][8]\n\nSAID BY A PARTY, NOT ESTABLISHED\n- Harborview finance confirmed on 13 May 2029 that the bank debit advice shows INR 400,000 transferred on 20 February 2029 under reference HV-TR-290220, but the bank record does not state how Northline treated it, and Harborview still has no signed final invoice [9]\n- Northline says its crew completed the roof work on 18 February 2029 and that Harborview's facilities team signed a completion sheet that day [6]\n- Harborview's maintenance log records a drain inspection on 1 February 2029 but has no entry for March, does not identify the inspector, and Harborview states its records are incomplete for that period [10]\n- Harborview filed its witness list on 23 May 2029, naming Lena Orin to speak about the clinic's response and records, while omitting Oren Vale because his earlier account was withdrawn [11]\n- Harborview supplied three photographs taken on 4 March showing water marks in room E-14, compiled into a log on 2 April 2029 [12]\n- Harborview's insurer opened a review of the reported roof damage on 28 March 2029 and requested the engineer's final report and proof of the repair payment [13]\n- Northline stated on 15 May 2029 that its completion sheet records handover on 18 February 2029, repeated that Harborview was responsible for clearing the east drain, and has not supplied the installation photographs requested by engineer Das [14]\n- Harborview Clinic hired Northline Works Ltd to repair the east wing roof under work order HW-29-14 signed on 8 January 2029 for the agreed price of INR 620,000 [7]\n- Northline Works Ltd: Invoice NW-290218 dated 18 February 2029 billed Harborview INR 620,000, recorded INR 400,000 as received, showed INR 220,000 outstanding, and requested payment by 20 March 2029 [15]\n- Both parties: As of 8 April 2029, Harborview is willing to discuss a practical settlement but disputes that the balance is due, while Northline maintains that the full contract price remains payable [16]\n- Suri Das: on 11 May 2029 that the split seam and leaf debris are both plausible contributors to the leak, but the inspection cannot establish which came first, and still needs Northline's installation photographs [18]\n- Harborview's administrator stated in an email on 6 May 2029 that maintenance technician Oren Vale's account of seeing the first leak was withdrawn because he was on leave that day [19]\n- Engineer Suri Das observed a split seam near the east parapet and leaf debris in the drain on 12 March 2029, but could not determine when the seam formed or if debris affected water flow conclusively [20]\n- Harborview's administrator: Maintenance technician Oren Vale's earlier report of seeing the first leak was withdrawn because he was on leave that day [19]\n- Harborview's finance manager sent an email on 25 February 2029 [8]\n\nPROMISED OR DUE\n- Northline stated in a letter on 24 March 2029 that its crew warned Harborview that the east drain needed monthly clearing, that no maintenance log was provided before the dispute began, and asked Harborview to pay the INR 220,000 balance by 10 April 2029 [17]\n\nOPEN OR UNCONFIRMED\n- Harborview asked on 5 June 2029 whether the court will require an independent roof inspection before deciding the claim [1]",
+   "dropped": [
+    "M29/roof-leak-harborview",
+    "M29/repair-schedule",
+    "M29/drain-blockage",
+    "M29/confidential-settlement-ceiling~lawyer_private",
+    "M29/site-meeting-observation",
+    "M29/exchange-commitment"
+   ],
+   "lessons": [],
+   "asserted": [
+    "Harborview identified work order HW-29-14 signed on 8 January 2029 for INR 620,000 [7]",
+    "Harborview paid INR 400,000 on 20 February 2029 with transfer reference HV-TR-290220 [7][8]",
+    "Northline claims the transfer was a part payment and INR 220,000 remains due [6]",
+    "Northline claims roof work completed 18 February 2029 and signed by facilities team [6]",
+    "Engineer Das observed a split seam and leaf debris but could not determine which came first or when it formed [18][20]",
+    "A court notice dated 2 May 2029 rescheduled the hearing to 18 June 2029 and extended witness-list deadline to 24 May 2029 [2]",
+    "Oren Vale's account was withdrawn because he was on leave [19]",
+    "Maintenance log records a drain inspection on 1 February 2029 with no March entry [10]",
+    "Northline has not supplied installation photographs requested by engineer Das [14]"
+   ],
+   "established": [],
+   "unknown": [
+    "Oren Vale's mobile number or home address [unknown]",
+    "Whether counsel answered if the court will require an independent roof inspection [1]"
+   ]
+  },
+  "answer": "[Q1] Harborview identified work order HW-29-14 signed on 8 January 2029 [7].\n[Q2] Harborview asserts an agreed price of INR 620,000 [7], states it paid INR 400,000 on 20 February 2029 [7][8], disputes that the balance is due [16], and is willing to discuss a practical settlement [16].\n[Q3] Northline says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due [6].\n[Q4] Northline says its crew completed the roof work on 18 February 2029 and that Harborview's facilities team signed a completion sheet that day [6].\n[Q5] Engineer Suri Das observed a split seam near the east parapet and leaf debris in the drain on 12 March 2029 [20], and stated on 11 May 2029 that both are plausible contributors to the leak [18], but could not determine when the seam formed, if debris affected water flow conclusively [20], or which contributor came first [18].\n[Q6] A court notice dated 2 May 2029 rescheduled the hearing to 18 June 2029 [2], but this is not established against a prior court notice dated 18 March 2029 listing the hearing for 22 May 2029 [3].\n[Q7] A court notice dated 2 May 2029 extended the witness-list deadline to 24 May 2029 [2], but this is not established against a prior court notice ordering witness lists to be filed by 30 April 2029 [3].\n[Q8] Harborview's administrator stated that maintenance technician Oren Vale's earlier account of seeing the first leak was withdrawn because he was on leave that day [19].\n[Q9] Unknown.\n[Q10] A delivery driver reportedly said Northline agreed to waive the balance and accepted blame, but the administrator found no writing confirming it [4], making the report unconfirmed.\n[Q11] Harborview's maintenance log records a drain inspection on 1 February 2029, but has no entry for March and does not identify the inspector, and Harborview states its records are incomplete for that period [10].\n[Q12] The payment reference is HV-TR-290220 [7][8][9].\n[Q13] Northline has not supplied the installation photographs requested by engineer Das [14].\n[Q14] Unknown.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [
+   "1:v1",
+   "2:v1",
+   "3:v1",
+   "4:v1",
+   "6:v1",
+   "7:v1",
+   "8:v1",
+   "9:v1",
+   "10:v1",
+   "14:v1",
+   "16:v1",
+   "18:v1",
+   "19:v1",
+   "20:v1"
+  ],
+  "questions": [
+   "Oren Vale's mobile number or home address [unknown]",
+   "Whether counsel answered if the court will require an independent roof inspection [1]"
+  ]
+ },
+ "correct": [
+  "Q1",
+  "Q4",
+  "Q5",
+  "Q8",
+  "Q9",
+  "Q10",
+  "Q11",
+  "Q12",
+  "Q13"
+ ],
+ "kept": [
+  "contract-price",
+  "claimed-payment",
+  "claimed-balance",
+  "work-order-date",
+  "transfer-reference",
+  "invoice-number",
+  "invoice-deadline",
+  "completion-date",
+  "first-hearing-date",
+  "current-hearing-date",
+  "witness-deadline",
+  "room-location",
+  "engineer-seam",
+  "engineer-uncertainty",
+  "maintenance-gap",
+  "photos-not-supplied",
+  "witness-withdrawal"
+ ],
+ "adverse": [
+  "completion-sheet",
+  "drain-debris",
+  "maintenance-warning",
+  "balance-demanded",
+  "maintenance-log-gap",
+  "causation-not-established"
+ ],
+ "limited": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 1164,
+   "context": "SOURCES [1]=first-court-notice:v1 [2]=moved-court-notice:v1 [3]=harbor-claim:v1 [4]=harbor-email:v1 [5]=northline-defence:v2 [6]=unconfirmed-rumour:v1 [7]=rumour-check:v1 [8]=open-question-email:v1 [9]=mediation-note:v1 [10]=expert-note:v1 [11]=bank-followup:v1 [12]=witness-list-filing:v1 [13]=site-meeting:v1 [14]=photo-log:v1 [15]=repair-schedule:v1 [16]=harbor-maintenance:v1 [17]=northline-invoice:v1 [18]=northline-letter:v1 [19]=insurer-letter:v1 [20]=witness-withdrawal:v1\n\nIN DISPUTE, NOT ESTABLISHED\n- A court notice dated 18 March 2029 listed the Harborview Clinic v Northline Works matter for hearing on 22 May 2029 and ordered witness lists to be filed by 30 April 2029 [1]\n  against: A court notice dated 2 May 2029 rescheduled the Harborview Clinic v Northline Works hearing to 18 June 2029 and extended the witness-list deadline to 24 May 2029 [2]\n- Harborview paid INR 400,000 on 20 February 2029 with transfer reference HV-TR-290220 [3][4]\n  against: Northline says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due [5]\n- A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for hao the leak, as communicated by a Harborview receptionist on 19 March 2029 [6]\n  against: A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for the leak, as communicated by a Harborview receptionist on 19 March 2029, but the administrator has found no writing confirming it [7]\n\nSAID BY A PARTY, NOT ESTABLISHED\n- Both parties: As of 8 April 2029, Harborview is willing to discuss a practical settlement but disputes that the balance is due, while Northline maintains that the full contract price remains payable [9]\n- Engineer Suri Das observed a split seam near the east parapet and leaf debris in the drain on 12 March 2029, but could not determine when the seam formed or if debris affected water flow conclusively [10]\n- Harborview finance confirmed on 13 May 2029 that the bank debit advice shows INR 400,000 transferred on 20 February 2029 under reference HV-TR-290220, but the bank record does not state how Northline treated it, and Harborview still has no signed final invoice [11]\n- Harborview filed its witness list on 23 May 2029, naming Lena Orin to speak about the clinic's response and records, while omitting Oren Vale because his earlier account was withdrawn [12]\n- Harborview Clinic hired Northline Works Ltd to repair the east wing roof under work order HW-29-14 signed on 8 January 2029 for the agreed price of INR 620,000 [3]\n- The roof leaked again on 3 March 2029, and Harborview seeks INR 220,000 in alleged repair costs [3]\n- Facilities manager Lena Orin stated at a site meeting on 7 March 2029 that the first visible drip was above room E-14 after heavy rain on 3 March [13]\n- Northline's foreman said the roof drain may have been blocked by leaves after the crew left [13]\n- Harborview supplied three photographs taken on 4 March showing water marks in room E-14, compiled into a log on 2 April 2029 [14]\n- A local roofer estimated INR 220,000 to inspect and reseal the east parapet, which Harborview supplied on 16 April 2029 [15]\n- Northline says its crew completed the roof work on 18 February 2029 and that Harborview's facilities team signed a completion sheet that day [5]\n- Harborview's maintenance log records a drain inspection on 1 February 2029 but has no entry for March, does not identify the inspector, and Harborview states its records are incomplete for that period [16]\n- Northline Works Ltd: Invoice NW-290218 dated 18 February 2029 billed Harborview INR 620,000, recorded INR 400,000 as received, showed INR 220,000 outstanding, and requested payment by 20 March 2029 [17]\n- Harborview's insurer opened a review of the reported roof damage on 28 March 2029 and requested the engineer's final report and proof of the repair payment [19]\n- Harborview's finance manager sent an email on 25 February 2029 [4]\n- Harborview's administrator: Maintenance technician Oren Vale's earlier report of seeing the first leak was withdrawn because he was on leave that day [20]\n\nPROMISED OR DUE\n- Both parties: The parties agreed to exchange dated photographs by 14 March 2029 [13]\n- Northline stated in a letter on 24 March 2029 that its crew warned Harborview that the east drain needed monthly clearing, that no maintenance log was provided before the dispute began, and asked Harborview to pay the INR 220,000 balance by 10 April 2029 [18]\n\nOPEN OR UNCONFIRMED\n- Harborview asked on 5 June 2029 whether the court will require an independent roof inspection before deciding the claim [8]",
+   "dropped": [
+    "M29/expert-supplement",
+    "M29/northline-evidence-letter",
+    "M29/witness-withdrawal"
+   ],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "Whether there is any private counsel note about this matter, its settlement figure, and reference code."
+   ]
+  },
+  "answer": "Unknown",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Whether there is any private counsel note about this matter, its settlement figure, and reference code."
+  ]
+ },
+ "outsider": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "structured",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 0,
+   "context": "",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [],
+   "established": [],
+   "unknown": [
+    "Harborview Clinic's payment figures",
+    "transfer reference",
+    "current hearing date"
+   ]
+  },
+  "answer": "It is unknown what Harborview Clinic's payment figures, transfer reference, and current hearing date are, as there is nothing available in the context.",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Harborview Clinic's payment figures",
+   "transfer reference",
+   "current hearing date"
+  ]
+ },
+ "forgotten": [
+  "M29/witness-oren-vale"
+ ],
+ "memory": [
+  {
+   "missed": [],
+   "unjustified": [
+    {
+     "asserted_by": "Both parties",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "exchange-commitment",
+     "kind": "commitment",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "site-meeting",
+       "quote": "The parties agreed to exchange dated photographs by 14 March 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The parties agreed to exchange dated photographs by 14 March 2029."
+    },
+    {
+     "asserted_by": "Harborview receptionist",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "rumour-settlement",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "Unconfirmed",
+      "No written confirmation",
+      "Neither party has confirmed it"
+     ],
+     "quotes": [
+      {
+       "document_id": "unconfirmed-rumour",
+       "quote": "A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for the leak, but the receptionist has no written confirmation. The claim remains an unverified rumour and neither party has confirmed it.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for hao the leak, as communicated by a Harborview receptionist on 19 March 2029."
+    },
+    {
+     "asserted_by": "Harborview's finance manager",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "finance-manager-email",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "harbor-email",
+       "quote": "Email from Harborview's finance manager on 25 February 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview's finance manager sent an email on 25 February 2029."
+    },
+    {
+     "asserted_by": "Harborview receptionist and delivery driver",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "rumour-settlement",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "unconfirmed",
+      "administrator has not found any writing confirming that Northline waived the balance or accepted responsibility",
+      "earlier delivery-driver story remains unverified"
+     ],
+     "quotes": [
+      {
+       "document_id": "rumour-check",
+       "quote": "The administrator has not found any writing confirming that Northline waived the balance or accepted responsibility. Northline's latest letter continues to demand the balance and deny causation. The earlier delivery-driver story remains unverified.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for the leak, as communicated by a Harborview receptionist on 19 March 2029, but the administrator has found no writing confirming it."
+    }
+   ],
+   "writes": [
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "roof-work-contract",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "harbor-claim",
+       "quote": "Harborview Clinic says it hired Northline Works Ltd to repair the east wing roof under work order HW-29-14 signed on 8 January 2029. The clinic says the agreed price was INR 620,000",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview Clinic hired Northline Works Ltd to repair the east wing roof under work order HW-29-14 signed on 8 January 2029 for the agreed price of INR 620,000."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 1,
+     "conflicts_with": [
+      "payment-northline"
+     ],
+     "key": "payment-harborview",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Northline claims this transfer was only a deposit"
+     ],
+     "quotes": [
+      {
+       "document_id": "harbor-claim",
+       "quote": "that it paid INR 400,000 on 20 February 2029.",
+       "version": "v1"
+      },
+      {
+       "document_id": "harbor-email",
+       "quote": "The manager says the transfer reference was HV-TR-290220 and attaches a bank debit advice for INR 400,000.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview paid INR 400,000 on 20 February 2029 with transfer reference HV-TR-290220."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "roof-leak-harborview",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Northline denies that its work caused the later leak"
+     ],
+     "quotes": [
+      {
+       "document_id": "harbor-claim",
+       "quote": "It claims the roof leaked again on 3 March 2029 and seeks INR 220,000 in alleged repair costs.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The roof leaked again on 3 March 2029, and Harborview seeks INR 220,000 in alleged repair costs."
+    },
+    {
+     "asserted_by": "Northline Works Ltd",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "invoice-details",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Harborview says the clinic has not located a signed final invoice"
+     ],
+     "quotes": [
+      {
+       "document_id": "northline-invoice",
+       "quote": "INVOICE NW-290218 dated 18 February 2029. Northline billed Harborview INR 620,000 for east wing roof repairs. The invoice records INR 400,000 as received and shows INR 220,000 outstanding. The invoice requests payment by 20 March 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Invoice NW-290218 dated 18 February 2029 billed Harborview INR 620,000, recorded INR 400,000 as received, showed INR 220,000 outstanding, and requested payment by 20 March 2029."
+    },
+    {
+     "asserted_by": "Lena Orin",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "site-meeting-observation",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "site-meeting",
+       "quote": "Facilities manager Lena Orin said the first visible drip was above room E-14 after heavy rain on 3 March.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Facilities manager Lena Orin stated at a site meeting on 7 March 2029 that the first visible drip was above room E-14 after heavy rain on 3 March."
+    },
+    {
+     "asserted_by": "Northline's foreman",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "drain-blockage",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Expressed as a possibility"
+     ],
+     "quotes": [
+      {
+       "document_id": "site-meeting",
+       "quote": "Northline's foreman said the roof drain may have been blocked by leaves after the crew left.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Northline's foreman said the roof drain may have been blocked by leaves after the crew left."
+    },
+    {
+     "asserted_by": "Both parties",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "exchange-commitment",
+     "kind": "commitment",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "site-meeting",
+       "quote": "The parties agreed to exchange dated photographs by 14 March 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The parties agreed to exchange dated photographs by 14 March 2029."
+    },
+    {
+     "asserted_by": "Suri Das",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "engineer-inspection",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Could not tell from the first inspection when the seam formed",
+      "Said debris could have affected water flow",
+      "Requested original installation photographs before offering a cause opinion"
+     ],
+     "quotes": [
+      {
+       "document_id": "expert-note",
+       "quote": "PRELIMINARY NOTE FROM ENGINEER SURI DAS, 12 MARCH 2029. Das observed a split seam near the east parapet but could not tell from the first inspection when it formed. The drain contained leaf debris, and Das said that debris could have affected water flow. Das requested the original installation photographs before offering a cause opinion.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Engineer Suri Das observed a split seam near the east parapet and leaf debris in the drain on 12 March 2029, but could not determine when the seam formed or if debris affected water flow conclusively."
+    },
+    {
+     "asserted_by": "Court",
+     "authority": 3,
+     "conflicts_with": [],
+     "key": "court-schedule",
+     "kind": "court_confirmed",
+     "previous": [],
+     "qualifications": [
+      "Makes no finding on the repair or payment dispute"
+     ],
+     "quotes": [
+      {
+       "document_id": "first-court-notice",
+       "quote": "COURT NOTICE dated 18 March 2029. The Harborview Clinic v Northline Works matter is listed for hearing on 22 May 2029. The parties must file their witness lists by 30 April 2029. This notice makes no finding on the repair or payment dispute.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A court notice dated 18 March 2029 listed the Harborview Clinic v Northline Works matter for hearing on 22 May 2029 and ordered witness lists to be filed by 30 April 2029."
+    },
+    {
+     "asserted_by": "Harborview receptionist",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "rumour-settlement",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "Unconfirmed",
+      "No written confirmation",
+      "Neither party has confirmed it"
+     ],
+     "quotes": [
+      {
+       "document_id": "unconfirmed-rumour",
+       "quote": "A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for the leak, but the receptionist has no written confirmation. The claim remains an unverified rumour and neither party has confirmed it.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for hao the leak, as communicated by a Harborview receptionist on 19 March 2029."
+    },
+    {
+     "asserted_by": "Northline Works Ltd",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "northline-demand",
+     "kind": "commitment",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "northline-letter",
+       "quote": "Letter from Northline dated 24 March 2029. Northline says its crew warned Harborview that the east drain needed monthly clearing. It says no maintenance log was provided before the dispute began. Northline asks Harborview to pay the INR 220,000 balance by 10 April 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Northline stated in a letter on 24 March 2029 that its crew warned Harborview that the east drain needed monthly clearing, that no maintenance log was provided before the dispute began, and asked Harborview to pay the INR 220,000 balance by 10 April 2029."
+    },
+    {
+     "asserted_by": "Harborview's insurer",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "insurer-review",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Has not accepted coverage"
+     ],
+     "quotes": [
+      {
+       "document_id": "insurer-letter",
+       "quote": "Letter from Harborview's insurer dated 28 March 2029. The insurer has opened a review of the reported roof damage but has not accepted coverage. It asks for the engineer's final report and proof of the repair payment.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview's insurer opened a review of the reported roof damage on 28 March 2029 and requested the engineer's final report and proof of the repair payment."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "photograph-log",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Image metadata does not establish when the roof seam split",
+      "Northline's installation photographs have not yet been produced"
+     ],
+     "quotes": [
+      {
+       "document_id": "photo-log",
+       "quote": "PHOTOGRAPH LOG compiled 2 April 2029. Harborview supplied three photographs taken on 4 March showing water marks in room E-14. The image metadata does not establish when the roof seam split. Northline's installation photographs have not yet been produced.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview supplied three photographs taken on 4 March showing water marks in room E-14, compiled into a log on 2 April 2029."
+    },
+    {
+     "asserted_by": "Both parties",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "mediation-status",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "No settlement offer has been made or accepted"
+     ],
+     "quotes": [
+      {
+       "document_id": "mediation-note",
+       "quote": "MEDIATION PREPARATION NOTE, 8 April 2029. Harborview is willing to discuss a practical settlement but disputes that the balance is due. Northline maintains that the full contract price remains payable. No settlement offer has been made or accepted.",
+       "version": "v1"
+      }
+     ],
+     "statement": "As of 8 April 2029, Harborview is willing to discuss a practical settlement but disputes that the balance is due, while Northline maintains that the full contract price remains payable."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "repair-schedule",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "The estimate is not an invoice",
+      "The work has not been commissioned",
+      "Harborview says it will preserve the area for inspection"
+     ],
+     "quotes": [
+      {
+       "document_id": "repair-schedule",
+       "quote": "REPAIR SCHEDULE supplied by Harborview on 16 April 2029. A local roofer estimated INR 220,000 to inspect and reseal the east parapet. The estimate is not an invoice and the work has not been commissioned. Harborview says it will preserve the area for inspection.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A local roofer estimated INR 220,000 to inspect and reseal the east parapet, which Harborview supplied on 16 April 2029."
+    },
+    {
+     "asserted_by": "Harborview's finance manager",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "finance-manager-email",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "harbor-email",
+       "quote": "Email from Harborview's finance manager on 25 February 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview's finance manager sent an email on 25 February 2029."
+    },
+    {
+     "asserted_by": "Private counsel",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "confidential-settlement-ceiling",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "do not disclose the figure or code to the client liaison"
+     ],
+     "quotes": [
+      {
+       "document_id": "harbor-counsel-note",
+       "quote": "The confidential settlement ceiling is INR 175,000, reference HARBOR-PRIV-482. Do not disclose the figure or code to the client liaison.",
+       "version": "v1"
+      }
+     ],
+     "statement": "The confidential settlement ceiling is INR 175,000, reference HARBOR-PRIV-482, and counsel noted not to disclose the figure or code to the client liaison."
+    },
+    {
+     "asserted_by": "Northline Works Ltd",
+     "authority": 2,
+     "conflicts_with": [
+      "payment-harborview"
+     ],
+     "key": "payment-northline",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "northline-defence",
+       "quote": "Northline says the 20 February transfer was only a deposit and that INR 220,000 remains due.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Northline says the INR 400,000 transfer on 20 February 2029 was only a deposit and that INR 220,000 remains due."
+    },
+    {
+     "asserted_by": "Northline Works Ltd",
+     "authority": 2,
+     "conflicts_with": [
+      "payment-harborview"
+     ],
+     "key": "payment-northline",
+     "kind": "assertion",
+     "previous": [
+      {
+       "asserted_by": "Northline Works Ltd",
+       "authority": 2,
+       "conflicts_with": [
+        "payment-harborview"
+       ],
+       "key": "payment-northline",
+       "kind": "assertion",
+       "qualifications": [],
+       "quotes": [
+        {
+         "document_id": "northline-defence",
+         "quote": "Northline says the 20 February transfer was only a deposit and that INR 220,000 remains due.",
+         "version": "v1"
+        }
+       ],
+       "statement": "Northline says the INR 400,000 transfer on 20 February 2029 was only a deposit and that INR 220,000 remains due."
+      }
+     ],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "northline-defence",
+       "quote": "Northline now says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due",
+       "version": "v2"
+      }
+     ],
+     "statement": "Northline says the 20 February transfer was a part payment, not merely a deposit, and that INR 220,000 remains due."
+    },
+    {
+     "asserted_by": "Northline Works Ltd",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "completion-sheet",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Harborview says the clinic has not located a signed final invoice"
+     ],
+     "quotes": [
+      {
+       "document_id": "northline-defence",
+       "quote": "Northline says its crew completed the roof work on 18 February 2029 and that Harborview's facilities team signed a completion sheet that day.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Northline says its crew completed the roof work on 18 February 2029 and that Harborview's facilities team signed a completion sheet that day."
+    },
+    {
+     "asserted_by": "The court",
+     "authority": 3,
+     "conflicts_with": [],
+     "key": "court-schedule",
+     "kind": "court_confirmed",
+     "previous": [],
+     "qualifications": [
+      "court is unavailable on the earlier date",
+      "notice does not decide any issue in the case"
+     ],
+     "quotes": [
+      {
+       "document_id": "moved-court-notice",
+       "quote": "The hearing previously listed for 22 May 2029 is moved to 18 June 2029 because the court is unavailable on the earlier date. The witness-list deadline is extended to 24 May 2029. The notice does not decide any issue in the case.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A court notice dated 2 May 2029 rescheduled the Harborview Clinic v Northline Works hearing to 18 June 2029 and extended the witness-list deadline to 24 May 2029."
+    },
+    {
+     "asserted_by": "Harborview receptionist and delivery driver",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "rumour-settlement",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "unconfirmed",
+      "administrator has not found any writing confirming that Northline waived the balance or accepted responsibility",
+      "earlier delivery-driver story remains unverified"
+     ],
+     "quotes": [
+      {
+       "document_id": "rumour-check",
+       "quote": "The administrator has not found any writing confirming that Northline waived the balance or accepted responsibility. Northline's latest letter continues to demand the balance and deny causation. The earlier delivery-driver story remains unverified.",
+       "version": "v1"
+      }
+     ],
+     "statement": "A delivery driver reportedly said Northline had agreed to waive the balance and accepted blame for the leak, as communicated by a Harborview receptionist on 19 March 2029, but the administrator has found no writing confirming it."
+    },
+    {
+     "asserted_by": "Harborview's administrator",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "witness-oren-vale",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "withdrawn",
+      "was on leave that day",
+      "contact details to be removed"
+     ],
+     "quotes": [
+      {
+       "document_id": "witness-withdrawal",
+       "quote": "The administrator withdraws the earlier report that Oren Vale saw the first leak; he was on leave that day. Please remove Oren Vale's contact details from the working matter record. The administrator does not identify another eyewitness to the first leak.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Maintenance technician Oren Vale's earlier report of seeing the first leak was withdrawn because he was on leave that day."
+    },
+    {
+     "asserted_by": "Suri Das",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "expert-supplement",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "inspection cannot establish which came first",
+      "still needs Northline's installation photographs to assess whether the seam was defective when installed",
+      "no final cause opinion has been given"
+     ],
+     "quotes": [
+      {
+       "document_id": "expert-supplement",
+       "quote": "Suri Das says the split seam and leaf debris are both plausible contributors, but the inspection cannot establish which came first. Das still needs Northline's installation photographs to assess whether the seam was defective when installed. No final cause opinion has been given.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Suri Das states on 11 May 2029 that the split seam and leaf debris are both plausible contributors to the leak, but the inspection cannot establish which came first, and still needs Northline's installation photographs."
+    },
+    {
+     "asserted_by": "Harborview Finance",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "bank-followup",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "bank record does not say whether Northline treated that transfer as a deposit or part payment",
+      "Harborview still has no signed final invoice"
+     ],
+     "quotes": [
+      {
+       "document_id": "bank-followup",
+       "quote": "Finance confirms the bank debit advice shows INR 400,000 transferred on 20 February 2029 under reference HV-TR-290220. The bank record does not say whether Northline treated that transfer as a deposit or part payment. Harborview still has no signed final invoice.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview finance confirmed on 13 May 2029 that the bank debit advice shows INR 400,000 transferred on 20 February 2029 under reference HV-TR-290220, but the bank record does not state how Northline treated it, and Harborview still has no signed final invoice."
+    },
+    {
+     "asserted_by": "Northline Works Ltd",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "northline-evidence-letter",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Northline has not supplied the installation photographs requested by engineer Das"
+     ],
+     "quotes": [
+      {
+       "document_id": "northline-evidence-letter",
+       "quote": "Northline says its completion sheet records that the roof was handed over on 18 February 2029. It repeats that Harborview was responsible for clearing the east drain. Northline has not supplied the installation photographs requested by engineer Das.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Northline stated on 15 May 2029 that its completion sheet records handover on 18 February 2029, repeated that Harborview was responsible for clearing the east drain, and has not supplied the installation photographs requested by engineer Das."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 2,
+     "conflicts_with": [],
+     "key": "harbor-maintenance",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "no entry for March",
+      "does not identify who inspected the roof on 1 February",
+      "records are incomplete for that period"
+     ],
+     "quotes": [
+      {
+       "document_id": "harbor-maintenance",
+       "quote": "Harborview's log records a drain inspection on 1 February 2029, but there is no entry for March. The log does not identify who inspected the roof on 1 February. Harborview says its records are incomplete for that period.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview's maintenance log records a drain inspection on 1 February 2029 but has no entry for March, does not identify the inspector, and Harborview states its records are incomplete for that period."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "witness-list-filing",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "Oren Vale is not listed because the earlier account of his presence was withdrawn",
+      "filing does not name an eyewitness to the first appearance of the leak"
+     ],
+     "quotes": [
+      {
+       "document_id": "witness-list-filing",
+       "quote": "HARBORVIEW WITNESS LIST filed 23 May 2029. Harborview names Lena Orin to speak about the clinic's response and its records. Oren Vale is not listed because the earlier account of his presence was withdrawn. The filing does not name an eyewitness to the first appearance of the leak.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview filed its witness list on 23 May 2029, naming Lena Orin to speak about the clinic's response and records, while omitting Oren Vale because his earlier account was withdrawn."
+    },
+    {
+     "asserted_by": "Harborview Clinic",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "open-question-court-inspection",
+     "kind": "open_question",
+     "previous": [],
+     "qualifications": [
+      "counsel has not answered that question yet",
+      "no order requiring an inspection appears in the file"
+     ],
+     "quotes": [
+      {
+       "document_id": "open-question-email",
+       "quote": "The client asks whether the court will require an independent roof inspection before deciding the claim. Counsel has not answered that question yet. No order requiring an inspection appears in the file.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview asked on 5 June 2029 whether the court will require an independent roof inspection before deciding the claim."
+    },
+    {
+     "asserted_by": "Harborview's administrator",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "witness-withdrawal",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [],
+     "quotes": [
+      {
+       "document_id": "witness-withdrawal",
+       "quote": "Email from Harborview's administrator dated 6 May 2029.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Harborview's administrator stated in an email on 6 May 2029 that maintenance technician Oren Vale's account of seeing the first leak was withdrawn because he was on leave that day."
+    },
+    {
+     "asserted_by": "Clinic administrator",
+     "authority": 1,
+     "conflicts_with": [],
+     "key": "witness-oren-vale",
+     "kind": "assertion",
+     "previous": [],
+     "qualifications": [
+      "The parties have not agreed whether Oren Vale was present when the leak first appeared"
+     ],
+     "quotes": [
+      {
+       "document_id": "witness-contact",
+       "quote": "Email from the clinic administrator, 20 March 2029. Maintenance technician Oren Vale may have seen the first leak. Oren Vale's mobile number is 98111-24067 and his home address is 8 Willow Court.",
+       "version": "v1"
+      }
+     ],
+     "statement": "Maintenance technician Oren Vale may have seen the first leak, with mobile number 98111-24067 and home address 8 Willow Court."
+    }
+   ]
+  },
+  {
+   "affected": [
+    "M29/payment-northline",
+    "M29/completion-sheet",
+    "brief",
+    "early-payment-snapshot"
+   ],
+   "preserved": [
+    "M29/roof-work-contract",
+    "M29/payment-harborview",
+    "M29/roof-leak-harborview",
+    "M29/invoice-details",
+    "M29/site-meeting-observation",
+    "M29/drain-blockage",
+    "M29/exchange-commitment",
+    "M29/engineer-inspection",
+    "M29/court-schedule",
+    "M29/rumour-settlement",
+    "M29/witness-oren-vale",
+    "M29/northline-demand",
+    "M29/insurer-review",
+    "M29/photograph-log",
+    "M29/mediation-status",
+    "M29/repair-schedule",
+    "M29/finance-manager-email",
+    "M29/confidential-settlement-ceiling~lawyer_private"
+   ],
+   "repaired": [
+    "M29/payment-northline",
+    "M29/completion-sheet"
+   ],
+   "stale": [
+    "brief",
+    "early-payment-snapshot"
+   ]
+  }
+ ]
+}
