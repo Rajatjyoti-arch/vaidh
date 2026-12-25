@@ -140,7 +140,7 @@ def _checker_outputs() -> list[str]:
             continue
         found = True
         lines += [
-            f"### {path.relative_to(config.RESULTS_DIR)}",
+            f"### {path.relative_to(config.RESULTS_DIR).as_posix()}",
             "",
             f"Passed {_ratio(sum(bool(r['passed']) for r in records), len(records))}.",
             "",

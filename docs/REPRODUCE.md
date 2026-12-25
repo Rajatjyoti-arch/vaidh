@@ -37,7 +37,7 @@ The submitted code is `freeze-9`. It answers to every miss of that exam, so it n
 [the plan](../experiments/sealed/PLAN.md) with our predictions was committed before the tag. The research strategies give the model the same material as in `freeze-8` (the court's final order, which is new, goes to the planning agent only), so R01 and R02 were not
 repeated.
 
-The tag `freeze-9` is exactly what is measured. After it only file handling changed, so that the project also runs on Windows: `git diff freeze-9 -- src scripts` shows it. Every prompt
+The tag `freeze-9` is exactly what is measured. After it only file handling changed, so that the project also runs on Windows: `git diff freeze-9 -- src scripts experiments/*.py` shows it. Every prompt
 stays the same: 220 scripted request runs send the same messages with both versions.
 
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.

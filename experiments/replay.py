@@ -67,6 +67,10 @@ class Recording:
         return Reply(chosen["reply"], 0, 0, self.model)
 
 
+def _name(path: str) -> str:
+    return Path(path).relative_to(ROOT / "results" / "raw").with_suffix("").as_posix()
+
+
 def saved_runs() -> list[dict]:
     """Case, trace and verdict of every saved benchmark run."""
     runs = []
@@ -102,7 +106,7 @@ def saved_runs() -> list[dict]:
                 case = run["settings"]["case"]
                 runs.append(
                     {
-                        "name": path.split("results/raw/")[1][:-5],
+                        "name": _name(path),
                         "case": {**case, "checks": own.get(case["id"], case.get("checks"))},
                         "passed": all(checks.values()),
                         "trace": run["result"]["trace"],
@@ -114,7 +118,7 @@ def saved_runs() -> list[dict]:
         run, case_id = json.loads(Path(path).read_text()), Path(path).name.split("-t")[0]
         runs.append(
             {
-                "name": path.split("results/raw/")[1][:-5],
+                "name": _name(path),
                 "case": held[case_id],
                 "passed": all(run["score"]["checks"].values()),
                 "trace": run["result"]["trace"],
@@ -129,7 +133,7 @@ def saved_runs() -> list[dict]:
         missed = [k for k, ok in orchestration.checks(run, held[case_id]["labels"]).items() if not ok]
         runs.append(
             {
-                "name": path.split("results/raw/")[1][:-5],
+                "name": _name(path),
                 "case": held[case_id],
                 "passed": not missed,
                 "trace": run["trace"],

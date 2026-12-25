@@ -84,7 +84,7 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 | System | What was run | Result |
 |---|---|---|
 | Linux, Python 3.10, 3.13 and 3.14 | all tests; with 3.13 the whole `review`, data pack included | passes |
-| Windows build of Python 3.13 under Wine 11, a Windows emulation on Linux | installation, all tests, the five attacks, start of the app | passes |
+| Windows build of Python 3.13 under Wine 11, a Windows emulation on Linux | installation, every part of `review` with the data pack, start of the app | passes |
 | A real Windows computer | | not tested yet |
 | macOS | | not tested yet |
 
