@@ -222,5 +222,5 @@ The review reports are in [docs/reviews](docs/reviews).
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The fonts in `web/fonts` keep their SIL Open Font License. The assignment's data, also where the saved results quote it, belongs to its
+My own code is under the [MIT licence](LICENSE). Libraries and other third-party material keep their own licences, and the fonts in `web/fonts` their SIL Open Font License. The assignment's data, also where the saved results quote it, belongs to its
 owners and is not covered.
