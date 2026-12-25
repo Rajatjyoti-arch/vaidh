@@ -13,7 +13,7 @@ Individual project for the Exploration Lab, IIT Kanpur, Agentic AI Developer Ass
 
 *Press the number beside a claim, and a red thread leads to the exact sentence. Code found it there, letter for letter. Whether it proves the claim is for the lawyer.*
 
-## Try it in two minutes, without a key
+## Try it in two minutes, no API key needed
 
 Python 3.10 or newer is all you need. Clone or unzip the project, open a terminal in its folder, and type:
 
@@ -22,7 +22,8 @@ Python 3.10 or newer is all you need. Clone or unzip the project, open a termina
 | `python3 start.py review` | `python start.py review` | tests, attacks and saved answers judged again |
 | `python3 start.py app` | `python start.py app` | the app, at <http://localhost:8501>; needs the assignment's data pack |
 
-The first start installs everything into the project folder. [Setup](docs/SETUP.md) has the keys, the data pack, and which systems this was really tested on.
+The first start installs everything into the project folder. `review` never calls an AI service. New questions in the app do, and for them you use a free API key of your own; no key is
+in this repository. [Setup](docs/SETUP.md) has the keys, the data pack, and which systems this was really tested on.
 
 ## What I tried, and what I learned
 
