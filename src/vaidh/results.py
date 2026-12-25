@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import csv
-import fcntl
 import json
-import os
 import re
 import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from . import config, llm
+from . import config, llm, portable
+
+TRY_LATER = 75  # the exit code EX_TEMPFAIL, which Windows does not name
 
 # LLMError texts for calls the provider refused: they say nothing about the agent.
 OUTAGE = re.compile(r"failed after \d+ attempts:|HTTP 4\d\d: |_KEY is not set")
@@ -33,7 +33,7 @@ def spoiled(trace: list[dict]) -> list[str]:
 def provider_down(why: str) -> NoReturn:
     """End an experiment that the provider cut short. The exit code means "try again later", and scripts/run_measured.py does."""
     print(f"no answer from the provider: {why[:300]}", file=sys.stderr)
-    raise SystemExit(os.EX_TEMPFAIL)
+    raise SystemExit(TRY_LATER)
 
 
 FIELDS = [
@@ -107,12 +107,12 @@ def save_run(
         "budget": budget,
         "elapsed_seconds": elapsed_seconds,
         "cost": "unavailable" if cost is None else cost,
-        "raw_trace": str(target.relative_to(config.RESULTS_DIR.parent)),
+        "raw_trace": target.relative_to(config.RESULTS_DIR.parent).as_posix(),
         **{k: usage.get(k) for k in ("input_tokens", "output_tokens", "model_calls", "tool_calls", "waited_seconds")},
     }
     table = config.RESULTS_DIR / "results.csv"
     with open(table, "a", newline="") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        portable.lock(handle)
         writer = csv.DictWriter(handle, FIELDS)
         if handle.tell() == 0:
             writer.writeheader()
@@ -135,12 +135,12 @@ def mark_outages(paths: list[Path]) -> list[Path]:
     if not table.exists():
         return hit
     with open(table, "r+", newline="") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        portable.lock(handle)
         rows = list(csv.DictReader(handle))
         flagged = {r["raw_trace"] for r in rows if r["metric"] == "run_error"}
         writer = csv.DictWriter(handle, FIELDS)
         for path in paths:
-            name = str(path.relative_to(config.RESULTS_DIR.parent))
+            name = path.relative_to(config.RESULTS_DIR.parent).as_posix()
             mine = [r for r in rows if r["raw_trace"] == name]
             if name in flagged:
                 hit.append(path)

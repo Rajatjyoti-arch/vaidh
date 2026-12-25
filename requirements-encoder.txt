@@ -1,4 +1,6 @@
 # Optional: dense search for new questions (CPU). Without it, search falls back to lexical.
+# Needs Python 3.11 or newer; on a Mac also Apple silicon and macOS 14.
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.16.0+cpu
+torch==2.16.0+cpu; sys_platform != "darwin"
+torch==2.16.0; sys_platform == "darwin"
 sentence-transformers==6.3.0

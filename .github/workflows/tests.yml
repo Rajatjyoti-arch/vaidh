@@ -1,24 +1,31 @@
 name: tests
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.10", "3.13"]
+        os: [ubuntu-latest]
+        python: ["3.10", "3.14"]
+        include:
+          - { os: macos-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-          cache: pip
-      - run: pip install -r requirements.txt
       # Undefined names, unused imports, common traps, and one standard format.
-      - run: pip install ruff==0.17.8 && ruff check . && ruff format --check .
-      # No keys and no data pack here: tests that need the pack are skipped and say so.
-      - run: python -m pytest -q
-      # Crashes at every step, races, a hostile model, one that answers nonsense, and random permission worlds.
-      - run: python experiments/safety.py --dry
+      - if: matrix.os == 'ubuntu-latest'
+        run: pip install ruff==0.17.8 && ruff check . && ruff format --check .
+      # The command a reader would use. No keys and no data pack here: checks that need the pack are skipped and say so.
+      - run: python start.py review

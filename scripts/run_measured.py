@@ -215,7 +215,7 @@ def main() -> None:
                     if exam:
                         join_halves(exam)
                 else:
-                    status = "quota" if refused else "outage" if outages or run.returncode == os.EX_TEMPFAIL else "failed"
+                    status = "quota" if refused else "outage" if outages or run.returncode == results.TRY_LATER else "failed"
                 if status != "outage":
                     break
                 print(f"-- outage in {[p.name for p in outages]}", flush=True)

@@ -12,15 +12,15 @@ import argparse
 import json
 import os
 import re
-import select
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from . import config, data, workflow
+from . import config, data, portable, workflow
 from .llm import LLM, LLMError, Reply
 from .policy import VISIBILITY, Actor, PolicyError
 from .runtime import Session, arm_fault, distinctive
@@ -62,11 +62,13 @@ class _Worker:
         self.ready = self._read() or {}
 
     def _read(self) -> dict | None:
-        if not select.select([self.process.stdout], [], [], self.timeout)[0]:
-            self.process.kill()
-            return None
-        line = self.process.stdout.readline()
-        return json.loads(line) if line else None
+        late = threading.Timer(self.timeout, self.process.kill)  # a killed worker ends the wait; select() knows no pipes on Windows
+        late.start()
+        try:
+            line = self.process.stdout.readline()
+        finally:
+            late.cancel()
+        return json.loads(line) if line.endswith("\n") else None
 
     def send(self, message: dict) -> None:
         self.process.stdin.write(json.dumps(message) + "\n")
@@ -137,7 +139,7 @@ class StoryRunner:
     def _setup(self) -> None:
         self.work.mkdir(parents=True, exist_ok=True)
         for old in self.work.glob("story.db*"):
-            old.unlink(missing_ok=True)  # SQLite removes its side files itself when the last reader leaves
+            portable.delete(old)  # SQLite removes its side files itself when the last reader leaves
         self.store = Store(self.work / "story.db")
         self.store.set_kv("clock", self.initial["clock"])
         for ref in self.initial["documents"]:

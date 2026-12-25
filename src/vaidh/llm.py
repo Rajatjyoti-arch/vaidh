@@ -6,7 +6,6 @@ counts actual requests. Pacing is shared across processes through a lock file.
 
 from __future__ import annotations
 
-import fcntl
 import http.client
 import json
 import os
@@ -18,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import config
+from . import config, portable
 
 
 class LLMError(RuntimeError):
@@ -74,7 +73,7 @@ def _pace(profile: config.ModelProfile, tokens: int = 0) -> float:
     folder = config.STATE_DIR / "pacing"
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{profile.name}.txt", "a+") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        portable.lock(handle)
         handle.seek(0)
         next_slot = float(handle.read() or 0)
         now = time.time()

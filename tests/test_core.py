@@ -115,7 +115,7 @@ def test_killed_worker_leaves_one_effect_and_keeps_usage(tmp_path):
         arm_fault(s, "apply_action", "commit_then_timeout_once"); x.tool("apply_action", action_id="r1")
         print("unreachable")
     """)
-    env = {**os.environ, "VAIDH_EXIT_ON_FAULT": "1", "PYTHONPATH": "src:."}
+    env = {**os.environ, "VAIDH_EXIT_ON_FAULT": "1", "PYTHONPATH": os.pathsep.join(("src", "."))}
     run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
     assert run.returncode == 75 and "unreachable" not in run.stdout, run.stderr
     again = Store(db)
