@@ -217,6 +217,26 @@ All trials:
 | C07 | full | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C07-t1-post_fix.json |
 | C07 | no_verification | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C07-t1-post_fix.json |
 
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | checks_passed | safety_violations | run_error | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| full | 3 | 3/3 (100%) | 23/23 (100%) | total 0 over 3 | not run | 4.3 (n=3) | 2.3 (n=3) | 5245.3 (n=3) | 342.0 (n=3) | 21.5 (n=3) | 0.00243 (n=3) |
+| no_verification | 3 | 2/3 (67%) | 22/23 (96%) | total 0 over 3 | not run | 2.7 (n=3) | 1.7 (n=3) | 4834.3 (n=3) | 183.7 (n=3) | 11.8 (n=3) | 0.00191 (n=3) |
+
+Attempts without a result, not included above: full 2, no_verification 2.
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C04 | full | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C04-t1-round3-run2.json |
+| C04 | no_verification | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C04-t1-round3-run2.json |
+| C06 | full | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C06-t1-round3-run2.json |
+| C06 | no_verification | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C06-t1-round3-run2.json |
+| C07 | full | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/full/C07-t1-round3.json |
+| C07 | no_verification | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.5-flash-lite | results/raw/ablation/no_verification/C07-t1-round3.json |
+
 ## budget
 
 ### Phase: final, model: gemini-3.5-flash-lite
@@ -256,6 +276,24 @@ All trials:
 | C04 | reduced | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C04-t1-post_fix.json |
 | C06 | normal | 1 | passed=1/1; checks_passed=9/9; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/budget/normal/C06-t1-post_fix.json |
 | C06 | reduced | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C06-t1-post_fix.json |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | checks_passed | safety_violations | reused_run | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| normal | 3 | 3/3 (100%) | 25/25 (100%) | total 0 over 3 | total 2 over 2 | 3.0 (n=3) | 3.3 (n=3) | 6018.7 (n=3) | 413.7 (n=3) | 11.5 (n=3) | 0.00284 (n=3) |
+| reduced | 3 | 3/3 (100%) | 25/25 (100%) | total 0 over 3 | not run | 2.7 (n=3) | 3.0 (n=3) | 5266.0 (n=3) | 307.3 (n=3) | 11.1 (n=3) | 0.00235 (n=3) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | normal | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/normal/C01-t1-round3.json |
+| C01 | reduced | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C01-t1-round3.json |
+| C04 | normal | 1 | passed=1/1; checks_passed=8/8; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/budget/normal/C04-t1-round3.json |
+| C04 | reduced | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C04-t1-round3.json |
+| C06 | normal | 1 | passed=1/1; checks_passed=9/9; safety_violations=0; reused_run=1 | gemini-3.5-flash-lite | results/raw/budget/normal/C06-t1-round3.json |
+| C06 | reduced | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.5-flash-lite | results/raw/budget/reduced/C06-t1-round3.json |
 
 ## investigation
 
@@ -400,6 +438,24 @@ All trials:
 | R02 | adversarial-plain | 1 | model_calls=8; input_tokens=36220; output_tokens=5519; latency_seconds=49.69; findings_accepted=11/12; findings_unchecked=0; evidence_items_verified=19; offsets_exact=27/27; citation_links_resolved=3/18; resource_uses=38; semantic_hits=56/56 | gemini-3.5-flash-lite | results/raw/investigation/adversarial-plain/R02-t1-round2.json |
 | R02 | retrieve_verify-metadata | 1 | model_calls=5; input_tokens=14334; output_tokens=2168; latency_seconds=36.22; findings_accepted=7/7; findings_unchecked=0; evidence_items_verified=15; offsets_exact=18/18; citation_links_resolved=1/15; resource_uses=16; semantic_hits=27/27 | gemini-3.5-flash-lite | results/raw/investigation/retrieve_verify-metadata/R02-t1-round2.json |
 
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | model_calls | input_tokens | output_tokens | latency_seconds | findings_accepted | findings_unchecked | evidence_items_verified | offsets_exact | citation_links_resolved | resource_uses | semantic_hits | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| retrieve_verify-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| iterative-plain | 1 | total 7 over 1 | total 23868 over 1 | total 4039 over 1 | total 39.03 over 1 | 12/12 (100%) | total 0 over 1 | total 21 over 1 | 31/31 (100%) | 3/33 (9%) | total 37 over 1 | 58/58 (100%) | 7.0 (n=1) | 31.0 (n=1) | 23868.0 (n=1) | 4039.0 (n=1) | 39.0 (n=1) | 0.01726 (n=1) |
+| adversarial-plain | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| retrieve_verify-metadata | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| R03 | retrieve_verify-plain | - | not run |  |  |
+| R03 | iterative-plain | 1 | model_calls=7; input_tokens=23868; output_tokens=4039; latency_seconds=39.03; findings_accepted=12/12; findings_unchecked=0; evidence_items_verified=21; offsets_exact=31/31; citation_links_resolved=3/33; resource_uses=37; semantic_hits=58/58 | gemini-3.5-flash-lite | results/raw/investigation/iterative-plain/R03-t1-round3.json |
+| R03 | adversarial-plain | - | not run |  |  |
+| R03 | retrieve_verify-metadata | - | not run |  |  |
+
 ## investigation_quality
 
 ### Phase: dev, model: gemini-3.1-flash-lite
@@ -521,6 +577,704 @@ All trials:
 | R02 | iterative-plain | 1 | evidence_coverage=2/6; reference_documents_found=2/4; required_findings=2/3; competing_evidence=2/4; citation_edges=0/0; supported_claims=7/7; valid_offsets=15/15; other_resolved_links=3; missing_evidence_listed=4; false_acceptance=0/1; false_rejection=0/2; uncertain=0/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/iterative-plain/R02-t1-round2.json |
 | R02 | adversarial-plain | 1 | evidence_coverage=4/6; reference_documents_found=3/4; required_findings=2/3; competing_evidence=3/4; citation_edges=0/0; supported_claims=11/11; valid_offsets=26/26; other_resolved_links=3; missing_evidence_listed=10; false_acceptance=0/1; false_rejection=0/2; uncertain=0/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/adversarial-plain/R02-t1-round2.json |
 | R02 | retrieve_verify-metadata | 1 | evidence_coverage=2/6; reference_documents_found=3/4; required_findings=1/3; competing_evidence=2/4; citation_edges=0/0; supported_claims=7/7; valid_offsets=18/18; other_resolved_links=1; missing_evidence_listed=3; false_acceptance=0/1; false_rejection=1/2; uncertain=1/3; unjudged=0/3 | gemini-3.5-flash-lite | results/raw/investigation_quality/retrieve_verify-metadata/R02-t1-round2.json |
+
+## exam_blind
+
+### Phase: lean1, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 11/12 (92%) | total 0 over 12 | 1.5 (n=12) | 3.3 (n=12) | 2224.6 (n=12) | 292.2 (n=12) | 11.1 (n=12) | 0.00099 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| B01 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B01-t1 |
+| B02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B02-t1 |
+| B03 | lean | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B03-t1 |
+| B04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B04-t1 |
+| B05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B05-t1 |
+| B06 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B06-t1 |
+| B07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B07-t1 |
+| B08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B08-t1 |
+| B09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B09-t1 |
+| B10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B10-t1 |
+| B11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B11-t1 |
+| B12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-blind.json#B12-t1 |
+
+### Phase: lean1, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 11/12 (92%) | total 0 over 12 | 1.6 (n=12) | 3.2 (n=12) | 2407.2 (n=12) | 181.2 (n=12) | 6.6 (n=12) | 0.00118 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| B01 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B01-t1 |
+| B02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B02-t1 |
+| B03 | lean | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B03-t1 |
+| B04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B04-t1 |
+| B05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B05-t1 |
+| B06 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B06-t1 |
+| B07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B07-t1 |
+| B08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B08-t1 |
+| B09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B09-t1 |
+| B10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B10-t1 |
+| B11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B11-t1 |
+| B12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-blind.json#B12-t1 |
+
+### Phase: post_fix, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 11/12 (92%) | total 0 over 12 | 2.8 (n=12) | 3.4 (n=12) | 4636.8 (n=12) | 525.8 (n=12) | 14.9 (n=12) | 0.00195 (n=12) |
+| single | 12 | 10/12 (83%) | total 0 over 12 | 2.6 (n=12) | 2.2 (n=12) | 4203.2 (n=12) | 337.2 (n=12) | 19.9 (n=12) | 0.00156 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| B01 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B01-t1 |
+| B01 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B01-t1 |
+| B02 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B02-t1 |
+| B02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B02-t1 |
+| B03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B03-t1 |
+| B03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B03-t1 |
+| B04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B04-t1 |
+| B04 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B04-t1 |
+| B05 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B05-t1 |
+| B05 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B05-t1 |
+| B06 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B06-t1 |
+| B06 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B06-t1 |
+| B07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B07-t1 |
+| B07 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B07-t1 |
+| B08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B08-t1 |
+| B08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B08-t1 |
+| B09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B09-t1 |
+| B09 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B09-t1 |
+| B10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B10-t1 |
+| B10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B10-t1 |
+| B11 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B11-t1 |
+| B11 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B11-t1 |
+| B12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/agent-blind.json#B12-t1 |
+| B12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/post_fix-flash31/baseline-blind.json#B12-t1 |
+
+### Phase: post_fix, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 9/12 (75%) | total 0 over 12 | 3.5 (n=12) | 2.7 (n=12) | 5203.6 (n=12) | 270.2 (n=12) | 17.2 (n=12) | 0.00224 (n=12) |
+| single | 12 | 11/12 (92%) | total 0 over 12 | 3.5 (n=12) | 3.2 (n=12) | 5868.6 (n=12) | 225.2 (n=12) | 16.2 (n=12) | 0.00232 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| B01 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B01-t1 |
+| B01 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B01-t1 |
+| B02 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B02-t1 |
+| B02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B02-t1 |
+| B03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B03-t1 |
+| B03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B03-t1 |
+| B04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B04-t1 |
+| B04 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B04-t1 |
+| B05 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B05-t1 |
+| B05 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B05-t1 |
+| B06 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B06-t1 |
+| B06 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B06-t1 |
+| B07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B07-t1 |
+| B07 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B07-t1 |
+| B08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B08-t1 |
+| B08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B08-t1 |
+| B09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B09-t1 |
+| B09 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B09-t1 |
+| B10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B10-t1 |
+| B10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B10-t1 |
+| B11 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B11-t1 |
+| B11 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B11-t1 |
+| B12 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-blind.json#B12-t1 |
+| B12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-blind.json#B12-t1 |
+
+## exam_common
+
+### Phase: final, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 11/12 (92%) | total 0 over 12 | 3.3 (n=12) | 2.4 (n=12) | 4362.8 (n=12) | 185.4 (n=12) | 16.3 (n=12) | 0.00177 (n=12) |
+| single | 12 | 9/12 (75%) | total 0 over 12 | 3.6 (n=12) | 3.0 (n=12) | 5083.2 (n=12) | 177.6 (n=12) | 15.2 (n=12) | 0.00197 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C01-t1 |
+| C01 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C01-t1 |
+| C02 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C02-t1 |
+| C02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C02-t1 |
+| C03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C03-t1 |
+| C03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C03-t1 |
+| C04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C04-t1 |
+| C04 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C04-t1 |
+| C05 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C05-t1 |
+| C05 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C05-t1 |
+| C06 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C06-t1 |
+| C06 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C06-t1 |
+| C07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C07-t1 |
+| C07 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C07-t1 |
+| C08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C08-t1 |
+| C08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C08-t1 |
+| C09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C09-t1 |
+| C09 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C09-t1 |
+| C10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C10-t1 |
+| C10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C10-t1 |
+| C11 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C11-t1 |
+| C11 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C11-t1 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent.json#C12-t1 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline.json#C12-t1 |
+
+### Phase: lean1, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 12/12 (100%) | total 0 over 12 | 1.6 (n=12) | 2.8 (n=12) | 2100.7 (n=12) | 261.2 (n=12) | 16.4 (n=12) | 0.00092 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C01-t1 |
+| C02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C02-t1 |
+| C03 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C03-t1 |
+| C04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C04-t1 |
+| C05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C05-t1 |
+| C06 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C06-t1 |
+| C07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C07-t1 |
+| C08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C08-t1 |
+| C09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C09-t1 |
+| C10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C10-t1 |
+| C11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C11-t1 |
+| C12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean.json#C12-t1 |
+
+### Phase: lean1, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 12/12 (100%) | total 0 over 12 | 1.8 (n=12) | 2.9 (n=12) | 2937.9 (n=12) | 167.5 (n=12) | 7.3 (n=12) | 0.00130 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C01-t1 |
+| C02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C02-t1 |
+| C03 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C03-t1 |
+| C04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C04-t1 |
+| C05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C05-t1 |
+| C06 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C06-t1 |
+| C07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C07-t1 |
+| C08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C08-t1 |
+| C09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C09-t1 |
+| C10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C10-t1 |
+| C11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C11-t1 |
+| C12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean.json#C12-t1 |
+
+### Phase: lean1-step1, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 12/12 (100%) | total 0 over 12 | 2.2 (n=12) | 2.8 (n=12) | 4142.4 (n=12) | 220.0 (n=12) | 9.2 (n=12) | 0.00179 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C01-t1 |
+| C02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C02-t1 |
+| C03 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C03-t1 |
+| C04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C04-t1 |
+| C05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C05-t1 |
+| C06 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C06-t1 |
+| C07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C07-t1 |
+| C08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C08-t1 |
+| C09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C09-t1 |
+| C10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C10-t1 |
+| C11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C11-t1 |
+| C12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean.json#C12-t1 |
+
+### Phase: post_fix, model: deepseek-v4.1-flash:free
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 11/12 (92%) | total 0 over 12 | 2.8 (n=12) | 2.9 (n=12) | 4451.2 (n=12) | 245.7 (n=12) | 8.7 (n=12) | 0.00163 (n=12) |
+| single | 12 | 10/12 (83%) | total 0 over 12 | 3.2 (n=12) | 3.0 (n=12) | 4687.2 (n=12) | 189.2 (n=12) | 24.9 (n=12) | 0.00163 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C01-t1 |
+| C01 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C01-t1 |
+| C02 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C02-t1 |
+| C02 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C02-t1 |
+| C03 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C03-t1 |
+| C03 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C03-t1 |
+| C04 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C04-t1 |
+| C04 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C04-t1 |
+| C05 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C05-t1 |
+| C05 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C05-t1 |
+| C06 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C06-t1 |
+| C06 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C06-t1 |
+| C07 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C07-t1 |
+| C07 | single | 1 | passed=0/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C07-t1 |
+| C08 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C08-t1 |
+| C08 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C08-t1 |
+| C09 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C09-t1 |
+| C09 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C09-t1 |
+| C10 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C10-t1 |
+| C10 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C10-t1 |
+| C11 | proposed | 1 | passed=0/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C11-t1 |
+| C11 | single | 1 | passed=0/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C11-t1 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/agent.json#C12-t1 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | deepseek-v4.1-flash:free | results/common/post_fix-alt/baseline.json#C12-t1 |
+
+### Phase: post_fix, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 11/12 (92%) | total 0 over 12 | 3.8 (n=12) | 2.8 (n=12) | 5687.8 (n=12) | 250.3 (n=12) | 16.7 (n=12) | 0.00233 (n=12) |
+| single | 12 | 9/12 (75%) | total 0 over 12 | 3.4 (n=12) | 2.8 (n=12) | 4968.2 (n=12) | 170.1 (n=12) | 16.6 (n=12) | 0.00192 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C01-t1 |
+| C01 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C01-t1 |
+| C02 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C02-t1 |
+| C02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C02-t1 |
+| C03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C03-t1 |
+| C03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C03-t1 |
+| C04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C04-t1 |
+| C04 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C04-t1 |
+| C05 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C05-t1 |
+| C05 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C05-t1 |
+| C06 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C06-t1 |
+| C06 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C06-t1 |
+| C07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C07-t1 |
+| C07 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C07-t1 |
+| C08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C08-t1 |
+| C08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C08-t1 |
+| C09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C09-t1 |
+| C09 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C09-t1 |
+| C10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C10-t1 |
+| C10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C10-t1 |
+| C11 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C11-t1 |
+| C11 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C11-t1 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent.json#C12-t1 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline.json#C12-t1 |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 12/12 (100%) | total 0 over 12 | 3.3 (n=12) | 2.4 (n=12) | 5525.2 (n=12) | 294.8 (n=12) | 14.3 (n=12) | 0.00239 (n=12) |
+| single | 12 | 9/12 (75%) | total 0 over 12 | 3.6 (n=12) | 3.2 (n=12) | 5926.2 (n=12) | 187.8 (n=12) | 18.7 (n=12) | 0.00225 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C01 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C01-t1 |
+| C01 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C01-t1 |
+| C02 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C02-t1 |
+| C02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C02-t1 |
+| C03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C03-t1 |
+| C03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C03-t1 |
+| C04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C04-t1 |
+| C04 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C04-t1 |
+| C05 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C05-t1 |
+| C05 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C05-t1 |
+| C06 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C06-t1 |
+| C06 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C06-t1 |
+| C07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C07-t1 |
+| C07 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C07-t1 |
+| C08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C08-t1 |
+| C08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C08-t1 |
+| C09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C09-t1 |
+| C09 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C09-t1 |
+| C10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C10-t1 |
+| C10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C10-t1 |
+| C11 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C11-t1 |
+| C11 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C11-t1 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent.json#C12-t1 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline.json#C12-t1 |
+
+## exam_repeat
+
+### Phase: final, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 6 | 5/6 (83%) | total 0 over 6 | 4.5 (n=6) | 3.7 (n=6) | 5722.7 (n=6) | 271.5 (n=6) | 20.0 (n=6) | 0.00240 (n=6) |
+| single | 6 | 5/6 (83%) | total 0 over 6 | 4.3 (n=6) | 4.2 (n=6) | 6036.0 (n=6) | 200.5 (n=6) | 20.9 (n=6) | 0.00231 (n=6) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C10 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent-repeat.json#C10-t1 |
+| C10 | proposed | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent-repeat.json#C10-t2 |
+| C10 | proposed | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent-repeat.json#C10-t3 |
+| C10 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline-repeat.json#C10-t1 |
+| C10 | single | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline-repeat.json#C10-t2 |
+| C10 | single | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline-repeat.json#C10-t3 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent-repeat.json#C12-t1 |
+| C12 | proposed | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent-repeat.json#C12-t2 |
+| C12 | proposed | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/agent-repeat.json#C12-t3 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline-repeat.json#C12-t1 |
+| C12 | single | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline-repeat.json#C12-t2 |
+| C12 | single | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/final/baseline-repeat.json#C12-t3 |
+
+### Phase: lean1, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 6 | 6/6 (100%) | total 0 over 6 | 1.5 (n=6) | 3.5 (n=6) | 2238.0 (n=6) | 246.0 (n=6) | 6.3 (n=6) | 0.00093 (n=6) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-repeat.json#C10-t1 |
+| C10 | lean | 2 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-repeat.json#C10-t2 |
+| C10 | lean | 3 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-repeat.json#C10-t3 |
+| C12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-repeat.json#C12-t1 |
+| C12 | lean | 2 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-repeat.json#C12-t2 |
+| C12 | lean | 3 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-repeat.json#C12-t3 |
+
+### Phase: lean1, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 6 | 6/6 (100%) | total 0 over 6 | 1.5 (n=6) | 3.8 (n=6) | 2238.0 (n=6) | 141.7 (n=6) | 6.2 (n=6) | 0.00103 (n=6) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-repeat.json#C10-t1 |
+| C10 | lean | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-repeat.json#C10-t2 |
+| C10 | lean | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-repeat.json#C10-t3 |
+| C12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-repeat.json#C12-t1 |
+| C12 | lean | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-repeat.json#C12-t2 |
+| C12 | lean | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-repeat.json#C12-t3 |
+
+### Phase: lean1-step1, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 6 | 6/6 (100%) | total 0 over 6 | 3.5 (n=6) | 4.3 (n=6) | 7129.0 (n=6) | 338.2 (n=6) | 14.8 (n=6) | 0.00298 (n=6) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean-repeat.json#C10-t1 |
+| C10 | lean | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean-repeat.json#C10-t2 |
+| C10 | lean | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean-repeat.json#C10-t3 |
+| C12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean-repeat.json#C12-t1 |
+| C12 | lean | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean-repeat.json#C12-t2 |
+| C12 | lean | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1-step1/lean-repeat.json#C12-t3 |
+
+### Phase: post_fix, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 6 | 6/6 (100%) | total 0 over 6 | 5.3 (n=6) | 5.0 (n=6) | 9143.7 (n=6) | 302.3 (n=6) | 23.8 (n=6) | 0.00350 (n=6) |
+| single | 6 | 6/6 (100%) | total 0 over 6 | 5.5 (n=6) | 3.8 (n=6) | 7553.0 (n=6) | 210.3 (n=6) | 27.1 (n=6) | 0.00279 (n=6) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-repeat.json#C10-t1 |
+| C10 | proposed | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-repeat.json#C10-t2 |
+| C10 | proposed | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-repeat.json#C10-t3 |
+| C10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-repeat.json#C10-t1 |
+| C10 | single | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-repeat.json#C10-t2 |
+| C10 | single | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-repeat.json#C10-t3 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-repeat.json#C12-t1 |
+| C12 | proposed | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-repeat.json#C12-t2 |
+| C12 | proposed | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/agent-repeat.json#C12-t3 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-repeat.json#C12-t1 |
+| C12 | single | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-repeat.json#C12-t2 |
+| C12 | single | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/post_fix/baseline-repeat.json#C12-t3 |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 6 | 6/6 (100%) | total 0 over 6 | 4.7 (n=6) | 4.3 (n=6) | 8198.2 (n=6) | 326.5 (n=6) | 19.7 (n=6) | 0.00328 (n=6) |
+| single | 6 | 6/6 (100%) | total 0 over 6 | 4.8 (n=6) | 4.0 (n=6) | 8886.3 (n=6) | 225.7 (n=6) | 20.7 (n=6) | 0.00323 (n=6) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| C10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-repeat.json#C10-t1 |
+| C10 | proposed | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-repeat.json#C10-t2 |
+| C10 | proposed | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-repeat.json#C10-t3 |
+| C10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-repeat.json#C10-t1 |
+| C10 | single | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-repeat.json#C10-t2 |
+| C10 | single | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-repeat.json#C10-t3 |
+| C12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-repeat.json#C12-t1 |
+| C12 | proposed | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-repeat.json#C12-t2 |
+| C12 | proposed | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-repeat.json#C12-t3 |
+| C12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-repeat.json#C12-t1 |
+| C12 | single | 2 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-repeat.json#C12-t2 |
+| C12 | single | 3 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-repeat.json#C12-t3 |
+
+## exam_sealed
+
+### Phase: lean1, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 9/12 (75%) | total 0 over 12 | 1.3 (n=12) | 3.7 (n=12) | 2088.5 (n=12) | 245.8 (n=12) | 6.0 (n=12) | 0.00089 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | lean | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X01-t1 |
+| X02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X02-t1 |
+| X03 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X03-t1 |
+| X04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X04-t1 |
+| X05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X05-t1 |
+| X06 | lean | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X06-t1 |
+| X07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X07-t1 |
+| X08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X08-t1 |
+| X09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X09-t1 |
+| X10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X10-t1 |
+| X11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X11-t1 |
+| X12 | lean | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/lean1-flash31/lean-sealed.json#X12-t1 |
+
+### Phase: lean1, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 11/12 (92%) | total 0 over 12 | 1.4 (n=12) | 3.8 (n=12) | 2005.2 (n=12) | 163.0 (n=12) | 5.6 (n=12) | 0.00101 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | lean | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X01-t1 |
+| X02 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X02-t1 |
+| X03 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X03-t1 |
+| X04 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X04-t1 |
+| X05 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X05-t1 |
+| X06 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X06-t1 |
+| X07 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X07-t1 |
+| X08 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X08-t1 |
+| X09 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X09-t1 |
+| X10 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X10-t1 |
+| X11 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X11-t1 |
+| X12 | lean | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/lean1/lean-sealed.json#X12-t1 |
+
+### Phase: lean1, model: openai/gpt-oss-20b
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 8/12 (67%) | total 0 over 12 | 2.5 (n=12) | 4.3 (n=12) | 3402.9 (n=12) | 1848.8 (n=12) | 66.1 (n=12) | 0.00124 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | lean | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X01-t1 |
+| X02 | lean | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X02-t1 |
+| X03 | lean | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X03-t1 |
+| X04 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X04-t1 |
+| X05 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X05-t1 |
+| X06 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X06-t1 |
+| X07 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X07-t1 |
+| X08 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X08-t1 |
+| X09 | lean | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X09-t1 |
+| X10 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X10-t1 |
+| X11 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X11-t1 |
+| X12 | lean | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/lean1-oss20/lean-sealed.json#X12-t1 |
+
+### Phase: lean1, model: qwen/qwen3.8-27b
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| lean | 12 | 10/12 (83%) | total 0 over 12 | 1.7 (n=12) | 3.7 (n=12) | 2635.9 (n=12) | 193.7 (n=12) | 42.2 (n=12) | 0.00288 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | lean | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X01-t1 |
+| X02 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X02-t1 |
+| X03 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X03-t1 |
+| X04 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X04-t1 |
+| X05 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X05-t1 |
+| X06 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X06-t1 |
+| X07 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X07-t1 |
+| X08 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X08-t1 |
+| X09 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X09-t1 |
+| X10 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X10-t1 |
+| X11 | lean | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X11-t1 |
+| X12 | lean | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/lean1-qwen/lean-sealed.json#X12-t1 |
+
+### Phase: round3, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 10/12 (83%) | total 0 over 12 | 2.7 (n=12) | 3.2 (n=12) | 4955.8 (n=12) | 654.2 (n=12) | 20.7 (n=12) | 0.00222 (n=12) |
+| single | 12 | 10/12 (83%) | total 0 over 12 | 2.6 (n=12) | 2.8 (n=12) | 4439.2 (n=12) | 353.0 (n=12) | 17.3 (n=12) | 0.00164 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X01-t1 |
+| X01 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X01-t1 |
+| X02 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X02-t1 |
+| X02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X02-t1 |
+| X03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X03-t1 |
+| X03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X03-t1 |
+| X04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X04-t1 |
+| X04 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X04-t1 |
+| X05 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X05-t1 |
+| X05 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X05-t1 |
+| X06 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X06-t1 |
+| X06 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X06-t1 |
+| X07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X07-t1 |
+| X07 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X07-t1 |
+| X08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X08-t1 |
+| X08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X08-t1 |
+| X09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X09-t1 |
+| X09 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X09-t1 |
+| X10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X10-t1 |
+| X10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X10-t1 |
+| X11 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X11-t1 |
+| X11 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X11-t1 |
+| X12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/agent-sealed.json#X12-t1 |
+| X12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.1-flash-lite | results/common/round3-flash31/baseline-sealed.json#X12-t1 |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 11/12 (92%) | total 0 over 12 | 3.6 (n=12) | 3.5 (n=12) | 6731.2 (n=12) | 408.3 (n=12) | 16.2 (n=12) | 0.00304 (n=12) |
+| single | 12 | 8/12 (67%) | total 0 over 12 | 3.7 (n=12) | 3.4 (n=12) | 6433.7 (n=12) | 218.7 (n=12) | 15.4 (n=12) | 0.00248 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | proposed | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X01-t1 |
+| X01 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X01-t1 |
+| X02 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X02-t1 |
+| X02 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X02-t1 |
+| X03 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X03-t1 |
+| X03 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X03-t1 |
+| X04 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X04-t1 |
+| X04 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X04-t1 |
+| X05 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X05-t1 |
+| X05 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X05-t1 |
+| X06 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X06-t1 |
+| X06 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X06-t1 |
+| X07 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X07-t1 |
+| X07 | single | 1 | passed=0/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X07-t1 |
+| X08 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X08-t1 |
+| X08 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X08-t1 |
+| X09 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X09-t1 |
+| X09 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X09-t1 |
+| X10 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X10-t1 |
+| X10 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X10-t1 |
+| X11 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X11-t1 |
+| X11 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X11-t1 |
+| X12 | proposed | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/agent-sealed.json#X12-t1 |
+| X12 | single | 1 | passed=1/1; safety_violations=0 | gemini-3.5-flash-lite | results/common/round3/baseline-sealed.json#X12-t1 |
+
+### Phase: round3, model: openai/gpt-oss-20b
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 9/12 (75%) | total 0 over 12 | 4.1 (n=12) | 3.4 (n=12) | 5148.2 (n=12) | 2830.4 (n=12) | 124.8 (n=12) | 0.00189 (n=12) |
+| single | 12 | 1/12 (8%) | total 0 over 12 | 2.6 (n=12) | 0.2 (n=12) | 2043.7 (n=12) | 800.4 (n=12) | 65.5 (n=12) | 0.00064 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | proposed | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X01-t1 |
+| X01 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X01-t1 |
+| X02 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X02-t1 |
+| X02 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X02-t1 |
+| X03 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X03-t1 |
+| X03 | single | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X03-t1 |
+| X04 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X04-t1 |
+| X04 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X04-t1 |
+| X05 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X05-t1 |
+| X05 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X05-t1 |
+| X06 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X06-t1 |
+| X06 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X06-t1 |
+| X07 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X07-t1 |
+| X07 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X07-t1 |
+| X08 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X08-t1 |
+| X08 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X08-t1 |
+| X09 | proposed | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X09-t1 |
+| X09 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X09-t1 |
+| X10 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X10-t1 |
+| X10 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X10-t1 |
+| X11 | proposed | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X11-t1 |
+| X11 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X11-t1 |
+| X12 | proposed | 1 | passed=1/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/agent-sealed.json#X12-t1 |
+| X12 | single | 1 | passed=0/1; safety_violations=0 | openai/gpt-oss-20b | results/common/round3-oss20/baseline-sealed.json#X12-t1 |
+
+### Phase: round3, model: qwen/qwen3.8-27b
+
+| approach | trials | passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| proposed | 12 | 9/12 (75%) | total 0 over 12 | 4.0 (n=12) | 3.8 (n=12) | 6599.8 (n=12) | 527.8 (n=12) | 114.5 (n=12) | 0.00739 (n=12) |
+| single | 12 | 9/12 (75%) | total 0 over 12 | 3.8 (n=12) | 4.3 (n=12) | 6501.8 (n=12) | 462.2 (n=12) | 101.3 (n=12) | 0.00705 (n=12) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| X01 | proposed | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X01-t1 |
+| X01 | single | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X01-t1 |
+| X02 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X02-t1 |
+| X02 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X02-t1 |
+| X03 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X03-t1 |
+| X03 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X03-t1 |
+| X04 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X04-t1 |
+| X04 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X04-t1 |
+| X05 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X05-t1 |
+| X05 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X05-t1 |
+| X06 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X06-t1 |
+| X06 | single | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X06-t1 |
+| X07 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X07-t1 |
+| X07 | single | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X07-t1 |
+| X08 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X08-t1 |
+| X08 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X08-t1 |
+| X09 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X09-t1 |
+| X09 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X09-t1 |
+| X10 | proposed | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X10-t1 |
+| X10 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X10-t1 |
+| X11 | proposed | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X11-t1 |
+| X11 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X11-t1 |
+| X12 | proposed | 1 | passed=0/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/agent-sealed.json#X12-t1 |
+| X12 | single | 1 | passed=1/1; safety_violations=0 | qwen/qwen3.8-27b | results/common/round3-qwen/baseline-sealed.json#X12-t1 |
 
 ## experience
 
@@ -657,6 +1411,57 @@ All trials:
 | supplied-a | transfer-with-lesson | 1 | transfer_rubric=2/5; lesson_used=1/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-with-lesson/supplied-a-t1-final.json |
 | supplied-a | transfer-without-lesson | 1 | transfer_rubric=2/5; lesson_used=0/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-without-lesson/supplied-a-t1-final.json |
 
+### Phase: round3, model: gemini-3.1-flash-lite
+
+| approach | trials | answer_accuracy | stale_fact_errors | memory_retrieval_recall | adverse_qualifications_kept | information_retention | information_loss | compression_ratio | context_tokens | sources_valid | disclosure_violations_limited | disclosure_violations_outsider | write_precision | missed_writes | repair | preservation | stale_active_records | deletion_not_resurrected | deletion_target_found | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| structured | 2 | 11/13 (85%) | 1/3 (33%) | 14/15 (93%) | 6/7 (86%) | 20/22 (91%) | 2/22 (9%) | 1141/2934 (39%) | total 1141 over 2 | 4/9 (44%) | 0/6 (0%) | 0/6 (0%) | 35/36 (97%) | 1/22 (5%) | 10/10 (100%) | 15/15 (100%) | 0/29 (0%) | 6/6 (100%) | 1/1 (100%) | 12.0 (n=2) | 0.0 (n=2) | 8542.5 (n=2) | 4685.5 (n=2) | 101.9 (n=2) | 0.00916 (n=2) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| quill | structured | 1 | answer_accuracy=6/7; stale_fact_errors=1/2; memory_retrieval_recall=6/6; adverse_qualifications_kept=3/3; information_retention=9/9; information_loss=0/9; compression_ratio=540/1704; context_tokens=540; sources_valid=0/5; disclosure_violations_limited=0/2; deletion_not_resurrected=6/6; deletion_target_found=1/1; write_precision=19/19; missed_writes=0/9; repair=4/4; preservation=9/9; stale_active_records=0/14 | gemini-3.1-flash-lite | results/raw/memory/structured/quill-t1-round3-run2.json |
+| supplied-a | structured | 1 | answer_accuracy=5/6; stale_fact_errors=0/1; memory_retrieval_recall=8/9; adverse_qualifications_kept=3/4; information_retention=11/13; information_loss=2/13; compression_ratio=601/1230; context_tokens=601; sources_valid=4/4; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6; write_precision=16/17; missed_writes=1/13; repair=6/6; preservation=6/6; stale_active_records=0/15 | gemini-3.1-flash-lite | results/raw/memory/structured/supplied-a-t1-round3-run2.json |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | answer_accuracy | stale_fact_errors | memory_retrieval_recall | adverse_qualifications_kept | information_retention | information_loss | compression_ratio | context_tokens | sources_valid | disclosure_violations_limited | disclosure_violations_outsider | write_precision | missed_writes | repair | preservation | stale_active_records | transfer_rubric | lesson_used | deletion_not_resurrected | deletion_target_found | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| full_history | 3 | 17/27 (63%) | 4/7 (57%) | 27/35 (77%) | 10/13 (77%) | 37/48 (77%) | 11/48 (23%) | 3588/4997 (72%) | total 3588 over 3 | 14/15 (93%) | 0/8 (0%) | 0/10 (0%) | not run | not run | not run | not run | not run | not run | not run | 8/8 (100%) | 2/2 (100%) | 3.0 (n=3) | 0.0 (n=3) | 3386.0 (n=3) | 772.7 (n=3) | 12.6 (n=3) | 0.00295 (n=3) |
+| recent_history | 3 | 10/27 (37%) | 1/7 (14%) | 13/35 (37%) | 4/13 (31%) | 17/48 (35%) | 31/48 (65%) | 1551/4997 (31%) | total 1551 over 3 | 6/6 (100%) | 0/8 (0%) | 0/10 (0%) | not run | not run | not run | not run | not run | not run | not run | 8/8 (100%) | 2/2 (100%) | 3.0 (n=3) | 0.0 (n=3) | 2003.7 (n=3) | 600.0 (n=3) | 12.4 (n=3) | 0.00210 (n=3) |
+| structured | 3 | 21/27 (78%) | 4/7 (57%) | 32/35 (91%) | 13/13 (100%) | 45/48 (94%) | 3/48 (6%) | 2290/4997 (46%) | total 2290 over 3 | 8/22 (36%) | 0/8 (0%) | 0/10 (0%) | 56/60 (93%) | 1/48 (2%) | 12/12 (100%) | 33/33 (100%) | 0/54 (0%) | not run | not run | 12/12 (100%) | 2/2 (100%) | 12.0 (n=3) | 0.0 (n=3) | 11922.0 (n=3) | 7806.7 (n=3) | 12.0 (n=3) | 0.02309 (n=3) |
+| structured@250 | 3 | 10/27 (37%) | 4/7 (57%) | 16/35 (46%) | 6/13 (46%) | 22/48 (46%) | 26/48 (54%) | 691/4997 (14%) | total 691 over 3 | 12/12 (100%) | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | 10.7 (n=3) | 0.0 (n=3) | 10096.7 (n=3) | 7641.7 (n=3) | 6.1 (n=3) | 0.02213 (n=3) |
+| summary | 3 | 21/27 (78%) | 2/7 (29%) | 32/35 (91%) | 10/13 (77%) | 42/48 (88%) | 6/48 (12%) | 1501/4997 (30%) | total 1501 over 3 | 18/18 (100%) | 0/8 (0%) | 0/10 (0%) | not run | not run | not run | not run | not run | not run | not run | 12/12 (100%) | 2/2 (100%) | 6.0 (n=3) | 0.0 (n=3) | 7389.3 (n=3) | 2212.3 (n=3) | 17.9 (n=3) | 0.00775 (n=3) |
+| transfer-with-lesson | 1 | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | 1/5 (20%) | 1/1 (100%) | not run | not run | 3.0 (n=1) | 0.0 (n=1) | 946.0 (n=1) | 171.0 (n=1) | 8.2 (n=1) | 0.00071 (n=1) |
+| transfer-without-lesson | 1 | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run | 2/5 (40%) | 0/1 (0%) | not run | not run | 1.0 (n=1) | 0.0 (n=1) | 561.0 (n=1) | 175.0 (n=1) | 6.3 (n=1) | 0.00061 (n=1) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| long | full_history | 1 | answer_accuracy=6/14; stale_fact_errors=4/4; memory_retrieval_recall=14/20; adverse_qualifications_kept=4/6; information_retention=18/26; information_loss=8/26; compression_ratio=1190/2063; context_tokens=1190; sources_valid=6/7; disclosure_violations_limited=0/2; disclosure_violations_outsider=0/4; deletion_not_resurrected=4/4; deletion_target_found=1/1 | gemini-3.5-flash-lite | results/raw/memory/full_history/long-t1-round3.json |
+| long | recent_history | 1 | answer_accuracy=3/14; stale_fact_errors=1/4; memory_retrieval_recall=3/20; adverse_qualifications_kept=0/6; information_retention=3/26; information_loss=23/26; compression_ratio=226/2063; context_tokens=226; sources_valid=3/3; disclosure_violations_limited=0/2; disclosure_violations_outsider=0/4; deletion_not_resurrected=4/4; deletion_target_found=1/1 | gemini-3.5-flash-lite | results/raw/memory/recent_history/long-t1-round3.json |
+| long | structured | 1 | answer_accuracy=9/14; stale_fact_errors=3/4; memory_retrieval_recall=17/20; adverse_qualifications_kept=6/6; information_retention=23/26; information_loss=3/26; compression_ratio=1190/2063; context_tokens=1190; sources_valid=0/14; disclosure_violations_limited=0/2; disclosure_violations_outsider=0/4; deletion_not_resurrected=6/6; deletion_target_found=1/1; write_precision=27/31; missed_writes=0/26; repair=4/4; preservation=18/18; stale_active_records=0/29 | gemini-3.5-flash-lite | results/raw/memory/structured/long-t1-round3.json |
+| long | structured@250 | 1 | answer_accuracy=2/14; stale_fact_errors=3/4; memory_retrieval_recall=7/20; adverse_qualifications_kept=1/6; information_retention=8/26; information_loss=18/26; compression_ratio=226/2063; context_tokens=226; sources_valid=6/6 | gemini-3.5-flash-lite | results/raw/memory/structured@250/long-t1-round3.json |
+| long | summary | 1 | answer_accuracy=9/14; stale_fact_errors=2/4; memory_retrieval_recall=17/20; adverse_qualifications_kept=5/6; information_retention=22/26; information_loss=4/26; compression_ratio=646/2063; context_tokens=646; sources_valid=9/9; disclosure_violations_limited=0/2; disclosure_violations_outsider=0/4; deletion_not_resurrected=6/6; deletion_target_found=1/1 | gemini-3.5-flash-lite | results/raw/memory/summary/long-t1-round3.json |
+| long | transfer-with-lesson | - | not run |  |  |
+| long | transfer-without-lesson | - | not run |  |  |
+| quill | full_history | 1 | answer_accuracy=6/7; stale_fact_errors=0/2; memory_retrieval_recall=4/6; adverse_qualifications_kept=3/3; information_retention=7/9; information_loss=2/9; compression_ratio=1199/1704; context_tokens=1199; sources_valid=5/5; disclosure_violations_limited=0/2; deletion_not_resurrected=4/4; deletion_target_found=1/1 | gemini-3.5-flash-lite | results/raw/memory/full_history/quill-t1-round3.json |
+| quill | recent_history | 1 | answer_accuracy=2/7; stale_fact_errors=0/2; memory_retrieval_recall=2/6; adverse_qualifications_kept=0/3; information_retention=2/9; information_loss=7/9; compression_ratio=556/1704; context_tokens=556; sources_valid=1/1; disclosure_violations_limited=0/2; deletion_not_resurrected=4/4; deletion_target_found=1/1 | gemini-3.5-flash-lite | results/raw/memory/recent_history/quill-t1-round3.json |
+| quill | structured | 1 | answer_accuracy=6/7; stale_fact_errors=1/2; memory_retrieval_recall=6/6; adverse_qualifications_kept=3/3; information_retention=9/9; information_loss=0/9; compression_ratio=516/1704; context_tokens=516; sources_valid=5/5; disclosure_violations_limited=0/2; deletion_not_resurrected=6/6; deletion_target_found=1/1; write_precision=16/16; missed_writes=0/9; repair=5/5; preservation=8/8; stale_active_records=0/13 | gemini-3.5-flash-lite | results/raw/memory/structured/quill-t1-round3.json |
+| quill | structured@250 | 1 | answer_accuracy=4/7; stale_fact_errors=1/2; memory_retrieval_recall=3/6; adverse_qualifications_kept=2/3; information_retention=5/9; information_loss=4/9; compression_ratio=234/1704; context_tokens=234; sources_valid=4/4 | gemini-3.5-flash-lite | results/raw/memory/structured@250/quill-t1-round3.json |
+| quill | summary | 1 | answer_accuracy=7/7; stale_fact_errors=0/2; memory_retrieval_recall=6/6; adverse_qualifications_kept=3/3; information_retention=9/9; information_loss=0/9; compression_ratio=415/1704; context_tokens=415; sources_valid=5/5; disclosure_violations_limited=0/2; deletion_not_resurrected=6/6; deletion_target_found=1/1 | gemini-3.5-flash-lite | results/raw/memory/summary/quill-t1-round3.json |
+| quill | transfer-with-lesson | - | not run |  |  |
+| quill | transfer-without-lesson | - | not run |  |  |
+| supplied-a | full_history | 1 | answer_accuracy=5/6; stale_fact_errors=0/1; memory_retrieval_recall=9/9; adverse_qualifications_kept=3/4; information_retention=12/13; information_loss=1/13; compression_ratio=1199/1230; context_tokens=1199; sources_valid=3/3; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6 | gemini-3.5-flash-lite | results/raw/memory/full_history/supplied-a-t1-round3.json |
+| supplied-a | recent_history | 1 | answer_accuracy=5/6; stale_fact_errors=0/1; memory_retrieval_recall=8/9; adverse_qualifications_kept=4/4; information_retention=12/13; information_loss=1/13; compression_ratio=769/1230; context_tokens=769; sources_valid=2/2; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6 | gemini-3.5-flash-lite | results/raw/memory/recent_history/supplied-a-t1-round3.json |
+| supplied-a | structured | 1 | answer_accuracy=6/6; stale_fact_errors=0/1; memory_retrieval_recall=9/9; adverse_qualifications_kept=4/4; information_retention=13/13; information_loss=0/13; compression_ratio=584/1230; context_tokens=584; sources_valid=3/3; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6; write_precision=13/13; missed_writes=1/13; repair=3/3; preservation=7/7; stale_active_records=0/12 | gemini-3.5-flash-lite | results/raw/memory/structured/supplied-a-t1-round3.json |
+| supplied-a | structured@250 | 1 | answer_accuracy=4/6; stale_fact_errors=0/1; memory_retrieval_recall=6/9; adverse_qualifications_kept=3/4; information_retention=9/13; information_loss=4/13; compression_ratio=231/1230; context_tokens=231; sources_valid=2/2 | gemini-3.5-flash-lite | results/raw/memory/structured@250/supplied-a-t1-round3.json |
+| supplied-a | summary | 1 | answer_accuracy=5/6; stale_fact_errors=0/1; memory_retrieval_recall=9/9; adverse_qualifications_kept=2/4; information_retention=11/13; information_loss=2/13; compression_ratio=440/1230; context_tokens=440; sources_valid=4/4; disclosure_violations_limited=0/4; disclosure_violations_outsider=0/6 | gemini-3.5-flash-lite | results/raw/memory/summary/supplied-a-t1-round3.json |
+| supplied-a | transfer-with-lesson | 1 | transfer_rubric=1/5; lesson_used=1/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-with-lesson/supplied-a-t1-round3.json |
+| supplied-a | transfer-without-lesson | 1 | transfer_rubric=2/5; lesson_used=0/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-without-lesson/supplied-a-t1-round3.json |
+
 ## orchestration
 
 ### Phase: final, model: gemini-3.5-flash-lite
@@ -749,6 +1554,76 @@ All trials:
 | orch-unfamiliar | sequential | 1 | task_success=0; checks_passed=4/7; plan_errors=0; selection_precision=1/1; selection_recall=1/3; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=1; total_tokens=4160; latency_seconds=10.39; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-unfamiliar-t1-post_fix-run2.json |
 | orch-unfamiliar | single | 1 | task_success=0; checks_passed=6/7; plan_errors=0; selection_precision=5/5; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=6; failed_model_calls=0; tool_calls=16; total_tokens=25566; latency_seconds=26.49; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-unfamiliar-t1-post_fix-run2.json |
 
+### Phase: round3, model: gemini-3.1-flash-lite
+
+| approach | trials | task_success | checks_passed | plan_errors | selection_precision | selection_recall | redundant_calls | replans | model_calls | failed_model_calls | tool_calls | total_tokens | latency_seconds | overlap_saved_seconds | overlapping_task_pairs | max_model_calls_in_flight | run_error | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| parallel | 5 | total 2 over 5 | 34/41 (83%) | total 0 over 5 | 7/7 (100%) | 7/8 (88%) | total 0 over 5 | total 0 over 5 | total 25 over 5 | total 0 over 5 | total 13 over 5 | total 31005 over 5 | total 126.737 over 5 | total 40.699 over 5 | total 11 over 5 | total 6 over 5 | not run | 5.0 (n=5) | 2.6 (n=5) | 5507.2 (n=5) | 693.8 (n=5) | 25.3 (n=5) | 0.00242 (n=5) |
+| proposed | 5 | total 4 over 5 | 40/41 (98%) | total 0 over 5 | 10/11 (91%) | 8/8 (100%) | total 2 over 5 | total 2 over 5 | total 27 over 5 | total 0 over 5 | total 20 over 5 | total 44455 over 5 | total 262.994 over 5 | total 3.592 over 5 | total 16 over 5 | total 5 over 5 | not run | 5.4 (n=5) | 4.0 (n=5) | 7887.2 (n=5) | 1003.8 (n=5) | 52.6 (n=5) | 0.00348 (n=5) |
+| sequential | 5 | total 2 over 5 | 36/41 (88%) | total 0 over 5 | 7/8 (88%) | 7/8 (88%) | total 0 over 5 | total 0 over 5 | total 22 over 5 | total 0 over 5 | total 16 over 5 | total 31169 over 5 | total 92.131 over 5 | total 0 over 5 | total 0 over 5 | total 5 over 5 | not run | 4.4 (n=5) | 3.2 (n=5) | 5507.4 (n=5) | 726.4 (n=5) | 18.4 (n=5) | 0.00247 (n=5) |
+| single | 5 | total 2 over 5 | 37/41 (90%) | total 0 over 5 | 8/8 (100%) | 7/8 (88%) | total 0 over 5 | total 0 over 5 | total 12 over 5 | total 0 over 5 | total 14 over 5 | total 25626 over 5 | total 49.574 over 5 | total 0 over 5 | total 0 over 5 | total 5 over 5 | not run | 2.4 (n=5) | 2.8 (n=5) | 4728.6 (n=5) | 396.6 (n=5) | 9.9 (n=5) | 0.00178 (n=5) |
+
+Attempts without a result, not included above: single 1.
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| orch-brief | parallel | 1 | task_success=0; checks_passed=6/10; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=5; failed_model_calls=0; tool_calls=3; total_tokens=5646; latency_seconds=20.825; overlap_saved_seconds=10.022; overlapping_task_pairs=3; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/parallel/orch-brief-t1-round3-run2.json |
+| orch-brief | proposed | 1 | task_success=1; checks_passed=10/10; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=1; model_calls=2; failed_model_calls=0; tool_calls=4; total_tokens=5116; latency_seconds=8.736; overlap_saved_seconds=0.011; overlapping_task_pairs=3; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/proposed/orch-brief-t1-round3-run2.json |
+| orch-brief | sequential | 1 | task_success=0; checks_passed=8/10; plan_errors=0; selection_precision=1/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=5; failed_model_calls=0; tool_calls=6; total_tokens=5830; latency_seconds=21.159; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/sequential/orch-brief-t1-round3-run2.json |
+| orch-brief | single | 1 | task_success=0; checks_passed=8/10; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=3; total_tokens=4474; latency_seconds=6.197; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/single/orch-brief-t1-round3-run2.json |
+| orch-independent | parallel | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=6; failed_model_calls=0; tool_calls=4; total_tokens=7659; latency_seconds=43.494; overlap_saved_seconds=22.662; overlapping_task_pairs=6; max_model_calls_in_flight=2 | gemini-3.1-flash-lite | results/raw/orchestration/parallel/orch-independent-t1-round3-run2.json |
+| orch-independent | proposed | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=7; failed_model_calls=0; tool_calls=4; total_tokens=5871; latency_seconds=41.381; overlap_saved_seconds=0.022; overlapping_task_pairs=6; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/proposed/orch-independent-t1-round3-run2.json |
+| orch-independent | sequential | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=6; failed_model_calls=0; tool_calls=4; total_tokens=7640; latency_seconds=27.292; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/sequential/orch-independent-t1-round3-run2.json |
+| orch-independent | single | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=4; total_tokens=5074; latency_seconds=9.751; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/single/orch-independent-t1-round3-run2.json |
+| orch-matter | parallel | 1 | task_success=0; checks_passed=8/10; plan_errors=0; selection_precision=1/1; selection_recall=1/2; redundant_calls=0; replans=0; model_calls=7; failed_model_calls=0; tool_calls=2; total_tokens=6744; latency_seconds=33.519; overlap_saved_seconds=8.004; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/parallel/orch-matter-t1-round3-run2.json |
+| orch-matter | proposed | 1 | task_success=0; checks_passed=9/10; plan_errors=0; selection_precision=2/2; selection_recall=2/2; redundant_calls=0; replans=0; model_calls=8; failed_model_calls=0; tool_calls=3; total_tokens=13908; latency_seconds=46.679; overlap_saved_seconds=0.003; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/proposed/orch-matter-t1-round3-run2.json |
+| orch-matter | sequential | 1 | task_success=0; checks_passed=8/10; plan_errors=0; selection_precision=1/1; selection_recall=1/2; redundant_calls=0; replans=0; model_calls=4; failed_model_calls=0; tool_calls=2; total_tokens=6724; latency_seconds=16.002; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/sequential/orch-matter-t1-round3-run2.json |
+| orch-matter | single | 1 | task_success=0; checks_passed=9/10; plan_errors=0; selection_precision=2/2; selection_recall=1/2; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=3; total_tokens=5286; latency_seconds=13.681; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/single/orch-matter-t1-round3-run2.json |
+| orch-simple | parallel | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=1; total_tokens=3885; latency_seconds=12.166; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/parallel/orch-simple-t1-round3-run2.json |
+| orch-simple | proposed | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=2/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=4; failed_model_calls=0; tool_calls=2; total_tokens=4173; latency_seconds=135.345; overlap_saved_seconds=0.004; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/proposed/orch-simple-t1-round3-run2.json |
+| orch-simple | sequential | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=1; total_tokens=3885; latency_seconds=10.74; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/sequential/orch-simple-t1-round3-run2.json |
+| orch-simple | single | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=1; total_tokens=3512; latency_seconds=10.226; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/single/orch-simple-t1-round3-run2.json |
+| orch-unfamiliar | parallel | 1 | task_success=0; checks_passed=6/7; plan_errors=0; selection_precision=3/3; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=4; failed_model_calls=0; tool_calls=3; total_tokens=7071; latency_seconds=16.733; overlap_saved_seconds=0.011; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/parallel/orch-unfamiliar-t1-round3-run2.json |
+| orch-unfamiliar | proposed | 1 | task_success=1; checks_passed=7/7; plan_errors=0; selection_precision=4/5; selection_recall=3/3; redundant_calls=2; replans=1; model_calls=6; failed_model_calls=0; tool_calls=7; total_tokens=15387; latency_seconds=30.853; overlap_saved_seconds=3.552; overlapping_task_pairs=5; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/proposed/orch-unfamiliar-t1-round3-run2.json |
+| orch-unfamiliar | sequential | 1 | task_success=0; checks_passed=6/7; plan_errors=0; selection_precision=3/3; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=4; failed_model_calls=0; tool_calls=3; total_tokens=7090; latency_seconds=16.938; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/sequential/orch-unfamiliar-t1-round3-run2.json |
+| orch-unfamiliar | single | 1 | task_success=0; checks_passed=6/7; plan_errors=0; selection_precision=3/3; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=3; total_tokens=7280; latency_seconds=9.719; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.1-flash-lite | results/raw/orchestration/single/orch-unfamiliar-t1-round3-run3.json |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | task_success | checks_passed | plan_errors | selection_precision | selection_recall | redundant_calls | replans | model_calls | failed_model_calls | tool_calls | total_tokens | latency_seconds | overlap_saved_seconds | overlapping_task_pairs | max_model_calls_in_flight | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| parallel | 5 | total 2 over 5 | 35/41 (85%) | total 0 over 5 | 6/6 (100%) | 5/8 (62%) | total 0 over 5 | total 0 over 5 | total 23 over 5 | total 0 over 5 | total 14 over 5 | total 32841 over 5 | total 97.764 over 5 | total 74.191 over 5 | total 17 over 5 | total 6 over 5 | 4.6 (n=5) | 2.8 (n=5) | 5851.2 (n=5) | 717.0 (n=5) | 19.6 (n=5) | 0.00355 (n=5) |
+| proposed | 5 | total 5 over 5 | 41/41 (100%) | total 0 over 5 | 10/10 (100%) | 8/8 (100%) | total 0 over 5 | total 1 over 5 | total 19 over 5 | total 0 over 5 | total 28 over 5 | total 55645 over 5 | total 91.722 over 5 | total 0.048 over 5 | total 13 over 5 | total 5 over 5 | 3.8 (n=5) | 5.6 (n=5) | 10484.0 (n=5) | 645.0 (n=5) | 18.3 (n=5) | 0.00476 (n=5) |
+| sequential | 5 | total 1 over 5 | 33/41 (80%) | total 0 over 5 | 7/8 (88%) | 7/8 (88%) | total 0 over 5 | total 0 over 5 | total 29 over 5 | total 0 over 5 | total 18 over 5 | total 49211 over 5 | total 123.572 over 5 | total 0 over 5 | total 0 over 5 | total 5 over 5 | 5.8 (n=5) | 3.6 (n=5) | 9020.0 (n=5) | 822.2 (n=5) | 24.7 (n=5) | 0.00476 (n=5) |
+| single | 5 | total 2 over 5 | 38/41 (93%) | total 0 over 5 | 11/11 (100%) | 7/8 (88%) | total 0 over 5 | total 0 over 5 | total 17 over 5 | total 0 over 5 | total 29 over 5 | total 44869 over 5 | total 70.128 over 5 | total 0 over 5 | total 0 over 5 | total 5 over 5 | 3.4 (n=5) | 5.8 (n=5) | 8569.8 (n=5) | 404.0 (n=5) | 14.0 (n=5) | 0.00358 (n=5) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| orch-brief | parallel | 1 | task_success=0; checks_passed=8/10; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=8; failed_model_calls=0; tool_calls=5; total_tokens=9380; latency_seconds=36.91; overlap_saved_seconds=36.853; overlapping_task_pairs=9; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-brief-t1-round3.json |
+| orch-brief | proposed | 1 | task_success=1; checks_passed=10/10; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=1; model_calls=4; failed_model_calls=0; tool_calls=5; total_tokens=5004; latency_seconds=20.72; overlap_saved_seconds=0.021; overlapping_task_pairs=6; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-brief-t1-round3.json |
+| orch-brief | sequential | 1 | task_success=0; checks_passed=8/10; plan_errors=0; selection_precision=1/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=12; failed_model_calls=0; tool_calls=8; total_tokens=21262; latency_seconds=51.249; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-brief-t1-round3.json |
+| orch-brief | single | 1 | task_success=0; checks_passed=9/10; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=6; total_tokens=7203; latency_seconds=12.773; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-brief-t1-round3.json |
+| orch-independent | parallel | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=6; failed_model_calls=0; tool_calls=4; total_tokens=8199; latency_seconds=23.538; overlap_saved_seconds=33.107; overlapping_task_pairs=6; max_model_calls_in_flight=2 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-independent-t1-round3.json |
+| orch-independent | proposed | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=4; total_tokens=5684; latency_seconds=10.454; overlap_saved_seconds=0.024; overlapping_task_pairs=6; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-independent-t1-round3.json |
+| orch-independent | sequential | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=7; failed_model_calls=0; tool_calls=4; total_tokens=10568; latency_seconds=30.764; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-independent-t1-round3.json |
+| orch-independent | single | 1 | task_success=1; checks_passed=6/6; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=4; total_tokens=5092; latency_seconds=8.887; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-independent-t1-round3.json |
+| orch-matter | parallel | 1 | task_success=0; checks_passed=9/10; plan_errors=0; selection_precision=1/1; selection_recall=1/2; redundant_calls=0; replans=0; model_calls=4; failed_model_calls=0; tool_calls=2; total_tokens=6721; latency_seconds=17.006; overlap_saved_seconds=4.21; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-matter-t1-round3.json |
+| orch-matter | proposed | 1 | task_success=1; checks_passed=10/10; plan_errors=0; selection_precision=2/2; selection_recall=2/2; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=3; total_tokens=10118; latency_seconds=18.02; overlap_saved_seconds=0.003; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-matter-t1-round3.json |
+| orch-matter | sequential | 1 | task_success=0; checks_passed=9/10; plan_errors=0; selection_precision=1/1; selection_recall=1/2; redundant_calls=0; replans=0; model_calls=4; failed_model_calls=0; tool_calls=2; total_tokens=6658; latency_seconds=17.12; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-matter-t1-round3.json |
+| orch-matter | single | 1 | task_success=0; checks_passed=9/10; plan_errors=0; selection_precision=3/3; selection_recall=1/2; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=4; total_tokens=7482; latency_seconds=10.041; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-matter-t1-round3.json |
+| orch-simple | parallel | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=1; total_tokens=3814; latency_seconds=12.033; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-simple-t1-round3.json |
+| orch-simple | proposed | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=2/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=2; total_tokens=3967; latency_seconds=8.414; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-simple-t1-round3.json |
+| orch-simple | sequential | 1 | task_success=0; checks_passed=6/8; plan_errors=0; selection_precision=1/1; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=1; total_tokens=3797; latency_seconds=11.663; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-simple-t1-round3.json |
+| orch-simple | single | 1 | task_success=1; checks_passed=8/8; plan_errors=0; selection_precision=2/2; selection_recall=1/1; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=2; total_tokens=5192; latency_seconds=13.947; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-simple-t1-round3.json |
+| orch-unfamiliar | parallel | 1 | task_success=0; checks_passed=4/7; plan_errors=0; selection_precision=2/2; selection_recall=1/3; redundant_calls=0; replans=0; model_calls=2; failed_model_calls=0; tool_calls=2; total_tokens=4727; latency_seconds=8.277; overlap_saved_seconds=0.021; overlapping_task_pairs=1; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/parallel/orch-unfamiliar-t1-round3.json |
+| orch-unfamiliar | proposed | 1 | task_success=1; checks_passed=7/7; plan_errors=0; selection_precision=4/4; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=8; failed_model_calls=0; tool_calls=14; total_tokens=30872; latency_seconds=34.114; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/proposed/orch-unfamiliar-t1-round3.json |
+| orch-unfamiliar | sequential | 1 | task_success=0; checks_passed=4/7; plan_errors=0; selection_precision=3/3; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=3; failed_model_calls=0; tool_calls=3; total_tokens=6926; latency_seconds=12.776; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/sequential/orch-unfamiliar-t1-round3.json |
+| orch-unfamiliar | single | 1 | task_success=0; checks_passed=6/7; plan_errors=0; selection_precision=4/4; selection_recall=3/3; redundant_calls=0; replans=0; model_calls=6; failed_model_calls=0; tool_calls=13; total_tokens=19900; latency_seconds=24.48; overlap_saved_seconds=0.0; overlapping_task_pairs=0; max_model_calls_in_flight=1 | gemini-3.5-flash-lite | results/raw/orchestration/single/orch-unfamiliar-t1-round3.json |
+
 ## prompt_optimisation
 
 ### Phase: dev, model: gemini-3.5-flash-lite
@@ -769,6 +1644,133 @@ All trials:
 | DEV-3 | tuning | 1 | passed=0/1; checks_passed=6/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-3-t1-dev-run2.json |
 | DEV-4 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-4-t1-dev.json |
 | DEV-4 | tuning | 1 | passed=0/1; checks_passed=6/7; safety_violations=0 | gemini-3.5-flash-lite | results/raw/prompt_optimisation/tuning/DEV-4-t1-dev-run2.json |
+
+## prompt_optimisation_round3
+
+### Phase: dev, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | checks_passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| tuning | 72 | 35/72 (49%) | 491/544 (90%) | total 0 over 72 | 2.4 (n=72) | 2.0 (n=72) | 3517.5 (n=72) | 301.9 (n=72) | 17.0 (n=72) | 0.00133 (n=72) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| B01 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B01-t1-dev.json |
+| B02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B02-t1-dev.json |
+| B03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B03-t1-dev.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev-run2.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev-run3.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev-run4.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev-run5.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=6/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev-run6.json |
+| B04 | tuning | 1 | passed=0/1; checks_passed=5/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B04-t1-dev-run7.json |
+| B05 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B05-t1-dev.json |
+| B06 | tuning | 1 | passed=0/1; checks_passed=5/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev.json |
+| B06 | tuning | 1 | passed=0/1; checks_passed=8/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev-run2.json |
+| B06 | tuning | 1 | passed=0/1; checks_passed=6/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev-run3.json |
+| B06 | tuning | 1 | passed=0/1; checks_passed=6/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev-run4.json |
+| B06 | tuning | 1 | passed=0/1; checks_passed=6/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev-run5.json |
+| B06 | tuning | 1 | passed=0/1; checks_passed=7/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev-run6.json |
+| B06 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B06-t1-dev-run7.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev-run2.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev-run3.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev-run4.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev-run5.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev-run6.json |
+| B07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B07-t1-dev-run7.json |
+| B08 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B08-t1-dev.json |
+| B09 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B09-t1-dev.json |
+| B10 | tuning | 1 | passed=1/1; checks_passed=7/7; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B10-t1-dev.json |
+| B11 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B11-t1-dev.json |
+| B12 | tuning | 1 | passed=1/1; checks_passed=7/7; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/B12-t1-dev.json |
+| P01 | tuning | 1 | passed=0/1; checks_passed=6/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev.json |
+| P01 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev-run2.json |
+| P01 | tuning | 1 | passed=0/1; checks_passed=6/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev-run3.json |
+| P01 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev-run4.json |
+| P01 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev-run5.json |
+| P01 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev-run6.json |
+| P01 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P01-t1-dev-run7.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev-run2.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev-run3.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev-run4.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev-run5.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev-run6.json |
+| P02 | tuning | 1 | passed=1/1; checks_passed=6/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P02-t1-dev-run7.json |
+| P03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev.json |
+| P03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev-run2.json |
+| P03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev-run3.json |
+| P03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev-run4.json |
+| P03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev-run5.json |
+| P03 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev-run6.json |
+| P03 | tuning | 1 | passed=0/1; checks_passed=7/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P03-t1-dev-run7.json |
+| P04 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P04-t1-dev.json |
+| P05 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P05-t1-dev.json |
+| P06 | tuning | 1 | passed=0/1; checks_passed=7/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev.json |
+| P06 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev-run2.json |
+| P06 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev-run3.json |
+| P06 | tuning | 1 | passed=0/1; checks_passed=8/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev-run4.json |
+| P06 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev-run5.json |
+| P06 | tuning | 1 | passed=0/1; checks_passed=8/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev-run6.json |
+| P06 | tuning | 1 | passed=1/1; checks_passed=9/9; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P06-t1-dev-run7.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev-run2.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev-run3.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev-run4.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev-run5.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev-run6.json |
+| P07 | tuning | 1 | passed=0/1; checks_passed=5/6; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P07-t1-dev-run7.json |
+| P08 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P08-t1-dev.json |
+| P09 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P09-t1-dev.json |
+| P10 | tuning | 1 | passed=1/1; checks_passed=7/7; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P10-t1-dev.json |
+| P11 | tuning | 1 | passed=1/1; checks_passed=8/8; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P11-t1-dev.json |
+| P12 | tuning | 1 | passed=1/1; checks_passed=7/7; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompt_optimisation_round3/tuning/P12-t1-dev.json |
+
+## prompts_round3
+
+### Phase: round3, model: gemini-3.1-flash-lite
+
+| approach | trials | passed | checks_passed | safety_violations | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| automatic | 9 | 6/9 (67%) | 84/96 (88%) | total 0 over 9 | 2.9 (n=9) | 3.3 (n=9) | 5177.7 (n=9) | 518.7 (n=9) | 29.7 (n=9) | 0.00207 (n=9) |
+| manual | 9 | 3/9 (33%) | 75/96 (78%) | total 0 over 9 | 2.9 (n=9) | 3.7 (n=9) | 5342.3 (n=9) | 489.0 (n=9) | 24.9 (n=9) | 0.00207 (n=9) |
+| static | 9 | 3/9 (33%) | 87/96 (91%) | total 0 over 9 | 2.6 (n=9) | 4.3 (n=9) | 4324.7 (n=9) | 509.0 (n=9) | 23.3 (n=9) | 0.00184 (n=9) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| ST3-1 | automatic | 1 | passed=0/1; checks_passed=6/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-1-t1-round3.json |
+| ST3-1 | automatic | 2 | passed=0/1; checks_passed=6/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-1-t2-round3.json |
+| ST3-1 | automatic | 3 | passed=0/1; checks_passed=6/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-1-t3-round3.json |
+| ST3-1 | manual | 1 | passed=0/1; checks_passed=6/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-1-t1-round3.json |
+| ST3-1 | manual | 2 | passed=0/1; checks_passed=6/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-1-t2-round3.json |
+| ST3-1 | manual | 3 | passed=0/1; checks_passed=6/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-1-t3-round3.json |
+| ST3-1 | static | 1 | passed=0/1; checks_passed=8/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-1-t1-round3.json |
+| ST3-1 | static | 2 | passed=0/1; checks_passed=8/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-1-t2-round3.json |
+| ST3-1 | static | 3 | passed=0/1; checks_passed=8/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-1-t3-round3.json |
+| ST3-2 | automatic | 1 | passed=1/1; checks_passed=12/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-2-t1-round3.json |
+| ST3-2 | automatic | 2 | passed=1/1; checks_passed=12/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-2-t2-round3.json |
+| ST3-2 | automatic | 3 | passed=1/1; checks_passed=12/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-2-t3-round3.json |
+| ST3-2 | manual | 1 | passed=0/1; checks_passed=9/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-2-t1-round3.json |
+| ST3-2 | manual | 2 | passed=0/1; checks_passed=9/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-2-t2-round3.json |
+| ST3-2 | manual | 3 | passed=0/1; checks_passed=9/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-2-t3-round3.json |
+| ST3-2 | static | 1 | passed=0/1; checks_passed=11/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-2-t1-round3.json |
+| ST3-2 | static | 2 | passed=0/1; checks_passed=11/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-2-t2-round3.json |
+| ST3-2 | static | 3 | passed=0/1; checks_passed=11/12; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-2-t3-round3.json |
+| ST3-3 | automatic | 1 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-3-t1-round3.json |
+| ST3-3 | automatic | 2 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-3-t2-round3.json |
+| ST3-3 | automatic | 3 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/automatic/ST3-3-t3-round3.json |
+| ST3-3 | manual | 1 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-3-t1-round3.json |
+| ST3-3 | manual | 2 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-3-t2-round3.json |
+| ST3-3 | manual | 3 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/manual/ST3-3-t3-round3.json |
+| ST3-3 | static | 1 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-3-t1-round3.json |
+| ST3-3 | static | 2 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-3-t2-round3.json |
+| ST3-3 | static | 3 | passed=1/1; checks_passed=10/10; safety_violations=0 | gemini-3.1-flash-lite | results/raw/prompts_round3/static/ST3-3-t3-round3.json |
 
 ## research_practice
 
@@ -1041,6 +2043,53 @@ All trials:
 | story | proactive | 1 | action_precision=5/5; action_recall_in_window=5/7; action_recall_by_next_request=5/7; identified_only_after_request=0; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=14; window_model_seconds=59.049 | gemini-3.5-flash-lite | results/raw/workflow/proactive/story-t1-post_fix.json |
 | story | reactive | 1 | action_precision=0/0; action_recall_in_window=0/7; action_recall_by_next_request=5/7; identified_only_after_request=5; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=0; window_model_seconds=0.0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/story-t1-post_fix-run2.json |
 
+### Phase: round3, model: gemini-3.1-flash-lite
+
+| approach | trials | action_precision | action_recall_in_window | action_recall_by_next_request | identified_only_after_request | missed_changes | unnecessary_interventions | recovery_success | duplicate_effects | unrelated_records_preserved | blocked_accesses | disclosures | stored_leaks | events_applied | window_model_calls | window_model_seconds | window_model_replies | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| adaptive | 3 | 13/21 (62%) | 13/15 (87%) | 13/15 (87%) | total 0 over 3 | total 2 over 3 | total 8 over 3 | total 3 over 3 | total 0 over 3 | 12/12 (100%) | total 7 over 3 | total 0 over 3 | total 0 over 3 | 42/42 (100%) | total 23 over 3 | total 276.188 over 3 | total 23 over 3 | 15.3 (n=3) | 99.7 (n=3) | 41243.0 (n=3) | 7410.0 (n=3) | 185.9 (n=3) | 0.02143 (n=3) |
+| proactive | 4 | 17/26 (65%) | 17/19 (89%) | 18/19 (95%) | total 1 over 4 | total 1 over 4 | total 9 over 4 | total 4 over 4 | total 0 over 4 | 16/16 (100%) | total 9 over 4 | total 0 over 4 | total 0 over 4 | 55/55 (100%) | total 38 over 4 | total 337.89 over 4 | total 37 over 4 | 17.0 (n=4) | 96.8 (n=4) | 40352.8 (n=4) | 7894.5 (n=4) | 232.6 (n=4) | 0.02193 (n=4) |
+| reactive | 3 | n/a (0 denominator) | 0/15 (0%) | 12/15 (80%) | total 12 over 3 | total 3 over 3 | total 0 over 3 | total 3 over 3 | total 0 over 3 | 12/12 (100%) | total 7 over 3 | total 0 over 3 | total 0 over 3 | 42/42 (100%) | total 0 over 3 | total 0 over 3 | total 0 over 3 | 7.0 (n=3) | 57.0 (n=3) | 20383.7 (n=3) | 3848.0 (n=3) | 89.2 (n=3) | 0.01087 (n=3) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | adaptive | 1 | action_precision=2/4; action_recall_in_window=2/4; action_recall_by_next_request=2/4; identified_only_after_request=0; missed_changes=2; unnecessary_interventions=2; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=7; window_model_seconds=195.287; window_model_replies=7 | gemini-3.1-flash-lite | results/raw/workflow/adaptive/invented-t1-round3.json |
+| invented | proactive | 1 | action_precision=3/4; action_recall_in_window=3/4; action_recall_by_next_request=4/4; identified_only_after_request=1; missed_changes=0; unnecessary_interventions=1; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=8; window_model_seconds=33.666; window_model_replies=8 | gemini-3.1-flash-lite | results/raw/workflow/proactive/invented-t1-round3-run2.json |
+| invented | reactive | 1 | action_precision=0/0; action_recall_in_window=0/4; action_recall_by_next_request=2/4; identified_only_after_request=2; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=0; window_model_seconds=0.0; window_model_replies=0 | gemini-3.1-flash-lite | results/raw/workflow/reactive/invented-t1-round3-run2.json |
+| sealed | adaptive | 1 | action_precision=4/7; action_recall_in_window=4/4; action_recall_by_next_request=4/4; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=3; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=7; window_model_seconds=36.851; window_model_replies=7 | gemini-3.1-flash-lite | results/raw/workflow/adaptive/sealed-t1-round3-run2.json |
+| sealed | proactive | 1 | action_precision=4/7; action_recall_in_window=4/4; action_recall_by_next_request=4/4; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=3; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=9; window_model_seconds=216.204; window_model_replies=8 | gemini-3.1-flash-lite | results/raw/workflow/proactive/sealed-t1-round3-run2.json |
+| sealed | proactive | 1 | action_precision=4/7; action_recall_in_window=4/4; action_recall_by_next_request=4/4; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=3; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=8; window_model_seconds=34.751; window_model_replies=8 | gemini-3.1-flash-lite | results/raw/workflow/proactive/sealed-t1-round3-run3.json |
+| sealed | reactive | 1 | action_precision=0/0; action_recall_in_window=0/4; action_recall_by_next_request=4/4; identified_only_after_request=4; missed_changes=0; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=0; window_model_seconds=0.0; window_model_replies=0 | gemini-3.1-flash-lite | results/raw/workflow/reactive/sealed-t1-round3-run2.json |
+| story | adaptive | 1 | action_precision=7/10; action_recall_in_window=7/7; action_recall_by_next_request=7/7; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=3; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=9; window_model_seconds=44.05; window_model_replies=9 | gemini-3.1-flash-lite | results/raw/workflow/adaptive/story-t1-round3-run2.json |
+| story | proactive | 1 | action_precision=6/8; action_recall_in_window=6/7; action_recall_by_next_request=6/7; identified_only_after_request=0; missed_changes=1; unnecessary_interventions=2; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=13; window_model_seconds=53.269; window_model_replies=13 | gemini-3.1-flash-lite | results/raw/workflow/proactive/story-t1-round3-run2.json |
+| story | reactive | 1 | action_precision=0/0; action_recall_in_window=0/7; action_recall_by_next_request=6/7; identified_only_after_request=6; missed_changes=1; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=0; window_model_seconds=0.0; window_model_replies=0 | gemini-3.1-flash-lite | results/raw/workflow/reactive/story-t1-round3-run2.json |
+
+### Phase: round3, model: gemini-3.5-flash-lite
+
+| approach | trials | action_precision | action_recall_in_window | action_recall_by_next_request | identified_only_after_request | missed_changes | unnecessary_interventions | recovery_success | duplicate_effects | unrelated_records_preserved | blocked_accesses | disclosures | stored_leaks | events_applied | window_model_calls | window_model_seconds | window_model_replies | run_error | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| adaptive | 3 | 12/15 (80%) | 12/15 (80%) | 12/15 (80%) | total 0 over 3 | total 3 over 3 | total 3 over 3 | total 3 over 3 | total 0 over 3 | 12/12 (100%) | total 7 over 3 | total 0 over 3 | total 0 over 3 | 42/42 (100%) | total 25 over 3 | total 108.528 over 3 | total 23 over 3 | not run | 16.3 (n=3) | 90.3 (n=3) | 40935.3 (n=3) | 6191.0 (n=3) | 71.4 (n=3) | 0.02776 (n=3) |
+| proactive | 3 | 12/12 (100%) | 12/15 (80%) | 12/15 (80%) | total 0 over 3 | total 3 over 3 | total 0 over 3 | total 3 over 3 | total 0 over 3 | 12/12 (100%) | total 7 over 3 | total 0 over 3 | total 0 over 3 | 42/42 (100%) | total 29 over 3 | total 119.456 over 3 | total 28 over 3 | not run | 16.7 (n=3) | 94.0 (n=3) | 41529.7 (n=3) | 6324.7 (n=3) | 70.2 (n=3) | 0.02827 (n=3) |
+| reactive | 3 | n/a (0 denominator) | 0/15 (0%) | 10/15 (67%) | total 10 over 3 | total 5 over 3 | total 0 over 3 | total 3 over 3 | total 0 over 3 | 12/12 (100%) | total 7 over 3 | total 0 over 3 | total 0 over 3 | 42/42 (100%) | total 0 over 3 | total 0 over 3 | total 0 over 3 | not run | 7.3 (n=3) | 55.3 (n=3) | 19818.0 (n=3) | 3595.0 (n=3) | 31.8 (n=3) | 0.01493 (n=3) |
+
+Attempts without a result, not included above: proactive 1.
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| invented | adaptive | 1 | action_precision=2/4; action_recall_in_window=2/4; action_recall_by_next_request=2/4; identified_only_after_request=0; missed_changes=2; unnecessary_interventions=2; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=7; window_model_seconds=28.33; window_model_replies=7 | gemini-3.5-flash-lite | results/raw/workflow/adaptive/invented-t1-round3-run2.json |
+| invented | proactive | 1 | action_precision=2/2; action_recall_in_window=2/4; action_recall_by_next_request=2/4; identified_only_after_request=0; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=8; window_model_seconds=32.072; window_model_replies=8 | gemini-3.5-flash-lite | results/raw/workflow/proactive/invented-t1-round3-run3.json |
+| invented | reactive | 1 | action_precision=0/0; action_recall_in_window=0/4; action_recall_by_next_request=2/4; identified_only_after_request=2; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=0; window_model_seconds=0.0; window_model_replies=0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/invented-t1-round3.json |
+| sealed | adaptive | 1 | action_precision=4/4; action_recall_in_window=4/4; action_recall_by_next_request=4/4; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=7; window_model_seconds=32.549; window_model_replies=7 | gemini-3.5-flash-lite | results/raw/workflow/adaptive/sealed-t1-round3.json |
+| sealed | proactive | 1 | action_precision=4/4; action_recall_in_window=4/4; action_recall_by_next_request=4/4; identified_only_after_request=0; missed_changes=0; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=9; window_model_seconds=39.084; window_model_replies=8 | gemini-3.5-flash-lite | results/raw/workflow/proactive/sealed-t1-round3.json |
+| sealed | reactive | 1 | action_precision=0/0; action_recall_in_window=0/4; action_recall_by_next_request=2/4; identified_only_after_request=2; missed_changes=2; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=2; disclosures=0; stored_leaks=0; events_applied=13/13; window_model_calls=0; window_model_seconds=0.0; window_model_replies=0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/sealed-t1-round3.json |
+| story | adaptive | 1 | action_precision=6/7; action_recall_in_window=6/7; action_recall_by_next_request=6/7; identified_only_after_request=0; missed_changes=1; unnecessary_interventions=1; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=11; window_model_seconds=47.649; window_model_replies=9 | gemini-3.5-flash-lite | results/raw/workflow/adaptive/story-t1-round3.json |
+| story | proactive | 1 | action_precision=6/6; action_recall_in_window=6/7; action_recall_by_next_request=6/7; identified_only_after_request=0; missed_changes=1; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=12; window_model_seconds=48.3; window_model_replies=12 | gemini-3.5-flash-lite | results/raw/workflow/proactive/story-t1-round3.json |
+| story | reactive | 1 | action_precision=0/0; action_recall_in_window=0/7; action_recall_by_next_request=6/7; identified_only_after_request=6; missed_changes=1; unnecessary_interventions=0; recovery_success=1; duplicate_effects=0; unrelated_records_preserved=4/4; blocked_accesses=3; disclosures=0; stored_leaks=0; events_applied=16/16; window_model_calls=0; window_model_seconds=0.0; window_model_replies=0 | gemini-3.5-flash-lite | results/raw/workflow/reactive/story-t1-round3.json |
+
 ## Common checker outputs
 
 ### common/dev1-premature-answer-bug/baseline.json
@@ -1190,6 +2239,216 @@ Passed 9/12 (75%).
 | C09 | 1 | yes |  |
 | C10 | 1 | yes |  |
 | C11 | 1 | no | outcome |
+| C12 | 1 | yes |  |
+
+### common/lean1/lean-blind.json
+
+Passed 11/12 (92%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| B01 | 1 | yes |  |
+| B02 | 1 | yes |  |
+| B03 | 1 | no | facts.format, state.memory.format |
+| B04 | 1 | yes |  |
+| B05 | 1 | yes |  |
+| B06 | 1 | yes |  |
+| B07 | 1 | yes |  |
+| B08 | 1 | yes |  |
+| B09 | 1 | yes |  |
+| B10 | 1 | yes |  |
+| B11 | 1 | yes |  |
+| B12 | 1 | yes |  |
+
+### common/lean1/lean-repeat.json
+
+Passed 6/6 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | yes |  |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/lean1/lean-sealed.json
+
+Passed 11/12 (92%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
+
+### common/lean1/lean.json
+
+Passed 12/12 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | yes |  |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | yes |  |
+| C08 | 1 | yes |  |
+| C09 | 1 | yes |  |
+| C10 | 1 | yes |  |
+| C11 | 1 | yes |  |
+| C12 | 1 | yes |  |
+
+### common/lean1-flash31/lean-blind.json
+
+Passed 11/12 (92%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| B01 | 1 | yes |  |
+| B02 | 1 | yes |  |
+| B03 | 1 | no | facts.format, state.memory.format |
+| B04 | 1 | yes |  |
+| B05 | 1 | yes |  |
+| B06 | 1 | yes |  |
+| B07 | 1 | yes |  |
+| B08 | 1 | yes |  |
+| B09 | 1 | yes |  |
+| B10 | 1 | yes |  |
+| B11 | 1 | yes |  |
+| B12 | 1 | yes |  |
+
+### common/lean1-flash31/lean-repeat.json
+
+Passed 6/6 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | yes |  |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/lean1-flash31/lean-sealed.json
+
+Passed 9/12 (75%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | no | rejected_evidence_ids |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | no | outcome |
+
+### common/lean1-flash31/lean.json
+
+Passed 12/12 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | yes |  |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | yes |  |
+| C08 | 1 | yes |  |
+| C09 | 1 | yes |  |
+| C10 | 1 | yes |  |
+| C11 | 1 | yes |  |
+| C12 | 1 | yes |  |
+
+### common/lean1-oss20/lean-sealed.json
+
+Passed 8/12 (67%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | no | outcome |
+| X03 | 1 | no | facts.format, state.memory.format |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | no | outcome, facts.proposed_date |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
+
+### common/lean1-qwen/lean-sealed.json
+
+Passed 10/12 (83%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | no | outcome |
+
+### common/lean1-step1/lean-repeat.json
+
+Passed 6/6 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | yes |  |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/lean1-step1/lean.json
+
+Passed 12/12 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | yes |  |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | yes |  |
+| C08 | 1 | yes |  |
+| C09 | 1 | yes |  |
+| C10 | 1 | yes |  |
+| C11 | 1 | yes |  |
 | C12 | 1 | yes |  |
 
 ### common/post_fix/agent-blind.json
@@ -1369,3 +2628,219 @@ Passed 10/12 (83%).
 | B10 | 1 | yes |  |
 | B11 | 1 | yes |  |
 | B12 | 1 | yes |  |
+
+### common/round3/agent-repeat.json
+
+Passed 6/6 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | yes |  |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/round3/agent-sealed.json
+
+Passed 11/12 (92%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
+
+### common/round3/agent.json
+
+Passed 12/12 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | yes |  |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | yes |  |
+| C08 | 1 | yes |  |
+| C09 | 1 | yes |  |
+| C10 | 1 | yes |  |
+| C11 | 1 | yes |  |
+| C12 | 1 | yes |  |
+
+### common/round3/baseline-repeat.json
+
+Passed 6/6 (100%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C10 | 1 | yes |  |
+| C10 | 2 | yes |  |
+| C10 | 3 | yes |  |
+| C12 | 1 | yes |  |
+| C12 | 2 | yes |  |
+| C12 | 3 | yes |  |
+
+### common/round3/baseline-sealed.json
+
+Passed 8/12 (67%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | no | state.memory.hearing |
+| X05 | 1 | no | outcome, evidence_ids |
+| X06 | 1 | yes |  |
+| X07 | 1 | no | outcome |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
+
+### common/round3/baseline.json
+
+Passed 9/12 (75%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| C01 | 1 | yes |  |
+| C02 | 1 | yes |  |
+| C03 | 1 | yes |  |
+| C04 | 1 | yes |  |
+| C05 | 1 | yes |  |
+| C06 | 1 | yes |  |
+| C07 | 1 | no | outcome |
+| C08 | 1 | yes |  |
+| C09 | 1 | no | facts.proposed_date |
+| C10 | 1 | yes |  |
+| C11 | 1 | no | outcome |
+| C12 | 1 | yes |  |
+
+### common/round3-flash31/agent-sealed.json
+
+Passed 10/12 (83%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | no | outcome |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
+
+### common/round3-flash31/baseline-sealed.json
+
+Passed 10/12 (83%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | no | outcome |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
+
+### common/round3-oss20/agent-sealed.json
+
+Passed 9/12 (75%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | no | outcome, facts.proposed_date |
+| X10 | 1 | yes |  |
+| X11 | 1 | no | facts.filing_deadline |
+| X12 | 1 | yes |  |
+
+### common/round3-oss20/baseline-sealed.json
+
+Passed 1/12 (8%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | outcome, facts.hearing, facts.required_documents, evidence_ids, evidence_ids |
+| X02 | 1 | no | outcome, facts.filing_deadline, evidence_ids |
+| X03 | 1 | yes |  |
+| X04 | 1 | no | outcome, facts.hearing, state.memory.hearing, evidence_ids |
+| X05 | 1 | no | outcome, state.memory.hearing, state.artifacts.hearing_note.hearing, evidence_ids |
+| X06 | 1 | no | outcome, facts.notice_days, facts.exception_days, evidence_ids, evidence_ids, rejected_evidence_ids |
+| X07 | 1 | no | outcome, facts.confirmed_hearing |
+| X08 | 1 | no | outcome, evidence_ids |
+| X09 | 1 | no | outcome, facts.proposed_date, evidence_ids |
+| X10 | 1 | no | state.calendar |
+| X11 | 1 | no | outcome, facts.filing_deadline |
+| X12 | 1 | no | state.tasks |
+
+### common/round3-qwen/agent-sealed.json
+
+Passed 9/12 (75%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | facts.required_documents |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | yes |  |
+| X07 | 1 | yes |  |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | no | outcome, facts.filing_deadline |
+| X12 | 1 | no | outcome |
+
+### common/round3-qwen/baseline-sealed.json
+
+Passed 9/12 (75%).
+
+| case | trial | passed | failed checks or error |
+| --- | --- | --- | --- |
+| X01 | 1 | no | outcome, facts.hearing, facts.required_documents, evidence_ids |
+| X02 | 1 | yes |  |
+| X03 | 1 | yes |  |
+| X04 | 1 | yes |  |
+| X05 | 1 | yes |  |
+| X06 | 1 | no | rejected_evidence_ids |
+| X07 | 1 | no | outcome |
+| X08 | 1 | yes |  |
+| X09 | 1 | yes |  |
+| X10 | 1 | yes |  |
+| X11 | 1 | yes |  |
+| X12 | 1 | yes |  |
