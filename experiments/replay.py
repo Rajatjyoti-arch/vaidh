@@ -78,6 +78,8 @@ def saved_runs() -> list[dict]:
     labels = json.loads((ROOT / "experiments/blind/expected.json").read_text())
     blind = {c["id"]: c for c in json.loads((ROOT / "experiments/blind/cases.json").read_text())}
     for path in sorted(glob.glob(str(ROOT / "results/common/*/*.json"))):
+        if "/lean1" in Path(path).as_posix():  # recordings of an agent whose code is not here
+            continue
         for run in json.loads(Path(path).read_text()):
             case = {**cases, **blind}.get(run["case_id"])
             if case and case["id"] in labels:

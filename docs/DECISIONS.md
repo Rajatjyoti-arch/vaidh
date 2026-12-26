@@ -74,6 +74,9 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 `start.py review` uses new random numbers every time. On its first run in a fresh copy it found one more crash in 3,000 days, in a function that was an hour old: the owner of a
 task was an object (`31dc17e`). 760,000 further days were clean, and 200,000 more after the attack had learned to lie.
 
+**The 0 of 3,000 holds for the days that were tried, not in general.** This attack met the research on one day in 200 only. When it was aimed at research after `freeze-9`, 5 of 1,200 days ended in an error: a reply
+asked for a judgment by a list instead of a name. That is corrected after the measurement (0 of 500 since), with a test.
+
 The same damaged replies were then sent all the way to the page of the app: 4 of 2,000 answers ended with an error, a plan whose arguments were a single word. Now none
 does (`bf7302a`).
 

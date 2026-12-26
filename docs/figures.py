@@ -190,7 +190,7 @@ def attacks() -> None:
         "attacks",
         340,
         "It was not zero from the start",
-        "Simulated days of work, of 3,000, on which the attack succeeded",
+        "Simulated days of work, of 3,000, on which the attack succeeded. Other random days can still find something",
         "Source: docs/DECISIONS.md. The attacks run on your computer too: python start.py review",
         parts,
     )
