@@ -112,5 +112,7 @@ In the app, papers are sent in one steady order, so that the provider can reuse 
   not put through the four memory strategies.
 - **The agent does not choose its model.** It chooses tools, resources and whether to plan. The model is set for a whole run, because a comparison is made within one model and every free
   model has its own quota.
+  `experiments/model_choice.py` counts from the saved runs what a choice per request could gain at most. With hindsight, always taking the better of two models solves 1 case more than the
+  better single model in one of four comparisons (12 instead of 11 of 12, agent on the common cases) and none more in the other three. A real chooser has no hindsight, so we did not build one.
 - **Lessons are not collected in the app.** The app can use lessons, but writing them is an experiment that is started by a command (`run learn experience`).
 - **The 36 common runs are in `results/common`, not in `results.csv`.** Their table is in the summary. They will be added to `results.csv` after the last round.
