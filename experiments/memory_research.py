@@ -32,13 +32,23 @@ from retrieval_check import passages, shown  # noqa: E402
 
 from vaidh import config, data, memory, research  # noqa: E402
 from vaidh.evaluation import research_score as scorer  # noqa: E402
-from vaidh.llm import LLM  # noqa: E402
+from vaidh.llm import LLM, Reply  # noqa: E402
 from vaidh.results import provider_down, save_run, spoiled  # noqa: E402
 from vaidh.runtime import Session  # noqa: E402
 from vaidh.store import Store  # noqa: E402
 
 BUDGET, WINDOW = 1200, 600
 VERDICT = {"SUPPORTED": "accepted", "NOT SUPPORTED": "rejected", "UNKNOWN": "uncertain"}
+
+
+class FittedLLM(LLM):
+    """Asks for no longer reply than the limit per minute leaves room for: that limit counts the longest possible reply as well."""
+
+    def complete(self, messages: list[dict], *, max_tokens: int | None = None, **rest) -> Reply:
+        wanted = max_tokens or self.max_tokens
+        if self.profile.tpm:
+            wanted = min(wanted, max(1500, self.profile.tpm - 400 - sum(len(m["content"]) for m in messages) * 2 // 7))
+        return super().complete(messages, max_tokens=wanted, **rest)
 
 
 def court_papers(item: dict) -> list[tuple[str, str]]:
@@ -166,7 +176,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.practice:
         scorer.use_development_set(json.loads(PRACTICE.read_text()))
     ids = ("D01", "D02", "D03") if args.practice else CASES
-    llm = None if args.dry else LLM(args.profile, max_tokens=3000, timeout=180)
+    llm = None if args.dry else FittedLLM(args.profile, max_tokens=3000, timeout=180)
     for question_id in args.case or ids:
         if args.dry:
             print(question_id, [(d, memory.estimate_tokens(t)) for d, t in court_papers(question(question_id))])
