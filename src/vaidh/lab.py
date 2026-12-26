@@ -150,6 +150,14 @@ TABLES = [
         (("checks_passed", "Checks passed"),),
     ),
     (
+        "prompts_round3",
+        "Repairing broken instructions",
+        "Three rules were taken out of the original on purpose. Can the program find a repair by itself?",
+        "passed",
+        "Final runs done right",
+        (("checks_passed", "Checks passed"),),
+    ),
+    (
         "ablation",
         "Removing the checking step",
         "Does checking the draft earn its cost?",
