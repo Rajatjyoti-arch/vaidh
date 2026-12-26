@@ -84,21 +84,22 @@ def reading() -> None:
 def exams() -> None:
     parts = key(102, ("One agent", OTHER), ("Ours: plans when needed, code checks", OURS))
     rows = [
-        ("Known while building", "Gemini 3.5", 9, 11),
-        ("Never seen before", "Gemini 3.5", 11, 9),
-        ("Never seen before", "Gemini 3.1", 10, 11),
+        ("Gemini 3.5 Flash-Lite", "no difference shown", 8, 11),
+        ("Gemini 3.1 Flash-Lite", "no difference shown", 10, 10),
+        ("Qwen 3.8 27B", "no difference shown", 9, 9),
+        ("gpt-oss-20b, the smallest", "ours is better, p = 0.008", 1, 9),
     ]
-    for i, (name, model, one, ours) in enumerate(rows):
+    for i, (name, verdict, one, ours) in enumerate(rows):
         y = 128 + i * 62
-        parts += [text(32, y + 17, name), text(32, y + 36, model, 13, SOFT)]
+        parts += [text(32, y + 17, name), text(32, y + 36, verdict, 13, SOFT)]
         for k, (n, color) in enumerate(((one, OTHER), (ours, OURS))):
-            parts += [bar(230, y + k * 22, n * 48, 20, color), text(240 + n * 48, y + 16 + k * 22, f"{n} of 12", 14)]
+            parts += [bar(250, y + k * 22, n * 46, 20, color), text(260 + n * 46, y + 16 + k * 22, f"{n} of 12", 14)]
     save(
         "exams",
-        350,
-        "Ahead on known cases, no clear winner on unseen ones",
-        "Requests solved, of 12. One run per case, so one or two cases can be chance",
-        "Version freeze-8. Sources: results/common and experiments/blind/RESULTS.md. The final version sits a new sealed exam",
+        412,
+        "Ours helps most on the smallest model",
+        "Requests solved, of 12 that nobody had seen. One run per case, so a few cases can be chance",
+        "Submitted version, freeze-9. Source: experiments/sealed/RESULTS.md",
         parts,
     )
 
@@ -120,25 +121,25 @@ def lessons() -> None:
 
 
 def noticing() -> None:
-    parts = [text(300, 104, "Needed steps found in time, of 11", 14, bold=True), text(640, 104, "AI calls while watching", 14, bold=True)]
+    parts = [text(300, 104, "Needed steps found in time, of 15", 14, bold=True), text(640, 104, "AI replies while watching", 14, bold=True)]
     for i, (name, detail, found, calls) in enumerate(
         [
             ("Reactive", "waits for a question", 0, 0),
-            ("Proactive", "checks after every change", 10, 21),
-            ("Adaptive", "checks only when it matters", 10, 14),
+            ("Proactive", "checks after every change", 12, 28),
+            ("Adaptive", "checks only when it matters", 12, 23),
         ]
     ):
         y = 122 + i * 52
         color = OURS if name == "Adaptive" else SOFT
         parts += [text(32, y + 14, name, bold=True), text(32, y + 33, detail, 13, SOFT)]
-        parts += [bar(300, y + 4, found * 24, 22, color), text(310 + found * 24, y + 21, found, 15)]
-        parts += [bar(640, y + 4, calls * 9, 22, color), text(650 + calls * 9, y + 21, calls, 15)]
+        parts += [bar(300, y + 4, found * 20, 22, color), text(310 + found * 20, y + 21, found, 15)]
+        parts += [bar(640, y + 4, calls * 7, 22, color), text(650 + calls * 7, y + 21, calls, 15)]
     save(
         "noticing",
         322,
-        "Checking only when it matters finds the same with a third fewer calls",
-        "Two stories whose papers arrive one after the other",
-        "Gemini 3.1 Flash-Lite; with DeepSeek V4.1 Flash the last number is 13. Source: results/SUMMARY.md, workflow",
+        "Checking only when it matters finds the same, and saves a little",
+        "Three stories whose papers arrive one after the other, one of them never seen before",
+        "Submitted version, Gemini 3.5 Flash-Lite. Gemini 3.1 Flash-Lite: 0, 13, 13 steps and 0, 29, 23 replies. Source: experiments/sealed/RESULTS.md",
         parts,
     )
 

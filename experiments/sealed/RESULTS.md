@@ -43,7 +43,10 @@ Counted are the cases that only one of the two solves.
 - **Row 1, no difference on G35 and G31:** one agent is enough for plain questions. Ours is for requests where something has to be saved, and for small models.
 - **Row 3:** ours solved more than every other design on both models, so planning was worth its price on these five requests. **A warning:** the five requests are open, and we saw their
   results while building. With the version before (`post_fix`) ours solved 3 of 5 on G35 and one agent 4. Five cases, run once each, can swing by chance.
-- **Row 5:** the summary keeps as good as the same for half of the room. It is the better choice for reading. Saved facts are for sources, corrections and deletion.
+- **Row 5:** the summary keeps as good as the same for half of the room, and **read by hand its answers are better**. The scorer looks for words: it failed right answers such as "18 June (rescheduled from
+  22 May)", because the old date stands in them. By hand the summary answers all 14 questions rightly, the saved facts 10. They called the new hearing date and the new deadline "not established", although the court's
+  notice says that the old ones are moved: our code keeps two court notices as a dispute unless a paper is *marked* as replaced. So the summary is the better choice for reading. Saved facts are for
+  sources, corrections and deletion.
 - **Row 6:** adaptive stays in the app. It misses nothing more, but its gain is small, and it made more suggestions that nobody needed: G35 3 instead of 0, G31 8 instead of 6.
 - **Row 7:** the program found one useful rule by itself and refused its other four proposals, because each broke 2 to 5 checks that had passed before (of 49 or 56). The deliberately bad instruction of
   the rollback check broke 3 of 56 and was refused too. But all of this is nine runs on three cases.
@@ -98,6 +101,8 @@ Its misses besides X01: G31 X06 (did not name the rejected rule) and X12 (one fi
 - **The author saw a table once.** On 25 December at 03:00 a test of that move wrote a table of the finished Q27 runs, and the AI tool that helps with this project saw which cases had failed on which
   fields. The table was removed. No agent was changed because of it. `freeze-9` was already frozen; lean was changed later once, from a code review.
 - **About ten search phrases.** The same tool later looked for the reason of an outage and saw what O20 had searched for, such as "hearing date". No question and no answer. The code was not changed after it.
+- **Sources that got lost.** To save tokens, `freeze-9` numbers the sources of saved facts. In 2 of 5 runs the model wrote the number in its list of sources instead of the paper's name, and our code
+  dropped the whole list (`sources_valid` 0 of 14 and 0 of 5). The marks in the text of the answer stayed only in the first of the two.
 - **Known faults that we left in**, because the code was frozen: our check misreads "diarise" and "calendar days" (both above), and it does not know the request "create the approved task, but with another
   date".
 - **Same author.** One AI model wrote both blind exams. 12 cases are few. No lawyer has checked the answers.

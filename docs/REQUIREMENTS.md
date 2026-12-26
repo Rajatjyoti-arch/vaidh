@@ -2,7 +2,7 @@
 
 One line per requirement of the assignment: the code, how to run it, and where the evidence is. Results are in
 [results/SUMMARY.md](../results/SUMMARY.md); every number there points to a raw file of its run. Most hold the full trace. Memory runs hold the contexts and answers instead,
-workflow runs the model calls and decisions, retrieval checks and attacks their counts. "Round 3" is the last measurement, 24 to 27 December.
+workflow runs the model calls and decisions, retrieval checks and attacks their counts. "Round 3" is the last measurement, 24 to 26 December.
 `run` stands for `python start.py run scripts/run_measured.py`.
 
 What was expected, changed and kept the same in each comparison, how things are counted, and where we do not follow the assignment to the letter:
@@ -58,14 +58,14 @@ What was expected, changed and kept the same in each comparison, how things are 
 
 | Requirement | Code | Run | Evidence |
 |---|---|---|---|
-| 36 common-case runs | `common_adapter.py`, `agent.py`, `baseline.py` | `run common` | `results/common` |
+| 36 common-case runs | `common_adapter.py`, `agent.py`, `baseline.py` | `run common` | `results/common`, and `exam_…` in `results.csv` |
 | Static, manual and automatic prompts on frozen final cases | `optimiser.py`, `experiments/prompts.py` | `run optimise prompts optimise2 prompts2` | `results/prompts`: every version, its reason, the rollback check. The original passed all practice cases, so no measured run needed a proposed change; proposing and composing are covered by `tests/test_evaluation.py` |
 | Two or more custom stress cases outside tuning | `stress.json`, `stress2.json`; the runner refuses any overlap | same | freeze files with hashes |
 | Failure attribution | `evaluation/attribution.py` | same | in every optimiser step |
 | 3 to 4 evaluators on frozen traces, one of them outcome only | `evaluation/evaluators.py` | `run evaluators` | SUMMARY, evaluators |
 | One component ablation, one reduced budget | `experiments/ablation.py`, `budget.py` | `run ablation budget` | SUMMARY |
 | Unseen cases | twelve cases written by OpenAI Codex, hashed before the code was frozen and opened only after all runs | `run blind` | [every miss](../experiments/blind/RESULTS.md), `results/common/*/…-blind.json` |
-| Unseen cases for the last version, with predictions written before | a second sealed exam, a long matter, a third story, three prompt cases | `run sealed memory_long workflow_sealed prompts3` | [the plan](../experiments/sealed/PLAN.md) |
+| Unseen cases for the last version, with predictions written before | a second sealed exam, a long matter, a third story, three prompt cases | `run sealed memory_long workflow_sealed prompts3` | [the plan](../experiments/sealed/PLAN.md) and [what came out](../experiments/sealed/RESULTS.md) |
 | An instruction that really needs repair | three rules taken out, one agent without the code checks, an independent editor | `run optimise3 prompts3` | round 3: `results/prompts/round3` |
 
 ## Reporting

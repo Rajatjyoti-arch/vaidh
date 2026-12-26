@@ -1,10 +1,10 @@
 # What was tried, and what became of it
 
 One line per idea: what we hoped, what was measured, and whether it stayed. An idea stayed if it improved a number or ended a fault that we had seen, and broke
-nothing that worked. Most numbers come from practice; lines marked *measured* repeat a result from the README. "Round 3 decides" means: kept, not yet proved.
+nothing that worked. Most numbers come from practice; lines marked *measured* repeat a result from the README. "Round 3" is the last measurement, 24 to 26 December, on `freeze-9`.
 
-The column "Since" names the version that first had the idea. What is new in `freeze-9` is **not** in the README's numbers yet. The full results are in
-[results/SUMMARY.md](../results/SUMMARY.md).
+The column "Since" names the version that first had the idea. The full results are in
+[results/SUMMARY.md](../results/SUMMARY.md), those of round 3 line by line in [RESULTS.md](../experiments/sealed/RESULTS.md).
 
 G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Flash.
 
@@ -16,10 +16,11 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 | Four agents with a plan instead of one | one agent 9 of 12 | **4 of 12** | no, not alone |  | `results/common/dev2-before-work-checks` |
 | Compare what an answer claims with what was really saved | ours 4 of 12 | 9 of 12 | yes | earlier | `4c9b39c`, `results/common/dev3` |
 | Nobody may conclude "unknown" with unread papers on the table | two cases failed | both solved | yes; it broke a restart, a test noticed, and saved facts now count as read | earlier | `d2ff0a4`, `b239544` |
-| Ask for every part of the request, and compare the list with the saved actions | first blind exam 9 of 12 | 12 of 12 on the same, now open, cases | yes; the second blind exam decides | freeze-9 | `f69fe1d`, `results/practice` |
+| Ask for every part of the request, and compare the list with the saved actions | first blind exam 9 of 12 | 12 of 12 on the same, now open, cases | yes. On the second blind exam (*measured*) no answer of ours forgot an action on G35 and G31, and one right answer was stopped by this check | freeze-9 | `f69fe1d`, [RESULTS](../experiments/sealed/RESULTS.md) |
 | Send an objection back up to three times, while each round mends something | 208 of 228 saved runs good | 221 of 228, none worse | yes | freeze-9 | `experiments/replay.py` |
 | Work out "30 days after service" in code | a right sum was refused | accepted, a wrong one is sent back with the right one | yes | freeze-9 | `ee0aa56`, `7530115` |
 | Independent parts at the same time (*measured*) | parts took 24 s | 13 s (median of 3, DS) | yes for independent parts; the whole request was not faster, free servers vary too much | earlier | `results/raw/parallelism` |
+| Code opens the papers and the model is asked once, with one short text of rules ("lean", *measured*) | ours 39 of 48 sealed cases, 5,610 to 7,979 tokens each | 38 of 48, 2,168 to 5,252 tokens each | no: our rule from before the exam asked for no loss and at most half the cost of one agent on every model. It missed both by little | after freeze-9 | [design](designs/lean.md), [RESULTS](../experiments/sealed/RESULTS.md) |
 | No hidden reasoning on DS | 57 s, 9,841 tokens for one prompt | 9 s, 1,281 tokens, same practice exam passed | yes | earlier | `81bcfbf` |
 
 ## Reading judgments
@@ -39,9 +40,9 @@ G35 = Gemini 3.5 Flash-Lite, G31 = Gemini 3.1 Flash-Lite, DS = DeepSeek V4.1 Fla
 |---|---|---|---|---|---|
 | Lessons from successful work | 2 of 5 without | 2 of 5 with | no |  | [DEEPER_QUESTIONS](DEEPER_QUESTIONS.md) |
 | Lessons from the agent's own failures (*measured*) | 3 of 12 | 9 of 12; rules written by hand reach 11 | yes | earlier | `results/raw/experience` |
-| Shorter facts, numbered sources | 848 tokens, 13 of 13 facts (G35) | 645 tokens, 13 of 13 | yes | freeze-9 | `9c2ac90`, `results/raw/memory/structured` |
-| Code compares every sentence of a paper with the saved facts and asks once for the rest | G31 lost 3 of 13 facts | not repeated on G31 yet; G35 lost none | yes; round 3 measures both | freeze-9 | `444baf4` |
-| Delete all contact details of a person, not only the one that was noted | an address came back (3 of 6 checks passed, G31) | not repeated on G31 yet; 6 of 6 on another model (gpt-oss-120b), and a test | yes | freeze-9 | `05d5c6e` |
+| Shorter facts, numbered sources (*measured*) | 848 tokens, 13 of 13 facts (G35) | 584 tokens, 13 of 13 | yes, **but** in 2 of 5 runs the model listed the number instead of the paper, and code dropped its list of sources | freeze-9 | `9c2ac90`, `results/raw/memory/structured` |
+| Code compares every sentence of a paper with the saved facts and asks once for the rest | G31 lost 3 of 13 facts | G31 lost 2 of 13, G35 none (*measured*) | yes | freeze-9 | `444baf4` |
+| Delete all contact details of a person, not only the one that was noted | an address came back (3 of 6 checks passed, G31) | 6 of 6 on G31 and G35 (*measured*) | yes | freeze-9 | `05d5c6e` |
 
 ## Surviving what a model may send
 
@@ -101,7 +102,7 @@ measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRAT
 
 | Idea | Before | After | Kept | Since | Evidence |
 |---|---|---|---|---|---|
-| Point out a need that no task takes up | adaptive 10 of 11 steps in time (DS, *measured*) | 11 of 11 in practice | yes; round 3 decides | freeze-9 | `9bf4de8` |
+| Point out a need that no task takes up | adaptive 10 of 11 steps in time (DS, *measured*) | 11 of 11 in practice, but in round 3 (*measured*) 8 of 11 on G35 and 9 of 11 on G31 | yes, without a proven gain | freeze-9 | `9bf4de8` |
 | Replace the model by a hostile one | a private word got into a shared record on 3,000 of 3,000 days | 0 of 3,000 | yes, three holes closed | freeze-9 | `7ed6876`, `results/raw/safety` |
 | The same hostile model, which now also writes titles, and a lawyer who approves everything unread | the client could read an internal title on 31 of 3,000 days | 0 of 3,000 | yes | freeze-9 | `6be9b0e` |
 | Kill the program before every single database step | not tested | 191 crashes, nothing lost, nothing twice | yes | freeze-9 | `experiments/safety.py` |
@@ -113,9 +114,9 @@ measures what its plan says. The method is Google's [Elephant-Goldfish](INSPIRAT
 |---|---|---|---|---|---|
 | Tune the instruction on our own practice cases | all passed | nothing to propose | the finding is kept | earlier | `results/prompts` |
 | The same on harder cases by another author | all passed | nothing to propose; a text that asks for bad work still solved 5 of 6 practice cases | the finding is kept: the checks in code mend what a bad text breaks | earlier | `results/prompts/round2` |
-| Tune one agent without those checks, with three rules missing |  | sealed exam pending | decided by [the plan](../experiments/sealed/PLAN.md) | freeze-9 | `3c3020e` |
+| Tune one agent without those checks, with three rules missing | 3 of 9 final runs with the shortened text | 6 of 9 with the rule that the program found, 3 of 9 with the handbook written by hand (*measured*, three cases) | the way of testing a change: yes. The rule is not in the handbook, because nine runs are too few | freeze-9 | `3c3020e` |
 
 ## Mistakes in our own measuring
 
-Five were found after the runs, most of them by reading every answer by hand. One had made our own design look better than it was. They are listed
+Six were found after the runs, most of them by reading every answer by hand. One had made our own design look better than it was. They are listed
 with every changed number in [results/CORRECTIONS.md](../results/CORRECTIONS.md).

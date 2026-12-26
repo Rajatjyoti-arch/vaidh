@@ -21,6 +21,7 @@ This runs each cell once, skips finished cells and stops when a daily quota ends
 | Task 5: four evaluators on frozen traces | `evaluators` |
 | Component ablation, reduced budget | `ablation budget` |
 | Attacks, and saved answers judged again; no model | `python start.py run experiments/safety.py`, `experiments/replay.py` |
+| The lean version (phase `lean1`) | on the tag `freeze-9`: `git apply docs/designs/lean.patch`, then `sealed common blind --phase lean1 --agents lean` |
 | Tables | `python start.py run experiments/summary.py` |
 
 Example: `python start.py run scripts/run_measured.py investigate score --phase final`
@@ -33,8 +34,8 @@ were started by hand, before anything in the agents had changed since the tag.
 They used `freeze-8`, with two exceptions: most DeepSeek runs used `freeze-7`, which has the same research and workflow code, and the first repeats on G35 (workflow, and
 research with the first way of reading) still ran on the code of `freeze-3` or earlier. The first blind exam was sealed before both tags and opened after all runs on it.
 
-The submitted code is `freeze-9`. It answers to every miss of that exam, so it needed new sealed exams. They are measured in the phase `round3`, and
-[the plan](../experiments/sealed/PLAN.md) with our predictions was committed before the tag. The research strategies give the model the same material as in `freeze-8` (the court's final order, which is new, goes to the planning agent only), so R01 and R02 were not
+The submitted code is `freeze-9`. It answers to every miss of that exam, so it needed new sealed exams. They were measured in the phase `round3`, and
+[the plan](../experiments/sealed/PLAN.md) with our predictions was committed before the tag; [RESULTS.md](../experiments/sealed/RESULTS.md) answers it line by line. The research strategies give the model the same material as in `freeze-8` (the court's final order, which is new, goes to the planning agent only), so R01 and R02 were not
 repeated.
 
 The tag `freeze-9` is exactly what is measured. After it only file handling changed, so that the project also runs on Windows: `git diff freeze-9 -- src scripts experiments/*.py` shows it. Every prompt

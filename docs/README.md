@@ -16,7 +16,7 @@
 | what a word means here | [GLOSSARY.md](GLOSSARY.md) |
 
 Results: [all tables](../results/SUMMARY.md) · [corrections of our own scoring](../results/CORRECTIONS.md) · [the blind exam, every miss](../experiments/blind/RESULTS.md) ·
-[the plan of the last measurement](../experiments/sealed/PLAN.md)
+[the plan of the last measurement](../experiments/sealed/PLAN.md) and [what came out, line by line](../experiments/sealed/RESULTS.md) · [a lean version of the agent, measured and not submitted](designs/lean.md)
 
 Drawings: [the system](diagrams/d1-system.svg) · [the design not built](diagrams/d2-alternative.svg) · [the life of one fact](diagrams/d3-memory.svg). The charts of the README are
 drawn by [figures.py](figures.py).
