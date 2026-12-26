@@ -29,3 +29,16 @@ jobs:
         run: pip install ruff==0.17.8 && ruff check . && ruff format --check .
       # The command a reader would use. No keys and no data pack here: checks that need the pack are skipped and say so.
       - run: python start.py review
+      - name: The app starts and answers
+        shell: python
+        run: |
+          import subprocess, sys, time, urllib.request
+          app = subprocess.Popen([sys.executable, "start.py", "app", "8765"])
+          for _ in range(60):
+              time.sleep(1)
+              try:
+                  sys.exit(urllib.request.urlopen("http://127.0.0.1:8765/", timeout=5).status != 200)
+              except OSError:
+                  if app.poll() is not None:
+                      break
+          sys.exit("the app did not answer")
