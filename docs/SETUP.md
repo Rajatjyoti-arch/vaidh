@@ -53,7 +53,7 @@ only and says so in the output.
 
 | Command | What it does |
 |---|---|
-| `python start.py review` | tests, attacks and saved answers judged again, in about two minutes |
+| `python start.py review` | tests, attacks and saved answers judged again, in one to four minutes |
 | `python start.py app [PORT]` | the app |
 | `python start.py test` | the tests alone; options of pytest can follow |
 | `python start.py benchmark [agent.py or baseline.py] [--only C01 C02]` | the 12 common cases with the supplied `check.py`; needs a key |
@@ -83,10 +83,13 @@ Resetting for a new case is different from restarting a worker: a restart keeps 
 
 | System | What was run | Result |
 |---|---|---|
-| Linux, Python 3.10, 3.13 and 3.14 | all tests; with 3.13 the whole `review`, data pack included | passes |
-| Windows build of Python 3.13 under Wine 11, a Windows emulation on Linux | installation, every part of `review` with the data pack, start of the app | passes |
-| A real Windows computer | | not tested yet |
-| macOS | | not tested yet |
+| Linux, Python 3.10, 3.13 and 3.14 | the whole `review` and the start of the app; with 3.13 also everything that needs the data pack | passes |
+| macOS 26 on Apple silicon, Python 3.13 | the whole `review` without the data pack, start of the app | passes, about 1 minute |
+| Windows Server on GitHub's computers, Python 3.13 | the whole `review` without the data pack, start of the app | passes, about 4 minutes |
+| Windows build of Python 3.13 under Wine 11, a Windows emulation on Linux | every part of `review` with the data pack, start of the app | passes |
+
+Tested on 26 December 2026. "Windows Server" is Windows Server 2025. Without the data pack about 100 of the 466 tests are skipped, and the review says so. Not tested: a Mac with an Intel processor, the everyday editions of Windows, and
+the optional encoder on macOS and Windows.
 
 Two things differ between the systems and are handled in `src/vaidh/portable.py`: locking a file, and deleting one that is still being read. `start.py` uses Python only, no shell
 commands. The workflow `.github/workflows/tests.yml` runs `review` on all three systems.

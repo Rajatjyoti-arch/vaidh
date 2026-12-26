@@ -1,6 +1,6 @@
 """One command for macOS, Windows and Linux. It installs what is missing into the folder .venv on the first start.
 
-    python start.py review                 every check that needs no key and no model, in about two minutes
+    python start.py review                 every check that needs no key and no model, in one to four minutes
     python start.py app [PORT]             the app, on this computer only: http://localhost:8501
     python start.py test [PYTEST OPTIONS]  the tests alone
     python start.py benchmark [agent.py | baseline.py] [OPTIONS OF check.py]
@@ -73,7 +73,7 @@ def review() -> int:
         ]
     else:
         print(f"The assignment's data pack is not at {DATA}: checks that need it are left out.")
-    print("Running for about two minutes.", flush=True)
+    print("Running for one to four minutes.", flush=True)
     folder, failed = Path(tempfile.mkdtemp(prefix="vaidh-review-")), []
     try:
         running = []
