@@ -38,8 +38,14 @@ The submitted code is `freeze-9`. It answers to every miss of that exam, so it n
 [the plan](../experiments/sealed/PLAN.md) with our predictions was committed before the tag; [RESULTS.md](../experiments/sealed/RESULTS.md) answers it line by line. The research strategies give the model the same material as in `freeze-8` (the court's final order, which is new, goes to the planning agent only), so R01 and R02 were not
 repeated.
 
-The tag `freeze-9` is exactly what is measured. After it only file handling changed, so that the project also runs on Windows: `git diff freeze-9 -- src scripts experiments/*.py` shows it. Every prompt
-stays the same: 220 scripted request runs send the same messages with both versions.
+The tag `freeze-9` is exactly what was measured. This version differs from it in three small things, and `git diff freeze-9 -- src scripts experiments/*.py` shows them all:
+
+- **Windows:** locking, deleting and waiting for files work there too, and the tests do not wait for the disk after every step.
+- **One crash, found on 26 December after the last run:** in research, when the model asked for a judgment by something that is not a name, such as a list. It came in 5 of 1,200 research days
+  with a damaged model, and in 0 of the first 500 of the same days after the correction.
+- **The results page of the app** shows one more table.
+
+Every prompt stays the same: 220 scripted request runs send the same messages with both versions.
 
 Nothing is overwritten. Raw traces are in `results/raw/`, one row per metric in `results/results.csv`.
 

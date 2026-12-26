@@ -36,6 +36,13 @@ def test_no_reply_of_the_model_can_crash_the_program(part, monkeypatch, capsys):
     assert [day for seed in range(60) if (day := safety._garbled_day(seed, part))["wrong"]] == []
 
 
+def test_a_paper_asked_for_by_something_that_is_no_name_is_passed_over(monkeypatch):
+    from vaidh import retrieval
+
+    monkeypatch.setattr(retrieval, "query_vector", lambda text: None)
+    assert safety._garbled_day(1798282400, "research")["wrong"] == []
+
+
 @pytest.mark.parametrize("step", [1, 40, 90, 130, 150, 160])
 def test_a_crash_before_any_statement_is_mended(tmp_path, step):
     row = safety._crash_at((str(tmp_path), step))

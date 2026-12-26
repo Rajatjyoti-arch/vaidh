@@ -25,6 +25,7 @@ READY = ROOT / ".venv" / "installed.txt"  # a copy of requirements.txt, written 
 DATA = Path(os.environ.get("VAIDH_DATA_DIR") or ROOT.parent / "VAIDH_Agentic_AI_Data_230")
 # UTF-8 everywhere: Windows would otherwise read and write files in its own older alphabet.
 ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": str(ROOT / "src")}
+CHECKING = {**ENV, "VAIDH_THROWAWAY": "1"}  # tests and attacks use databases that nobody keeps
 ENCODER = (
     "from sentence_transformers import SentenceTransformer as S; S('BAAI/bge-m3', revision='5617a9f61b028005a4858fdac845db406aefb181')"
 )
@@ -45,9 +46,9 @@ def pip(*what: str) -> None:
     subprocess.run([str(PYTHON), "-m", "pip", "install", "-q", "--disable-pip-version-check", *what], check=True)
 
 
-def run(*command: str) -> int:
+def run(*command: str, env: dict = ENV) -> int:
     try:
-        return subprocess.run([str(PYTHON), *command], env=ENV).returncode
+        return subprocess.run([str(PYTHON), *command], env=env).returncode
     except KeyboardInterrupt:  # Ctrl C is the normal way to stop the app
         return 0
 
@@ -78,13 +79,13 @@ def review() -> int:
         running = []
         for number, (_, command, _) in enumerate(checks):  # all at once, shown in order
             with open(folder / f"{number}.txt", "w", encoding="utf-8") as out, open(folder / f"{number}.err", "w", encoding="utf-8") as err:
-                running.append(subprocess.Popen([str(PYTHON), *command], cwd=ROOT, env=ENV, stdout=out, stderr=err))
+                running.append(subprocess.Popen([str(PYTHON), *command], cwd=ROOT, env=CHECKING, stdout=out, stderr=err))
         for number, (title, _, last) in enumerate(checks):
             code = running[number].wait()
             lines = (folder / f"{number}.txt").read_text(encoding="utf-8", errors="replace").splitlines()
             print(f"\n{number + 1}. {title}")
             # the numbers of an attack come first, its details in braces after them
-            print("\n".join(line.split("  {")[0] for line in lines[-last if not code else 0 :]))
+            print("\n".join(lines if code else [line.split("  {")[0] for line in lines[-last:]]))
             if code:
                 failed.append(title)
                 print((folder / f"{number}.err").read_text(encoding="utf-8", errors="replace")[-2000:])
@@ -128,7 +129,7 @@ def main(arguments: list) -> int:
         print(f"The app is at http://localhost:{options[0] if options else 8501}   Stop it with Ctrl C.", flush=True)
         return run(str(ROOT / "app.py"), *options)
     if command == "test":
-        return run("-m", "pytest", "-q", str(ROOT / "tests"), "-c", str(ROOT / "pytest.ini"), *options)
+        return run("-m", "pytest", "-q", str(ROOT / "tests"), "-c", str(ROOT / "pytest.ini"), *options, env=CHECKING)
     if command == "benchmark":
         return benchmark(options)
     if command == "encoder":

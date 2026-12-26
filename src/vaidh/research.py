@@ -1116,7 +1116,7 @@ def _issue_rounds(work: _Work, draft: _Draft, seeds: list[str]) -> str:
         work.s.event("replan", round=number + 1, open_issues=[i["question"] for i in issues], reason=why or "issues remain open")
         extra = []
         for request in _list(reply.get("read"))[:2]:
-            if isinstance(request, dict) and request.get("document_id") in data.judgments():
+            if isinstance(request, dict) and str(request.get("document_id")) in data.judgments():
                 extra += work.read(request["document_id"], str(request.get("query") or work.question))
         for document_id in _strings(reply.get("follow_citations"))[:2]:
             if document_id in data.judgments():

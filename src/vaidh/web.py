@@ -676,6 +676,7 @@ async def post_attack(request: Request) -> JSONResponse:
                 capture_output=True,
                 text=True,
                 timeout=120,
+                env={**os.environ, "VAIDH_THROWAWAY": "1"},
             )
             return json.loads(done.stdout)
         except (subprocess.TimeoutExpired, ValueError) as error:

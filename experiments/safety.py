@@ -752,10 +752,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0, help="another number gives other hostile days and rooms")
     parser.add_argument("--phase", default="post_fix")
     args = parser.parse_args()
+    failures = 0
     for name in args.attacks:
         started = time.time()
         out = ATTACKS[name](**({"seed": args.seed} if name in ("rogue", "garble", "rooms") else {}))
         seconds = time.time() - started
+        failures += out["failures"]
         if args.json:
             print(json.dumps({**out, "seconds": round(seconds, 1)}, ensure_ascii=False), flush=True)
             continue
@@ -778,6 +780,8 @@ def main() -> None:
                 phase=args.phase,
                 elapsed_seconds=round(seconds, 2),
             )
+    if failures and not args.json:  # the app reads the numbers itself
+        sys.exit(1)
 
 
 if __name__ == "__main__":

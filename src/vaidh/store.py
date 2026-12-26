@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -82,7 +83,8 @@ class Store:
         self.db = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None, timeout=30)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA synchronous=FULL")
+        # FULL waits for the disk, so a power cut loses nothing. Tests throw their database away, and on Windows the waiting takes minutes.
+        self.db.execute(f"PRAGMA synchronous={'OFF' if os.environ.get('VAIDH_THROWAWAY') else 'FULL'}")
         self.db.executescript(_SCHEMA)
         self.clock: Callable[[], str] = lambda: self.kv("clock") or time.strftime("%Y-%m-%dT%H:%M:%S%z")
 
