@@ -129,7 +129,8 @@ strategy gets at most 1,200 tokens of memory and one call to answer and to judge
 | summary | 0 of 3 | 1 of 3 | 0 | 0 | 5 of 6 | 1 of 6 | 2 of 6 | 30,178 |
 | structured | 1 of 3 | 2 of 3 | 0 | 0 | 3 of 6 | 2 of 6 | 2 of 6 | 96,804 |
 
-- No strategy accepted a wrong claim. The usual failure is "unknown", because the passage that settles the claim did not survive in 1,200 tokens.
+- No strategy accepted a wrong claim. The usual failure is "unknown": 17 of 24 judgements. For one claim that is all the material allows, because the search had not found
+  the judgment it names (Gamdoor).
 - Structured memory judged 3 of 6 claims correctly and made no wrong judgement, but writing it cost about three times as much as the summary. Its answers held no more expected findings than the others.
 - This does not show which strategy is better: six claims, one run each. Findings are matched by words, which cannot see a negation; as a control, structured memory also matched 1 of 6 findings of
   the other question, the rest none.
