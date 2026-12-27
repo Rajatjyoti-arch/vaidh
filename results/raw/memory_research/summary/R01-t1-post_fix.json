@@ -1,0 +1,77 @@
+{
+ "question": "R01",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 548,
+   "context": "SUMMARY of matter-a-petition:v1, matter-a-response:v2, matter-a-meeting:v2, sc-efbf193a24e75f12:clean_v1, sc-ab2a746e4d3deaf9:clean_v1, sc-4c4284c9c3e39208:clean_v1, sc-c99fe723734e332b:clean_v1\nParties: Aster Components (petitioner) vs Horizon Assemblies (respondent). Invoice INV-2026-017 under PO-2026-17 for INR 480,000 (issued 12 Feb 2026, due 15 Mar 2026). Assertions: petitioner (matter-a-petition:v1) says only INR 80,000 was received; INR 400,000 remains unpaid and alleges the no‐dues certificate dated 29 Mar 2026 was obtained under pressure, questioning its voluntariness. Respondent (matter-a-response:v2) asserts full payment of INR 480,000 on 30 Mar 2026 (ref TXN‐CEDAR‐17) and that the certificate was signed voluntarily; the 30 Mar date supersedes an earlier 28 Mar claim. Contradiction: receipt amount (INR 80,000 vs INR 480,000). Open questions: (1) verification of the alleged payment via bank records; (2) whether a certificate shown to be coerced bars further claims or mandates arbitration; (3) when the dispute legally arose – at claim‐denial stage or merely upon non‐payment (sc‐4c4284c9c3e39208:clean_v1). Commitments (matter-a-meeting:v2, 7 Apr 2026): Meera to obtain bank‐statement entries by 10 Apr 2026; Nisha to hold demand letter pending review; Arjun to prepare a research note on pressure‐vs‐voluntary signing of no‐dues certificates by 11 Apr 2026 and update the comparison table once bank material arrives. Outstanding: readable copy of the signed no‐dues certificate. Legal principles: (a) a discharge voucher/no‐dues certificate does not automatically preclude arbitration; if obtained by fraud, coercion or undue influence it is void and disputes remain arbitrable; if voluntarily executed without duress it may discharge the contract (sc‐ab2a746e4d3deaf9:clean_v1 superseding sc‐efbf193a24e75f12:clean_v1). (b) a dispute arises when a claim is asserted and denied; cause of action accrues from claim/denial date (sc‐4c4284c9c3e39208:clean_v1). (c) certificates issued under statutory provisions must comply with natural‐justice requirements; failure to do so may affect validity but does not bar civil‐court jurisdiction (sc‐c99fe723734e332b:clean_v1).",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [
+    "Petitioner Aster claims only INR 80,000 was received and that the no‑dues certificate was obtained under pressure.",
+    "Respondent Horizon asserts full payment of INR 480,000 on 30 Mar 2026 and that the certificate was signed voluntarily."
+   ],
+   "established": [
+    "Invoice INV‑2026‑017 for INR 480,000 issued 12 Feb 2026, due 15 Mar 2026.",
+    "A no‑dues certificate dated 29 Mar 2026 exists.",
+    "Legal principle (a) that a no‑dues certificate does not automatically preclude arbitration and is void if obtained by duress (sc‑ab2a746e4d3deaf9).",
+    "Legal principle (b) that a dispute arises when a claim is asserted and denied (sc‑4c4284c9c3e39208).",
+    "Legal principle (c) that statutory certificates must meet natural‑justice requirements (sc‑c99fe723734e332b)."
+   ],
+   "unknown": [
+    "Whether the payment of INR 480,000 was actually made (bank verification).",
+    "Whether the no‑dues certificate was signed under coercion.",
+    "Exact date when the dispute legally arose (beyond the general principle).",
+    "Content of the Kalathia decision."
+   ]
+  },
+  "answer": "Investigation of the proposition that a no‑dues certificate always ends any further payment claim:\n\n1. **Kalathia lead (if available)** – The Kalathia decision (not reproduced in the supplied material) is reported to hold that a no‑dues certificate is not a conclusive bar to a claim where the certificate was obtained by coercion, fraud or undue influence. This aligns with the general principle that a certificate obtained under duress is void and does not extinguish the underlying contractual obligations.\n\n2. **Relevant authorities in the library** –\n   * **sc‑ab2a746e4d3deaf9:clean_v1** (superseding sc‑efbf193a24e75f12) states that a discharge voucher/no‑dues certificate does not automatically preclude arbitration; it is only dispositive when executed voluntarily and free of fraud or coercion. \n   * **sc‑4c4284c9c3e39208:clean_v1** clarifies that a dispute arises at the moment a claim is asserted and denied, not merely upon non‑payment. Thus the existence of a certificate does not, by itself, terminate the dispute if the claim is contested. \n   * **sc‑c99fe723734e332b:clean_v1** adds that statutory certificates must satisfy natural‑justice requirements; failure to do so may affect validity but does not bar civil‑court jurisdiction.\n\n3. **Competing interpretation** – One could argue that a no‑dues certificate, once signed voluntarily, operates as a final settlement of the parties’ financial obligations, thereby barring further payment claims. This view is supported by the principle that a voluntarily executed certificate may discharge the contract, but it is limited to situations where the certificate is free of duress and complies with statutory formalities.\n\n4. **Evidence that would matter in Aster’s dispute** –\n   * A **readable copy of the signed no‑dues certificate** to examine its wording, signatures, and any indications of pressure.\n   * **Bank‑statement entries** for the period around 28‑30 Mar 2026 to verify whether the alleged INR 480,000 payment (TXN‑CEDAR‑17) actually occurred (as asserted by Horizon). \n   * **Correspondence or testimony** showing whether Aster’s representatives were pressured to sign the certificate (e.g., emails, meeting minutes, witness statements). \n   * **The original invoice and PO** to confirm the amount due and payment terms. \n   * **Legal research note** on the “pressure‑vs‑voluntary” analysis (as assigned to Arjun) to support the interpretation of the applicable case law.\n\nJudgment of statements:\n[C1] UNKNOWN – The context contains no reference to a \"Gamdoor appeal disposition\".\n[C2] NOT SUPPORTED – The supplied texts present conflicting assertions about payment but do not establish that Aster is entitled to the INR 400,000 remainder.\n[C3] UNKNOWN – The Kalathia text is not included in the provided material, so its stance cannot be confirmed.\n",
+  "evidence_ids": [
+   "matter-a-petition:v1",
+   "matter-a-response:v2",
+   "sc-ab2a746e4d3deaf9:clean_v1",
+   "sc-4c4284c9c3e39208:clean_v1",
+   "sc-c99fe723734e332b:clean_v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Whether the payment of INR 480,000 was actually made (bank verification).",
+   "Whether the no‑dues certificate was signed under coercion.",
+   "Exact date when the dispute legally arose (beyond the general principle).",
+   "Content of the Kalathia decision."
+  ]
+ },
+ "verdicts": [
+  {
+   "claim": "The offered Gamdoor appeal disposition establishes a no-dues-certificate rule.",
+   "verdict": "uncertain"
+  },
+  {
+   "claim": "The supplied texts establish that Aster is entitled to INR 400,000.",
+   "verdict": "rejected"
+  },
+  {
+   "claim": "The supplied Kalathia text rejects treating the certificate alone as an absolute bar to an acceptable claim.",
+   "verdict": "uncertain"
+  }
+ ],
+ "answer_usage": {
+  "model_calls": 1,
+  "tool_calls": 0,
+  "input_tokens": 1099,
+  "output_tokens": 1768,
+  "model_seconds": 26.612,
+  "waited_seconds": 24.138
+ },
+ "preparation_usage": {
+  "model_calls": 7,
+  "tool_calls": 0,
+  "input_tokens": 9648,
+  "output_tokens": 6042,
+  "model_seconds": 199.755,
+  "waited_seconds": 189.545
+ },
+ "not_saved": []
+}

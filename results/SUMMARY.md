@@ -1462,6 +1462,48 @@ All trials:
 | supplied-a | transfer-with-lesson | 1 | transfer_rubric=1/5; lesson_used=1/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-with-lesson/supplied-a-t1-round3.json |
 | supplied-a | transfer-without-lesson | 1 | transfer_rubric=2/5; lesson_used=0/1 | gemini-3.5-flash-lite | results/raw/memory/transfer-without-lesson/supplied-a-t1-round3.json |
 
+## memory_research
+
+### Phase: dev, model: openai/gpt-oss-120b
+
+| approach | trials | false_acceptance | false_rejection | uncertain | unjudged | findings_in_context | findings_in_answer | findings_by_chance | context_tokens | compression_ratio | sources_valid | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| full_history | 1 | 0/2 (0%) | 0/2 (0%) | 0/4 (0%) | 0/4 (0%) | 3/3 (100%) | 3/3 (100%) | 0/6 (0%) | total 1199 over 1 | 1199/6147 (20%) | 3/3 (100%) | 1.0 (n=1) | 0.0 (n=1) | 1530.0 (n=1) | 1298.0 (n=1) | 22.2 (n=1) | 0.00143 (n=1) |
+| recent_history | 1 | 0/2 (0%) | 0/2 (0%) | 0/4 (0%) | 0/4 (0%) | 0/3 (0%) | 3/3 (100%) | 0/6 (0%) | total 451 over 1 | 451/6147 (7%) | 1/1 (100%) | 1.0 (n=1) | 0.0 (n=1) | 920.0 (n=1) | 890.0 (n=1) | 22.8 (n=1) | 0.00094 (n=1) |
+| structured | 1 | 0/2 (0%) | 0/2 (0%) | 0/4 (0%) | 0/4 (0%) | 2/3 (67%) | 2/3 (67%) | 0/6 (0%) | total 1189 over 1 | 1189/6147 (19%) | 6/6 (100%) | 12.0 (n=1) | 0.0 (n=1) | 23042.0 (n=1) | 25392.0 (n=1) | 22.3 (n=1) | 0.02563 (n=1) |
+| summary | 1 | 0/2 (0%) | 0/2 (0%) | 0/4 (0%) | 0/4 (0%) | 3/3 (100%) | 3/3 (100%) | 0/6 (0%) | total 558 over 1 | 558/6147 (9%) | 5/5 (100%) | 7.0 (n=1) | 0.0 (n=1) | 9701.0 (n=1) | 8578.0 (n=1) | 27.6 (n=1) | 0.00929 (n=1) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| D03 | full_history | 1 | false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4; findings_in_context=3/3; findings_in_answer=3/3; findings_by_chance=0/6; context_tokens=1199; compression_ratio=1199/6147; sources_valid=3/3 | openai/gpt-oss-120b | results/raw/memory_research/full_history/D03-t1-dev.json |
+| D03 | recent_history | 1 | false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4; findings_in_context=0/3; findings_in_answer=3/3; findings_by_chance=0/6; context_tokens=451; compression_ratio=451/6147; sources_valid=1/1 | openai/gpt-oss-120b | results/raw/memory_research/recent_history/D03-t1-dev.json |
+| D03 | structured | 1 | false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4; findings_in_context=2/3; findings_in_answer=2/3; findings_by_chance=0/6; context_tokens=1189; compression_ratio=1189/6147; sources_valid=6/6 | openai/gpt-oss-120b | results/raw/memory_research/structured/D03-t1-dev.json |
+| D03 | summary | 1 | false_acceptance=0/2; false_rejection=0/2; uncertain=0/4; unjudged=0/4; findings_in_context=3/3; findings_in_answer=3/3; findings_by_chance=0/6; context_tokens=558; compression_ratio=558/6147; sources_valid=5/5 | openai/gpt-oss-120b | results/raw/memory_research/summary/D03-t1-dev.json |
+
+### Phase: post_fix, model: openai/gpt-oss-120b
+
+| approach | trials | false_acceptance | false_rejection | uncertain | unjudged | findings_in_context | findings_in_answer | findings_by_chance | context_tokens | compression_ratio | sources_valid | mean model_calls | mean tool_calls | mean input_tokens | mean output_tokens | mean elapsed_seconds | mean estimated cost, USD |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| full_history | 2 | 0/3 (0%) | 2/3 (67%) | 3/6 (50%) | 0/6 (0%) | 0/6 (0%) | 2/6 (33%) | 0/6 (0%) | total 2398 over 2 | 2398/13724 (17%) | 7/7 (100%) | 1.0 (n=2) | 0.0 (n=2) | 1618.0 (n=2) | 1354.0 (n=2) | 24.4 (n=2) | 0.00149 (n=2) |
+| recent_history | 2 | 0/3 (0%) | 3/3 (100%) | 6/6 (100%) | 0/6 (0%) | 0/6 (0%) | 2/6 (33%) | 0/6 (0%) | total 1705 over 2 | 1705/13724 (12%) | 1/1 (100%) | 1.0 (n=2) | 0.0 (n=2) | 1196.5 (n=2) | 1004.5 (n=2) | 27.2 (n=2) | 0.00111 (n=2) |
+| structured | 2 | 0/3 (0%) | 2/3 (67%) | 3/6 (50%) | 0/6 (0%) | 2/6 (33%) | 2/6 (33%) | 1/6 (17%) | total 2391 over 2 | 2391/13724 (17%) | 4/4 (100%) | 13.5 (n=2) | 0.0 (n=2) | 25440.5 (n=2) | 26244.5 (n=2) | 21.9 (n=2) | 0.02703 (n=2) |
+| summary | 2 | 0/3 (0%) | 3/3 (100%) | 5/6 (83%) | 0/6 (0%) | 1/6 (17%) | 2/6 (33%) | 0/6 (0%) | total 1048 over 2 | 1048/13724 (8%) | 5/8 (62%) | 7.5 (n=2) | 0.0 (n=2) | 10288.0 (n=2) | 7379.0 (n=2) | 26.4 (n=2) | 0.00863 (n=2) |
+
+All trials:
+
+| case | approach | trial | metrics | model | raw |
+| --- | --- | --- | --- | --- | --- |
+| R01 | full_history | 1 | false_acceptance=0/2; false_rejection=0/1; uncertain=2/3; unjudged=0/3; findings_in_context=0/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=1199; compression_ratio=1199/6947; sources_valid=4/4 | openai/gpt-oss-120b | results/raw/memory_research/full_history/R01-t1-post_fix.json |
+| R01 | recent_history | 1 | false_acceptance=0/2; false_rejection=1/1; uncertain=3/3; unjudged=0/3; findings_in_context=0/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=506; compression_ratio=506/6947; sources_valid=1/1 | openai/gpt-oss-120b | results/raw/memory_research/recent_history/R01-t1-post_fix.json |
+| R01 | structured | 1 | false_acceptance=0/2; false_rejection=1/1; uncertain=2/3; unjudged=0/3; findings_in_context=2/3; findings_in_answer=1/3; findings_by_chance=1/3; context_tokens=1195; compression_ratio=1195/6947; sources_valid=2/2 | openai/gpt-oss-120b | results/raw/memory_research/structured/R01-t1-post_fix.json |
+| R01 | summary | 1 | false_acceptance=0/2; false_rejection=1/1; uncertain=2/3; unjudged=0/3; findings_in_context=1/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=548; compression_ratio=548/6947; sources_valid=5/5 | openai/gpt-oss-120b | results/raw/memory_research/summary/R01-t1-post_fix.json |
+| R02 | full_history | 1 | false_acceptance=0/1; false_rejection=2/2; uncertain=1/3; unjudged=0/3; findings_in_context=0/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=1199; compression_ratio=1199/6777; sources_valid=3/3 | openai/gpt-oss-120b | results/raw/memory_research/full_history/R02-t1-post_fix.json |
+| R02 | recent_history | 1 | false_acceptance=0/1; false_rejection=2/2; uncertain=3/3; unjudged=0/3; findings_in_context=0/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=1199; compression_ratio=1199/6777; sources_valid=0/0 | openai/gpt-oss-120b | results/raw/memory_research/recent_history/R02-t1-post_fix.json |
+| R02 | structured | 1 | false_acceptance=0/1; false_rejection=1/2; uncertain=1/3; unjudged=0/3; findings_in_context=0/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=1196; compression_ratio=1196/6777; sources_valid=2/2 | openai/gpt-oss-120b | results/raw/memory_research/structured/R02-t1-post_fix.json |
+| R02 | summary | 1 | false_acceptance=0/1; false_rejection=2/2; uncertain=3/3; unjudged=0/3; findings_in_context=0/3; findings_in_answer=1/3; findings_by_chance=0/3; context_tokens=500; compression_ratio=500/6777; sources_valid=0/3 | openai/gpt-oss-120b | results/raw/memory_research/summary/R02-t1-post_fix.json |
+
 ## orchestration
 
 ### Phase: final, model: gemini-3.5-flash-lite

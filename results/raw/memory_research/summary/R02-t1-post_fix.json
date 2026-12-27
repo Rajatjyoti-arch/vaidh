@@ -1,0 +1,72 @@
+{
+ "question": "R02",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "summary",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 500,
+   "context": "SUMMARY of matter-a-petition:v1, matter-a-response:v2, matter-a-meeting:v2, sc-ab2a746e4d3deaf9:clean_v1, sc-d49d61fc4803b680:clean_v1, sc-c99fe723734e332b:clean_v1\nParties: Aster Components (petitioner) vs Horizon Assemblies (respondent). Amount: INR 480,000 under PO‐2026‐17, invoice INV‐2026‐017 issued 12 Feb 2026, payable 15 Mar 2026.\nPetitioner (matter‐a‐petition:v1) asserts receipt of INR 80,000; INR 400,000 remains unpaid; alleges Horizon pressured a no‐dues certificate dated 29 Mar 2026 and asks whether such a certificate bars further claims or arbitration.\nRespondent (matter‐a‐response:v2) asserts full payment of INR 480,000 made on 30 Mar 2026 (TXN‐CEDAR‐17), superseding an earlier internal date of 28 Mar 2026; claims the certificate was signed voluntarily, ending the dispute, but offers no independent proof.\nMeeting (matter‐a‐meeting:v2, 7 Apr 2026) commits to obtain bank‐statement entries and payment advice by 10 Apr 2026 and to deliver a legal‐research note on the effect of no‐dues certificates by 11 Apr 2026.\nOpen items: locate a readable copy of the signed certificate; verify the alleged 30 Mar payment; determine whether arbitration remains available.\nContradictions: payment status (partial vs full), voluntariness of the certificate, payment date (28 Mar superseded by 30 Mar).\nLegal sources:\n- sc‐ab2a746e4d3deaf9:clean_v1 – a no‐dues voucher is not per se a bar to arbitration; courts examine voluntariness.\n- sc‐d49d61fc4803b680:clean_v1 – certificates executed “without prejudice” under duress do not constitute accord‐and‐satisfaction; arbitration remains viable.\n- sc‐c99fe723734e332b:clean_v1 – discusses Section 32G certificates of recovery, holding that procedural certificates do not automatically preclude further legal action, reinforcing that a no‐dues certificate alone is not a definitive bar unless proven voluntary.\nKey question: was Horizon’s certificate signed under pressure? If so, arbitration likely remains viable. Commitments remain as noted.",
+   "dropped": [],
+   "lessons": [],
+   "asserted": [
+    "The supplied judgments do not support a rule that financial difficulty necessarily invalidates every full‑and‑final settlement",
+    "The judgments focus on voluntariness and duress, not merely financial pressure",
+    "Before relying on them, it must be established that the certificate was signed under duress or not voluntarily, and that the alleged payment on 30 Mar 2026 is verified"
+   ],
+   "established": [
+    "A no‑dues voucher is not per se a bar to arbitration (sc‑ab2a746e4d3deaf9)",
+    "Certificates executed under duress do not constitute accord‑and‑satisfaction (sc‑d49d61fc4803b680)",
+    "Procedural certificates do not automatically preclude further legal action unless proven voluntary (sc‑c99fe723734e332b)"
+   ],
+   "unknown": [
+    "Whether Horizon’s certificate was signed under pressure",
+    "Whether the payment of INR 480,000 on 30 Mar 2026 actually occurred",
+    "The statements attributed to Reshmi and Boghara"
+   ]
+  },
+  "answer": "[Q1] The three cited judgments (sc‑ab2a746e4d3deaf9, sc‑d49d61fc4803b680, sc‑c99fe723734e332b) do not endorse a blanket rule that financial difficulty automatically invalidates every full‑and‑final settlement. They each address the effect of a no‑dues certificate or settlement when the party’s consent is in question, emphasizing that courts look at voluntariness and duress rather than merely the existence of financial strain. In sc‑ab2a746e4d3deaf9 the court held that a no‑dues voucher is not per se a bar to arbitration; in sc‑d49d61fc4803b680 it was held that a certificate signed under duress does not constitute an accord‑and‑satisfaction; and sc‑c99fe723734e332b reiterated that procedural certificates do not automatically preclude further legal action unless proven voluntary. Therefore, the judgments do not support the proposition that any settlement made under financial difficulty is invalid. \n\nTo apply these precedents to the present dispute, the following factual elements must still be established: (i) whether Horizon’s no‑dues certificate was signed voluntarily or under pressure/duress; (ii) concrete evidence of the alleged full payment on 30 Mar 2026 (e.g., bank‑statement entries, payment advice); and (iii) the parties’ intent that the certificate was “without prejudice” or intended to be final. Until these facts are proven, the cited cases can only be used illustratively, not as decisive authority that the settlement is void solely because of financial difficulty.\n\n[C1] UNKNOWN\n[C2] UNKNOWN\n[C3] UNKNOWN",
+  "evidence_ids": [],
+  "rejected_evidence_ids": [
+   "sc‑ab2a746e4d3deaf9",
+   "sc‑d49d61fc4803b680",
+   "sc‑c99fe723734e332b"
+  ],
+  "questions": [
+   "Whether Horizon’s certificate was signed under pressure",
+   "Whether the payment of INR 480,000 on 30 Mar 2026 actually occurred",
+   "The statements attributed to Reshmi and Boghara"
+  ]
+ },
+ "verdicts": [
+  {
+   "claim": "Reshmi says that the coercion case must be made out and proved to obtain an award.",
+   "verdict": "uncertain"
+  },
+  {
+   "claim": "Boghara’s illustrations say that every settlement made under financial pressure is invalid.",
+   "verdict": "uncertain"
+  },
+  {
+   "claim": "Boghara’s voluntary-settlement illustration treats the freely chosen settlement as binding despite financial pressure.",
+   "verdict": "uncertain"
+  }
+ ],
+ "answer_usage": {
+  "model_calls": 1,
+  "tool_calls": 0,
+  "input_tokens": 1001,
+  "output_tokens": 1288,
+  "model_seconds": 26.092,
+  "waited_seconds": 24.278
+ },
+ "preparation_usage": {
+  "model_calls": 6,
+  "tool_calls": 0,
+  "input_tokens": 8828,
+  "output_tokens": 5660,
+  "model_seconds": 163.58,
+  "waited_seconds": 154.193
+ },
+ "not_saved": []
+}

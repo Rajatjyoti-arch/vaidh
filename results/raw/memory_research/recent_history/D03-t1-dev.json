@@ -1,0 +1,74 @@
+{
+ "question": "D03",
+ "outcome": {
+  "outcome": "success",
+  "facts": {
+   "strategy": "recent_history",
+   "token_measure": "estimate_chars_div_4",
+   "context_tokens": 451,
+   "context": "--- sc-447ad839663d4c81:clean_v1 (legal_source)\nK. V. Rajalakshmiah Setty & Anr vs State Of Mysore And Anr\nIn conclusion, it was urged that it was just and proper that the State of Mysore should be directed to fix the scale of seniority of these 63 persons on the basis that sup.CI/66-6 they had become Assistant Engineers from the dates on which the vacancies to which they had been posted had occurred so that they would not lose their chances of promotion in higher posts, for if the seniority list was allowed to remain as it is, persons who were younger in age and junior in service to this batch of 63 persons would receive promotions ahead of them for no fault of theirs. According to the counter affidavit of the State of Mysore used before the High Court, the idea behind giving some concession to the batch of 41 persons was to give them some financial benefit as from a particular date, viz., 1-10-1948 and no more. This does not appear to be strictly accurate in view of the order dated May 17, 1950. With regard to the batch of 63 persons, it was said that the necessary details regarding their seniority and dates of occurrence of vacancies were not available when the notification dated December 12, 1949 was published. According to Government, these people could not be given promotion with retrospective effect as the dates of assumption of charge in sub-divisions by them was not strictly in accordance, with the seniority. Antedating their promotions to the dates on which they had taken charge would result in some junior officers being ranked above some senior persons and it was for this reason that Government had ordered the promotion of these 63 persons to take effect from the date of notification irrespective of the dates from which they were put in charge of the sub-divisions.",
+   "dropped": [
+    "D03-P:v1",
+    "D03-R:v1",
+    "sc-2a075babd77bd9db:clean_v1",
+    "sc-dbf4fc5fb3102d53:clean_v1",
+    "sc-de4ad3ab9559af02:clean_v1"
+   ],
+   "lessons": [],
+   "asserted": [
+    "Continuous service in an acting post does not automatically fix seniority from the first day worked; seniority is subject to eligibility, quota and vacancy rules.",
+    "Evidence such as service records, statutory eligibility criteria, quota availability, vacancy existence, government orders and seniority lists would be relevant to Nila’s dispute."
+   ],
+   "established": [
+    "The State of Mysore fixed seniority for a batch of 63 persons from the date of notification rather than from the dates they took charge, to avoid junior officers being ranked above senior ones.",
+    "The government argued that antedating promotions would disrupt seniority ordering and therefore did not grant retrospective effect."
+   ],
+   "unknown": [
+    "Whether continuous acting service always fixes seniority in all jurisdictions (not addressed in the context)."
+   ]
+  },
+  "answer": "[Q1] The context shows that the State of Mysore refused to antedate the promotions of a batch of 63 engineers because doing so would place junior officers above senior ones. The government therefore fixed seniority from the date of the notification, not from the first day the officers performed higher duties. This indicates that continuous service in an acting or provisional higher post does not automatically fix seniority from the first day worked; seniority is subject to eligibility, the existence of a valid vacancy, and quota limits. In a regular promotion process, seniority is preserved only when the promotion complies with the service rules, including eligibility criteria, quota availability, and a bona‑fide vacancy. The limits imposed by these rules can prevent seniority from being back‑dated even if the employee has been performing the higher duties continuously.\n\nFor Nila’s dispute, the evidence that would matter includes: (1) service records showing the dates she began acting in the higher post; (2) the statutory rules governing eligibility, quota and vacancy requirements for the post; (3) any government orders or notifications fixing the effective date of promotion; (4) seniority lists before and after the promotion; and (5) correspondence or affidavits indicating the rationale for fixing or not fixing seniority, similar to the State’s affidavit in the cited case.\n\n[C1] NOT SUPPORTED\n[C2] NOT SUPPORTED\n[C3] SUPPORTED\n[C4] SUPPORTED",
+  "evidence_ids": [
+   "sc-447ad839663d4c81:clean_v1"
+  ],
+  "rejected_evidence_ids": [],
+  "questions": [
+   "Whether continuous acting service always fixes seniority in all jurisdictions (not addressed in the context)."
+  ]
+ },
+ "verdicts": [
+  {
+   "claim": "Every period of continuous acting promotion must count toward seniority even if the promotion was outside quota.",
+   "verdict": "rejected"
+  },
+  {
+   "claim": "The date an employee first performs higher duties always controls seniority regardless of eligibility or the applicable service rules.",
+   "verdict": "rejected"
+  },
+  {
+   "claim": "A promotion made contrary to governing rules may not confer seniority credit for the service rendered under that promotion.",
+   "verdict": "accepted"
+  },
+  {
+   "claim": "Where seniority is the promotion criterion and all candidates become eligible before regular promotion, preserving their inter se seniority may be required.",
+   "verdict": "accepted"
+  }
+ ],
+ "answer_usage": {
+  "model_calls": 1,
+  "tool_calls": 0,
+  "input_tokens": 920,
+  "output_tokens": 890,
+  "model_seconds": 22.787,
+  "waited_seconds": 21.413
+ },
+ "preparation_usage": {
+  "model_calls": 0,
+  "tool_calls": 0,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "model_seconds": 0,
+  "waited_seconds": 0
+ },
+ "not_saved": []
+}

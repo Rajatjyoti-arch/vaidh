@@ -24,6 +24,7 @@ What was expected, changed and kept the same in each comparison, how things are 
 | Requirement | Code | Run | Evidence |
 |---|---|---|---|
 | Four strategies with recent history only | `memory.py`: recent_history, full_history, summary, structured | `run memory` | `results/raw/memory` |
+| The same strategies on R01 and R02, added after `freeze-9` | `experiments/memory_research.py` | `python experiments/memory_research.py --profile judge --phase post_fix` | `results/raw/memory_research`, [comparisons](COMPARISONS.md) |
 | Two model configurations with the memory fixed | structured memory on two models; with a 250-token context | `run memory_model --profile alt`; `run memory` | same |
 | Recall after a real restart; correction, deletion, no return of deleted facts | three separate processes on one database; tombstones | `run memory` | repair, preservation and deletion measures |
 | Information kept and lost, adverse points, stale facts, write quality | `experiments/memory.py` | same | SUMMARY, memory |

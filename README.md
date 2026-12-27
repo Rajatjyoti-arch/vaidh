@@ -155,11 +155,12 @@ small models.** It uses more tokens per sealed request: 2 to 17% on three models
 | Which assistant notices in time what a new paper affects? Three stories whose papers arrive one after the other, 15 needed steps | Waiting for a question: 0. Checking after every change: 12 (G35) and 13 (G31). Checking only when it matters: also 12 and 13, with 18 and 21% fewer AI replies, but 3 and 2 more needless suggestions |
 | Failure and restart in the middle of a story | No double and no unapproved effect in any strategy or model. Ready again after 0.23 seconds (median of 23 earlier runs), without an AI call |
 | Which memory answers 13 questions about two small matters? | A plain summary 12, our saved facts 12, with every needed fact in front of the model (G35) |
+| How much of the research questions R01 and R02 does each memory keep? | Added after `freeze-9`, one run on gpt-oss-120b. Of six claims, judged rightly: saved facts 3, full history 2, summary 1, recent history 0. No wrong claim was accepted. [Too few to rank them](docs/COMPARISONS.md) |
 | And with about thirty papers? | Saved facts kept 23 of 26 needed facts, a summary 22 in half the space. Read by hand, the answers from the summary were better: 14 of 14 right, from saved facts 10. **For reading we recommend the summary**; saved facts are for sources, corrections and deletion |
 | Can lessons from its own failures replace missing rules? | One agent with three rules taken away on purpose solves 3 of 12 runs, with its own lessons 9, with the rules back 11 (G31, `freeze-8`; four requests by the author, three runs each) |
 | Can the program improve its instruction by itself? | Three rules were taken out. It found one rule that helped and refused four that broke something. Final runs solved, of 9: shortened 3, improved 6, handbook written by hand 3 (G31). Three cases only |
 | Does the checking step matter? (ablation) | 3 of 3 cases with it, 2 of 3 without (G35) |
-| Cost | About 3.8 US dollars at list prices for all saved runs, about 5.25 for all 5,768 requests ever sent, development and failed ones included. Free tiers were used |
+| Cost | About 3.8 US dollars at list prices for all saved runs, about 5.25 for all 5,768 requests sent until 26 December, development and failed ones included. Free tiers were used |
 
 **In short:** in no measured run was anything done without approval or done twice. Checks in code made the smallest model usable. Reading more of a few judgments helped more than further reasoning.
 On good models a clear gain over one agent is not shown.
