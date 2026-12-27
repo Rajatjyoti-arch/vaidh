@@ -108,11 +108,28 @@ In the app, papers are sent in one steady order, so that the provider can reuse 
 
 ## Where we do not follow the assignment to the letter
 
-- **Task 2 suggests reusing the research questions.** Our 13 memory questions are our own. Six of them are about the papers of matter A, on which R01 to R03 rest, but R01 and R02 themselves were
-  not put through the four memory strategies.
+- **Task 2 suggests reusing the research questions.** Our 13 memory questions are our own. R01 and R02 went through the four memory strategies once, as a small extra test, see below.
 - **The agent does not choose its model.** It chooses tools, resources and whether to plan. The model is set for a whole run, because a comparison is made within one model and every free
   model has its own quota.
   `experiments/model_choice.py` counts from the saved runs what a choice per request could gain at most. With hindsight, always taking the better of two models solves 1 case more than the
   better single model in one of four comparisons (12 instead of 11 of 12, agent on the common cases) and none more in the other three. A real chooser has no hindsight, so we did not build one.
 - **Lessons are not collected in the app.** The app can use lessons, but writing them is an experiment that is started by a command (`run learn experience`).
 - **The 36 common runs are in `results/common`, not in `results.csv`.** Their table is in the summary. They will be added to `results.csv` after the last round.
+
+## Added after freeze-9: R01 and R02 through the four memory strategies
+
+`experiments/memory_research.py`, run once on 27 December with gpt-oss-120b, a model that is in no other comparison: 46 requests. We tried the set-up on another question (D03) first and changed
+nothing for R01 and R02. The client's papers and the judgments found by the first search, about 6,900 tokens per question, are saved one by one. The store is closed and opened again. Then each
+strategy gets at most 1,200 tokens of memory and one call to answer and to judge three claims as supported, not supported or unknown. Six claims in all, three right and three wrong.
+
+| Strategy | Right claims accepted | Wrong claims rejected | Wrong claims accepted | Right claims rejected | Answered "unknown" | Expected findings in the memory | in the answer | Tokens to write the memory |
+|---|---|---|---|---|---|---|---|---|
+| recent history | 0 of 3 | 0 of 3 | 0 | 0 | 6 of 6 | 0 of 6 | 2 of 6 | 0 |
+| full history, cut to fit | 1 of 3 | 1 of 3 | 0 | 1 | 3 of 6 | 0 of 6 | 2 of 6 | 0 |
+| summary | 0 of 3 | 1 of 3 | 0 | 0 | 5 of 6 | 1 of 6 | 2 of 6 | 30,178 |
+| structured | 1 of 3 | 2 of 3 | 0 | 0 | 3 of 6 | 2 of 6 | 2 of 6 | 96,804 |
+
+- No strategy accepted a wrong claim. The usual failure is "unknown", because the passage that settles the claim did not survive in 1,200 tokens.
+- Structured memory judged 3 of 6 claims correctly and made no wrong judgement, but writing it cost about three times as much as the summary. Its answers held no more expected findings than the others.
+- This does not show which strategy is better: six claims, one run each. Findings are matched by words, which cannot see a negation; as a control, structured memory also matched 1 of 6 findings of
+  the other question, the rest none.
