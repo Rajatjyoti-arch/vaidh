@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -75,12 +76,16 @@ def test_plan_defects_are_traced_and_removed(tmp_path):
 
 @pytest.mark.parametrize("approach, overlaps", [("parallel", True), ("sequential", False)])
 def test_only_parallel_tasks_overlap(tmp_path, approach, overlaps):
+    both_running = threading.Barrier(2)
+
     def script(messages):
         system = messages[0]["content"]
         if "Plan only the information" in system:
             return {"tasks": reads("a", "b", analyse="study")}
         if "one task of a larger plan" in system:
-            time.sleep(0.2)
+            if overlaps:
+                both_running.wait(20)  # passes only when the other task runs too, however slow the machine is
+            time.sleep(0.05)
             return {"finding": "x"}
         return final()
 
