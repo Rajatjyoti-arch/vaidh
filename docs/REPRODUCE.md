@@ -26,6 +26,21 @@ This runs each cell once, skips finished cells and stops when a daily quota ends
 
 Example: `python start.py run scripts/run_measured.py investigate score --phase final`
 
+**Frozen versions.** Each is a commit of this repository. If your copy has no tags, use the commit instead of the name, for example `git diff a64d49d -- src`.
+
+| Name | Commit | Date |
+|---|---|---|
+| `freeze-1` | `5c00ac6` | 23 December, 01:28 2026 |
+| `freeze-2` | `ad7a03e` | 23 December, 01:53 2026 |
+| `freeze-2-research` | `9e12cb4` | 23 December, 01:38 2026 |
+| `freeze-3` | `409ea59` | 23 December, 12:58 2026 |
+| `freeze-4` | `21e333a` | 23 December, 18:25 2026 |
+| `freeze-5` | `e72a3a0` | 23 December, 20:30 2026 |
+| `freeze-6` | `5e61548` | 24 December, 00:28 2026 |
+| `freeze-7` | `4ae5d14` | 24 December, 02:14 2026 |
+| `freeze-8` | `95acd3e` | 24 December, 02:40 2026 |
+| `freeze-9` | `a64d49d` | 24 December, 21:55 2026 |
+
 **Phases.** `dev` runs were used while building. `final` runs came after the code was frozen: `freeze-1` for the first research, memory, workflow and evaluator
 runs, `freeze-3` for the first common, orchestration, prompt, ablation and budget runs, `freeze-8` for experiments added later (one or four workers,
 the second memory model, the second prompt round). `results/progress.jsonl` records the commit of each cell started with `run_measured.py`; the exams of `post_fix`
